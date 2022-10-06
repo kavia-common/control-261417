@@ -189,7 +189,7 @@ static void     ctrlm_db_default_networks();
 static void     ctrlm_db_print();
 static int      ctrlm_db_integrity_check_result(void *param, int argc, char **argv, char **column);
 static bool     ctrlm_db_verify_integrity();
-static bool     ctrlm_db_recovery();
+static bool     ctrlm_db_vacuum();
 static void     ctrlm_db_cache();
 static gpointer ctrlm_db_thread(gpointer param);
 static void     ctrlm_db_queue_msg_destroy(gpointer msg);
@@ -299,7 +299,7 @@ gboolean ctrlm_db_init(const char *db_path) {
    // Verify the integrity of the database
    if(!ctrlm_db_verify_integrity()) {
       LOG_ERROR("%s: Database is corrupt. Try to recover...\n", __FUNCTION__);
-      if (ctrlm_db_recovery() && ctrlm_db_verify_integrity()) {
+      if (ctrlm_db_vacuum() && ctrlm_db_verify_integrity()) {
          LOG_ERROR("%s: Database recovery succeeded....\n", __FUNCTION__);
       } else {
          LOG_ERROR("%s: Database recovery failed....\n", __FUNCTION__);
@@ -1590,10 +1590,10 @@ bool ctrlm_db_verify_integrity() {
    return(TRUE);
 }
 
-bool ctrlm_db_recovery() {
+bool ctrlm_db_vacuum() {
    int rc = sqlite3_exec(g_ctrlm_db.handle, "VACUUM;", NULL, NULL, NULL);
    if(rc != SQLITE_OK) {
-      LOG_ERROR("%s: database recovery attempt failed. rc <%d> <%s>", __FUNCTION__, rc, ctrlm_db_errmsg(rc));
+      LOG_ERROR("%s: database vacuum attempt failed. rc <%d> <%s>", __FUNCTION__, rc, ctrlm_db_errmsg(rc));
    }
    return (rc == SQLITE_OK);
 }
@@ -2504,13 +2504,18 @@ bool ctrlm_db_voice_valid() {
 }
 
 void ctrlm_db_delete_legacy_entries(void) {
-   #define VOICE_KEY_QTY (1)
+   #define VOICE_KEY_QTY (5)
 
-   const char *voice_keys[VOICE_KEY_QTY] = { "sat_enable" };
+   const char *voice_keys[VOICE_KEY_QTY] = { "sat_enable", "url_ptt", "url_ff", "url_mic_tap", "init_blob" };
+
+   bool key_found = false;
 
    for(uint32_t index = 0; index < VOICE_KEY_QTY; index++) {
       const char *key = voice_keys[index];
       if(ctrlm_db_key_exists(CTRLM_DB_TABLE_VOICE, key)) {
+         key_found = true;
+         LOG_INFO("%s: found key <%s>\n", __FUNCTION__, key);
+
          // Delete the entry
          int rc = ctrlm_db_delete(CTRLM_DB_TABLE_VOICE, key);
          if(rc != 0) {
@@ -2518,54 +2523,23 @@ void ctrlm_db_delete_legacy_entries(void) {
          }
       }
    }
-}
 
-void ctrlm_db_voice_read_url_ptt(std::string &ptt) {
-   guchar *data = NULL;
-   guint32 length = 0;
-   ctrlm_db_read_blob(CTRLM_DB_TABLE_VOICE, "url_ptt", &data, &length);
-   if(NULL != data) {
-      ptt.assign((char *)data, length);
-      ctrlm_db_free(data);
-   } else {
-      LOG_WARN("%s: Failed to load url_ptt from voice db\n", __FUNCTION__);
+   if(ctrlm_db_key_exists(CTRLM_DB_TABLE_VOICE, "query_string_ptt_count")) {
+      key_found = true;
+      LOG_INFO("%s: found key <query_string_ptt_count>\n", __FUNCTION__);
+
+      const char *key_pattern = "query_string_ptt_%";
+      int rc = ctrlm_db_delete(CTRLM_DB_TABLE_VOICE, key_pattern, true);
+      if(rc != 0) {
+         LOG_INFO("%s: error deleting key pattern <%s>\n", __FUNCTION__, key_pattern);
+      }
    }
-}
-
-void ctrlm_db_voice_write_url_ptt(std::string ptt) {
-   ctrlm_db_write_blob(CTRLM_DB_TABLE_VOICE, "url_ptt", (const guchar*) ptt.c_str(), ptt.length());
-}
-
-void ctrlm_db_voice_read_url_ff(std::string &ff) {
-   guchar *data = NULL;
-   guint32 length = 0;
-   ctrlm_db_read_blob(CTRLM_DB_TABLE_VOICE, "url_ff", &data, &length);
-   if(NULL != data) {
-      ff.assign((char *)data, length);
-      ctrlm_db_free(data);
-   } else {
-      LOG_WARN("%s: Failed to load url_ff from voice db\n", __FUNCTION__);
+   if(key_found) { // At least one of the entries existed.  Vacuum the database to remove all remnants of the deleted entries.
+      LOG_INFO("%s: vacuum the database\n", __FUNCTION__);
+      if(!ctrlm_db_vacuum()) {
+         LOG_ERROR("%s: unable to vacuum the database\n", __FUNCTION__);
+      }
    }
-}
-
-void ctrlm_db_voice_write_url_ff(std::string ff) {
-   ctrlm_db_write_blob(CTRLM_DB_TABLE_VOICE, "url_ff", (const guchar*) ff.c_str(), ff.length());
-}
-
-void ctrlm_db_voice_read_url_mic_tap(std::string &mic_tap) {
-   guchar *data = NULL;
-   guint32 length = 0;
-   ctrlm_db_read_blob(CTRLM_DB_TABLE_VOICE, "url_mic_tap", &data, &length);
-   if(NULL != data) {
-      mic_tap.assign((char *)data, length);
-      ctrlm_db_free(data);
-   } else {
-      LOG_WARN("%s: Failed to load url_mic_tap from voice db\n", __FUNCTION__);
-   }
-}
-
-void ctrlm_db_voice_write_url_mic_tap(std::string mic_tap) {
-   ctrlm_db_write_blob(CTRLM_DB_TABLE_VOICE, "url_mic_tap", (const guchar*) mic_tap.c_str(), mic_tap.length());
 }
 
 void ctrlm_db_voice_read_guide_language(std::string &lang) {
@@ -2611,71 +2585,6 @@ void ctrlm_db_voice_read_utterance_duration_min(unsigned long &stream_time_min) 
 
 void ctrlm_db_voice_write_utterance_duration_min(unsigned long stream_time_min) {
    ctrlm_db_write_uint64(CTRLM_DB_TABLE_VOICE, "utterance_duration_min", stream_time_min);
-}
-
-void ctrlm_db_voice_read_query_string_ptt_count(unsigned char &count) {
-   sqlite_uint64 data;
-   if (0 > ctrlm_db_read_uint64(CTRLM_DB_TABLE_VOICE, "query_string_ptt_count", &data)) {
-      LOG_WARN("%s: Failed to load query_string_count from db\n", __FUNCTION__);
-   } else {
-      count = (unsigned char)data;
-   }
-}
-
-void ctrlm_db_voice_write_query_string_ptt_count(unsigned char count) {
-   ctrlm_db_write_uint64(CTRLM_DB_TABLE_VOICE, "query_string_ptt_count", count);
-}
-
-void ctrlm_db_voice_read_query_string_ptt(unsigned int index, std::string &key, std::string &value) {
-   stringstream db_entry_key, db_entry_value;
-   guchar *data = NULL;
-   guint32 length = 0;
-
-   db_entry_key << "query_string_ptt_key_" << index;
-   db_entry_value << "query_string_ptt_value_" << index;
-
-   ctrlm_db_read_blob(CTRLM_DB_TABLE_VOICE, db_entry_key.str().c_str(), &data, &length);
-   if(NULL != data) {
-      key.assign((char *)data, length);
-      ctrlm_db_free(data);
-      data = NULL;
-   } else {
-      LOG_WARN("%s: Failed to load %s from voice db\n", __FUNCTION__, db_entry_key.str().c_str());
-   }
-
-   ctrlm_db_read_blob(CTRLM_DB_TABLE_VOICE, db_entry_value.str().c_str(), &data, &length);
-   if(NULL != data) {
-      value.assign((char *)data, length);
-      ctrlm_db_free(data);
-      data = NULL;
-   } else {
-      LOG_WARN("%s: Failed to load %s from voice db\n", __FUNCTION__, db_entry_value.str().c_str());
-   }
-}
-
-void ctrlm_db_voice_write_query_string_ptt(unsigned int index, std::string key, std::string value) {
-   stringstream db_entry_key, db_entry_value;
-
-   db_entry_key << "query_string_ptt_key_" << index;
-   db_entry_value << "query_string_ptt_value_" << index;
-   ctrlm_db_write_blob(CTRLM_DB_TABLE_VOICE, db_entry_key.str().c_str(), (const guchar*) key.c_str(), key.length());
-   ctrlm_db_write_blob(CTRLM_DB_TABLE_VOICE, db_entry_value.str().c_str(), (const guchar*) value.c_str(), value.length());
-}
-
-void ctrlm_db_voice_read_init_blob(std::string &init) {
-   guchar *data = NULL;
-   guint32 length = 0;
-   ctrlm_db_read_blob(CTRLM_DB_TABLE_VOICE, "init_blob", &data, &length);
-   if(NULL != data) {
-      init.assign((char *)data, length);
-      ctrlm_db_free(data);
-   } else {
-      LOG_WARN("%s: Failed to load init_blob from voice db\n", __FUNCTION__);
-   }
-}
-
-void ctrlm_db_voice_write_init_blob(std::string init) {
-   ctrlm_db_write_blob(CTRLM_DB_TABLE_VOICE, "init_blob", (const guchar*) init.c_str(), init.length());
 }
 
 void ctrlm_db_voice_read_device_status(int device, int *status) {

@@ -47,6 +47,26 @@ void ctrlm_sm_voice_mtls_enable_write(bool value);
 void ctrlm_sm_voice_secure_url_required_read(bool &value);
 void ctrlm_sm_voice_secure_url_required_write(bool value);
 
+void ctrlm_sm_voice_url_ptt_read(std::string &url);
+void ctrlm_sm_voice_url_ptt_write(std::string url);
+
+void ctrlm_sm_voice_url_ff_read(std::string &url);
+void ctrlm_sm_voice_url_ff_write(std::string url);
+
+#ifdef CTRLM_LOCAL_MIC_TAP
+void ctrlm_sm_voice_url_mic_tap_read(std::string &url);
+void ctrlm_sm_voice_url_mic_tap_write(std::string url);
+#endif
+
+void ctrlm_sm_voice_query_string_ptt_count_read(uint8_t &count);
+void ctrlm_sm_voice_query_string_ptt_count_write(uint8_t count);
+
+void ctrlm_sm_voice_query_string_ptt_read(unsigned int index, std::string &key, std::string &value);
+void ctrlm_sm_voice_query_string_ptt_write(unsigned int index, std::string key, std::string value);
+
+void ctrlm_sm_voice_init_blob_read(std::string &init);
+void ctrlm_sm_voice_init_blob_write(std::string init);
+
 #ifdef __cplusplus
 }
 #endif

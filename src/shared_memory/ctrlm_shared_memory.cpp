@@ -48,6 +48,19 @@ typedef struct {
    bool     sat_enabled;
    bool     mtls_enabled;
    bool     secure_url_required;
+   bool     url_ptt_valid;
+   char     url_ptt[CTRLM_VOICE_SERVER_URL_MAX_LENGTH];
+   bool     url_ff_valid;
+   char     url_ff[CTRLM_VOICE_SERVER_URL_MAX_LENGTH];
+   #ifdef CTRLM_LOCAL_MIC_TAP
+   bool     url_mic_tap_valid;
+   char     url_mic_tap[CTRLM_VOICE_SERVER_URL_MAX_LENGTH];
+   #endif
+
+   uint32_t            query_string_ptt_count;
+   query_string_pair_t query_string_ptt_pairs[CTRLM_VOICE_QUERY_STRING_MAX_PAIRS];
+
+   char init_blob[CTRLM_VOICE_INIT_BLOB_MAX_LENGTH];
 } ctrlm_shared_memory_t;
 
 typedef struct {
@@ -248,4 +261,154 @@ void ctrlm_sm_voice_secure_url_required_write(bool value) {
       return;
    }
    g_ctrlm_sm.mmap->secure_url_required = value;
+}
+
+void ctrlm_sm_voice_url_ptt_read(std::string &url) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   if(g_ctrlm_sm.mmap->url_ptt_valid) {
+      url = g_ctrlm_sm.mmap->url_ptt;
+   }
+}
+
+void ctrlm_sm_voice_url_ptt_write(std::string url) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   errno_t safec_rc = strncpy_s(g_ctrlm_sm.mmap->url_ptt, sizeof(g_ctrlm_sm.mmap->url_ptt), url.c_str(), sizeof(g_ctrlm_sm.mmap->url_ptt) - 1);
+   ERR_CHK(safec_rc);
+   g_ctrlm_sm.mmap->url_ptt[sizeof(g_ctrlm_sm.mmap->url_ptt) - 1] = '\0';
+   g_ctrlm_sm.mmap->url_ptt_valid = true;
+}
+
+void ctrlm_sm_voice_url_ff_read(std::string &url) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   if(g_ctrlm_sm.mmap->url_ff_valid) {
+      url = g_ctrlm_sm.mmap->url_ff;
+   }
+}
+
+void ctrlm_sm_voice_url_ff_write(std::string url) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   errno_t safec_rc = strncpy_s(g_ctrlm_sm.mmap->url_ff, sizeof(g_ctrlm_sm.mmap->url_ff), url.c_str(), sizeof(g_ctrlm_sm.mmap->url_ff) - 1);
+   ERR_CHK(safec_rc);
+   g_ctrlm_sm.mmap->url_ff[sizeof(g_ctrlm_sm.mmap->url_ff) - 1] = '\0';
+   g_ctrlm_sm.mmap->url_ff_valid = true;
+}
+
+#ifdef CTRLM_LOCAL_MIC_TAP
+void ctrlm_sm_voice_url_mic_tap_read(std::string &url) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   if(g_ctrlm_sm.mmap->url_mic_tap_valid) {
+      url = g_ctrlm_sm.mmap->url_mic_tap;
+   }
+}
+
+void ctrlm_sm_voice_url_mic_tap_write(std::string url) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   errno_t safec_rc = strncpy_s(g_ctrlm_sm.mmap->url_mic_tap, sizeof(g_ctrlm_sm.mmap->url_mic_tap), url.c_str(), sizeof(g_ctrlm_sm.mmap->url_mic_tap) - 1);
+   ERR_CHK(safec_rc);
+   g_ctrlm_sm.mmap->url_mic_tap[sizeof(g_ctrlm_sm.mmap->url_mic_tap) - 1] = '\0';
+   g_ctrlm_sm.mmap->url_mic_tap_valid = true;
+}
+#endif
+
+void ctrlm_sm_voice_query_string_ptt_count_read(uint8_t &count) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   count = g_ctrlm_sm.mmap->query_string_ptt_count;
+}
+
+void ctrlm_sm_voice_query_string_ptt_count_write(uint8_t count) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   g_ctrlm_sm.mmap->query_string_ptt_count = count;
+}
+
+void ctrlm_sm_voice_query_string_ptt_read(unsigned int index, std::string &key, std::string &value) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   if(index >= g_ctrlm_sm.mmap->query_string_ptt_count) {
+      LOG_ERROR("%s: index out of range <%u> <%u>\n", __FUNCTION__, index, g_ctrlm_sm.mmap->query_string_ptt_count);
+      return;
+   }
+   query_string_pair_t *pair = &g_ctrlm_sm.mmap->query_string_ptt_pairs[index];
+   key   = pair->key;
+   value = pair->value;
+}
+
+void ctrlm_sm_voice_query_string_ptt_write(unsigned int index, std::string key, std::string value) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   if(index >= CTRLM_VOICE_QUERY_STRING_MAX_PAIRS) {
+      LOG_ERROR("%s: index out of range <%u> <%u>\n", __FUNCTION__, index, CTRLM_VOICE_QUERY_STRING_MAX_PAIRS);
+      return;
+   }
+   if(key.length() > CTRLM_VOICE_QUERY_STRING_MAX_LENGTH - 1) {
+      LOG_ERROR("%s: key would be truncated <%u> max size <%u>\n", __FUNCTION__, key.length(), CTRLM_VOICE_QUERY_STRING_MAX_LENGTH - 1);
+      return;
+   }
+   if(value.length() > CTRLM_VOICE_QUERY_STRING_MAX_LENGTH - 1) {
+      LOG_ERROR("%s: value would be truncated <%u> max size <%u>\n", __FUNCTION__, value.length(), CTRLM_VOICE_QUERY_STRING_MAX_LENGTH - 1);
+      return;
+   }
+
+   query_string_pair_t *pair = &g_ctrlm_sm.mmap->query_string_ptt_pairs[index];
+
+   errno_t safec_rc = strncpy_s(pair->key, sizeof(pair->key), key.c_str(), key.length());
+   ERR_CHK(safec_rc);
+
+   safec_rc = strncpy_s(pair->value, sizeof(pair->value), value.c_str(), value.length());
+   ERR_CHK(safec_rc);
+
+   pair->key  [sizeof(pair->key)   - 1] = '\0';
+   pair->value[sizeof(pair->value) - 1] = '\0';
+}
+
+void ctrlm_sm_voice_init_blob_read(std::string &init) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+
+   init = g_ctrlm_sm.mmap->init_blob;
+}
+
+void ctrlm_sm_voice_init_blob_write(std::string init) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   if(init.length() > sizeof(g_ctrlm_sm.mmap->init_blob) - 1) {
+      LOG_ERROR("%s: init blob would be truncated <%u> max size <%u>\n", __FUNCTION__, init.length(), sizeof(g_ctrlm_sm.mmap->init_blob) - 1);
+      g_ctrlm_sm.mmap->init_blob[0] = '\0';
+      return;
+   }
+
+   errno_t safec_rc = strncpy_s(g_ctrlm_sm.mmap->init_blob, sizeof(g_ctrlm_sm.mmap->init_blob), init.c_str(), init.length());
+   ERR_CHK(safec_rc);
+   g_ctrlm_sm.mmap->init_blob[sizeof(g_ctrlm_sm.mmap->init_blob) - 1] = '\0';
 }

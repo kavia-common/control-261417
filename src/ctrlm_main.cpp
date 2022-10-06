@@ -5598,10 +5598,10 @@ time_t ctrlm_shutdown_time_get(void) {
 
 #if CTRLM_HAL_RF4CE_API_VERSION >= 9
 void ctrlm_crash_recovery_check() {
-   guint    crash_count      = 0;
-   guint    invalid_hal_nvm  = 0;
-   guint    invalid_ctrlm_db = 0;
-   //FILE *fd;
+   uint32_t crash_count      = 0;
+   uint32_t invalid_hal_nvm  = 0;
+   uint32_t invalid_ctrlm_db = 0;
+
    LOG_INFO("%s: Checking if recovering from pre-init crash\n", __FUNCTION__);
 
 #ifdef CTRLM_NETWORK_HAS_HAL_NVM

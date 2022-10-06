@@ -485,10 +485,10 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
                    this->voice_device_disable((ctrlm_voice_device_t)i, false, NULL);
                 }
             }
-            ctrlm_db_voice_read_url_ptt(this->prefs.server_url_src_ptt);
-            ctrlm_db_voice_read_url_ff(this->prefs.server_url_src_ff);
+            ctrlm_sm_voice_url_ptt_read(this->prefs.server_url_src_ptt);
+            ctrlm_sm_voice_url_ff_read(this->prefs.server_url_src_ff);
             #ifdef CTRLM_LOCAL_MIC_TAP
-            ctrlm_db_voice_read_url_mic_tap(this->prefs.server_url_src_mic_tap);
+            ctrlm_sm_voice_url_mic_tap_read(this->prefs.server_url_src_mic_tap);
             #endif
             ctrlm_sm_voice_sat_enable_read(this->sat_token_required);
             ctrlm_sm_voice_mtls_enable_read(this->mtls_required);
@@ -496,17 +496,17 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
             ctrlm_db_voice_read_guide_language(this->prefs.guide_language);
             ctrlm_db_voice_read_aspect_ratio(this->prefs.aspect_ratio);
             ctrlm_db_voice_read_utterance_duration_min(this->prefs.utterance_duration_min);
-            ctrlm_db_voice_read_query_string_ptt_count(query_string_qty);
-            LOG_INFO("%s: Voice DB contains %u query strings\n", __FUNCTION__, query_string_qty);
+            ctrlm_sm_voice_query_string_ptt_count_read(query_string_qty);
+            LOG_INFO("%s: Voice SM contains %u query strings\n", __FUNCTION__, query_string_qty);
             // Create query strings
             for(unsigned int i = 0; i < query_string_qty; i++) {
                 std::string key, value;
-                ctrlm_db_voice_read_query_string_ptt(i, key, value);
+                ctrlm_sm_voice_query_string_ptt_read(i, key, value);
                 this->query_strs_ptt.push_back(std::make_pair(key, value));
-                LOG_INFO("%s: Query String %u : key <%s> value <%s>\n", __FUNCTION__, i, key.c_str(), value.c_str());
+                LOG_INFO("%s: Query String %u : key <%s> value <%s>\n", __FUNCTION__, i, this->mask_pii ? "***" : key.c_str(), this->mask_pii ? "***" : value.c_str());
             }
         }
-        ctrlm_db_voice_read_init_blob(init);
+        ctrlm_sm_voice_init_blob_read(init);
         ctrlm_db_voice_read_audio_ducking_beep_enable(this->audio_ducking_beep_enabled);
         audio_settings.ducking_beep = this->audio_ducking_beep_enabled;
 
@@ -590,11 +590,11 @@ bool ctrlm_voice_t::voice_configure(ctrlm_voice_iarm_call_settings_t *settings, 
 
     if(settings->available & CTRLM_VOICE_SETTINGS_VREX_SERVER_URL) {
         settings->vrex_server_url[CTRLM_VOICE_SERVER_URL_MAX_LENGTH - 1] = '\0';
-        LOG_INFO("%s: vrex URL <%s>\n", __FUNCTION__, settings->vrex_server_url);
+        LOG_INFO("%s: vrex URL <%s>\n", __FUNCTION__, this->mask_pii ? "***" : settings->vrex_server_url);
         this->prefs.server_url_src_ptt = settings->vrex_server_url;
         update_routes = true;
         if(db_write) {
-            ctrlm_db_voice_write_url_ptt(this->prefs.server_url_src_ptt);
+            ctrlm_sm_voice_url_ptt_write(this->prefs.server_url_src_ptt);
         }
     }
 
@@ -652,35 +652,35 @@ bool ctrlm_voice_t::voice_configure(ctrlm_voice_iarm_call_settings_t *settings, 
             settings->query_strings.query_string[query].value[CTRLM_VOICE_QUERY_STRING_MAX_LENGTH - 1] = '\0';
             key   = settings->query_strings.query_string[query].name;
             value = settings->query_strings.query_string[query].value;
-            LOG_INFO("%s: Query String[%d] name <%s> value <%s>\n", __FUNCTION__, query, key.c_str(), value.c_str());
+            LOG_INFO("%s: Query String[%d] name <%s> value <%s>\n", __FUNCTION__, query, this->mask_pii ? "***" : key.c_str(), this->mask_pii ? "***" : value.c_str());
             this->query_strs_ptt.push_back(std::make_pair(key, value));
             if(db_write) {
-                ctrlm_db_voice_write_query_string_ptt(query, key, value);
+                ctrlm_sm_voice_query_string_ptt_write(query, key, value);
             }
         }
         if(db_write) {
-            ctrlm_db_voice_write_query_string_ptt_count(settings->query_strings.pair_count);
+            ctrlm_sm_voice_query_string_ptt_count_write(settings->query_strings.pair_count);
         }
         this->query_strings_updated();
     }
 
     if(settings->available & CTRLM_VOICE_SETTINGS_FARFIELD_VREX_SERVER_URL) {
         settings->server_url_vrex_src_ff[CTRLM_VOICE_SERVER_URL_MAX_LENGTH - 1] = '\0';
-        LOG_INFO("%s: Farfield vrex URL <%s>\n", __FUNCTION__, settings->server_url_vrex_src_ff);
+        LOG_INFO("%s: Farfield vrex URL <%s>\n", __FUNCTION__, this->mask_pii ? "***" : settings->server_url_vrex_src_ff);
         this->prefs.server_url_src_ff = settings->server_url_vrex_src_ff;
         update_routes = true;
         if(db_write) {
-            ctrlm_db_voice_write_url_ff(this->prefs.server_url_src_ff);
+            ctrlm_sm_voice_url_ff_write(this->prefs.server_url_src_ff);
         }
     }
     #ifdef CTRLM_LOCAL_MIC_TAP
     if(settings->available & CTRLM_VOICE_SETTINGS_MIC_TAP_SERVER_URL) {
         settings->server_url_src_mic_tap[CTRLM_VOICE_SERVER_URL_MAX_LENGTH - 1] = '\0';
-        LOG_INFO("%s: Mic tap URL <%s>\n", __FUNCTION__, settings->server_url_src_mic_tap);
+        LOG_INFO("%s: Mic tap URL <%s>\n", __FUNCTION__, this->mask_pii ? "***" : settings->server_url_src_mic_tap);
         this->prefs.server_url_src_mic_tap = settings->server_url_src_mic_tap;
         update_routes = true;
         if(db_write) {
-            ctrlm_db_voice_write_url_mic_tap(this->prefs.server_url_src_mic_tap);
+            ctrlm_sm_voice_url_mic_tap_write(this->prefs.server_url_src_mic_tap);
         }
     }
     #endif
@@ -810,10 +810,10 @@ bool ctrlm_voice_t::voice_configure(json_t *settings, bool db_write) {
         if(update_routes && this->xrsr_opened) {
             this->voice_sdk_update_routes();
             if(db_write) {
-                ctrlm_db_voice_write_url_ptt(this->prefs.server_url_src_ptt);
-                ctrlm_db_voice_write_url_ff(this->prefs.server_url_src_ff);
+                ctrlm_sm_voice_url_ptt_write(this->prefs.server_url_src_ptt);
+                ctrlm_sm_voice_url_ff_write(this->prefs.server_url_src_ff);
                 #ifdef CTRLM_LOCAL_MIC_TAP
-                ctrlm_db_voice_write_url_mic_tap(this->prefs.server_url_src_mic_tap);
+                ctrlm_sm_voice_url_mic_tap_write(this->prefs.server_url_src_mic_tap);
                 #endif
             }
         }
@@ -899,7 +899,7 @@ bool ctrlm_voice_t::voice_init_set(const char *init, bool db_write) {
             }
         }
         if(db_write) {
-            ctrlm_db_voice_write_init_blob(std::string(init));
+            ctrlm_sm_voice_init_blob_write(std::string(init));
         }
     }
     return(ret);

@@ -172,28 +172,16 @@ void ctrlm_db_ble_read_ota_failure_type_z_count(ctrlm_network_id_t network_id, c
 void ctrlm_db_ble_write_ota_failure_type_z_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint8 value);
 
 bool ctrlm_db_voice_valid();
-void ctrlm_db_voice_read_url_ptt(std::string &ptt);
-void ctrlm_db_voice_read_url_ff(std::string &ff);
-void ctrlm_db_voice_read_url_mic_tap(std::string &mic_tap);
 void ctrlm_db_voice_read_guide_language(std::string &lang);
 void ctrlm_db_voice_read_aspect_ratio(std::string &ratio);
 void ctrlm_db_voice_read_utterance_duration_min(unsigned long &stream_time_min);
-void ctrlm_db_voice_read_query_string_ptt_count(unsigned char &count);
-void ctrlm_db_voice_read_query_string_ptt(unsigned int index, std::string &key, std::string &value);
-void ctrlm_db_voice_read_init_blob(std::string &init);
 void ctrlm_db_voice_read_device_status(int device, int *status); // Use int * because it's technically an enum, which causes an issue when using int &
 void ctrlm_db_voice_read_audio_ducking_beep_enable(bool &enable);
 void ctrlm_db_voice_read_par_voice_status(bool &status);
 
-void ctrlm_db_voice_write_url_ptt(std::string ptt);
-void ctrlm_db_voice_write_url_ff(std::string ff);
-void ctrlm_db_voice_write_url_mic_tap(std::string mic_tap);
 void ctrlm_db_voice_write_guide_language(std::string lang);
 void ctrlm_db_voice_write_aspect_ratio(std::string ratio);
 void ctrlm_db_voice_write_utterance_duration_min(unsigned long stream_time_min);
-void ctrlm_db_voice_write_query_string_ptt_count(unsigned char count);
-void ctrlm_db_voice_write_query_string_ptt(unsigned int index, std::string key, std::string value);
-void ctrlm_db_voice_write_init_blob(std::string init);
 void ctrlm_db_voice_write_device_status(int device, int status);
 void ctrlm_db_voice_write_audio_ducking_beep_enable(bool enable);
 void ctrlm_db_voice_write_par_voice_status(bool status);
