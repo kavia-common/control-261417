@@ -20,10 +20,8 @@
 #define _CTRLM_RECOVERY_H_
 
 #include "ctrlm.h"
-#include <glib.h>
 
 // Defines for crash recovery
-#define CTRLM_RECOVERY_SHARED_MEMORY_NAME "/ctrlm_shared_memory"
 #define CTRLM_NVM_BACKUP                  "/opt/ctrlm.back"
 #ifdef CTRLM_NETWORK_HAS_HAL_NVM
 #define HAL_NVM_BACKUP                    "/opt/hal_nvm.back"
@@ -46,16 +44,10 @@ typedef enum {
    CTRLM_RECOVERY_STATUS_FAILURE
 } ctrlm_recovery_status_t;
 
-typedef struct {
-   guint crash_count;
-   guint invalid_ctrlm_db;
-   guint invalid_hal_nvm;
-} ctrlm_recovery_shared_memory_t;
-
-gboolean ctrlm_recovery_init();
-void     ctrlm_recovery_property_set(ctrlm_recovery_property_t property, void *value);
-void     ctrlm_recovery_property_get(ctrlm_recovery_property_t property, void *value);
-void     ctrlm_recovery_factory_reset();
-void     ctrlm_recovery_terminate(gboolean unlink);
+bool ctrlm_recovery_init();
+void ctrlm_recovery_property_set(ctrlm_recovery_property_t property, void *value);
+void ctrlm_recovery_property_get(ctrlm_recovery_property_t property, void *value);
+void ctrlm_recovery_factory_reset();
+void ctrlm_recovery_terminate(bool reset);
 
 #endif

@@ -22,6 +22,7 @@ AM_CPPFLAGS = -I$(top_srcdir)/                     \
               -I$(top_srcdir)/src/                 \
               -I$(top_srcdir)/src/attributes       \
               -I$(top_srcdir)/src/config           \
+              -I$(top_srcdir)/src/shared_memory    \
               -I$(top_srcdir)/src/database         \
               -I$(top_srcdir)/src/rfc              \
               -I$(top_srcdir)/src/irdb/            \
@@ -51,6 +52,7 @@ controlMgr_SOURCES = ctrlm_main.cpp                           \
                      config/ctrlm_config.cpp                  \
                      config/ctrlm_config_types.cpp            \
                      config/ctrlm_config_attr.cpp             \
+                     shared_memory/ctrlm_shared_memory.cpp    \
                      database/ctrlm_database.cpp              \
                      database/ctrlm_db_attr.cpp               \
                      database/ctrlm_db_types.cpp              \

@@ -659,6 +659,18 @@ int main(int argc, char *argv[]) {
 #else
    g_ctrlm.authservice = new ctrlm_auth_legacy_t(g_ctrlm.server_url_authservice);
 #endif
+
+   ctrlm_voice_cert_t device_cert;
+   bool ocsp_verify = false;
+
+   if(!g_ctrlm.authservice->device_cert_get(device_cert, ocsp_verify)) {
+      LOG_ERROR("ctrlm_main: unable to get device certificate\n");
+   } else {
+      if(!g_ctrlm.voice_session->voice_stb_data_device_certificate_set(device_cert, ocsp_verify)) {
+         LOG_ERROR("ctrlm_main: unable to set device certificate\n");
+      }
+   }
+
    if (!ctrlm_has_authservice_data()) {
       if (!g_ctrlm.authservice->is_ready()) {
          LOG_WARN("%s: Authservice not ready, no reason to poll\n", __FUNCTION__);
@@ -701,7 +713,7 @@ int main(int argc, char *argv[]) {
    LOG_INFO("ctrlm_main: init database\n");
    if(!ctrlm_db_init(g_ctrlm.db_path.c_str())) {
 #if CTRLM_HAL_RF4CE_API_VERSION >= 9
-      guint invalid_db = 1;
+      uint32_t invalid_db = 1;
       ctrlm_recovery_property_set(CTRLM_RECOVERY_INVALID_CTRLM_DB, &invalid_db);
       return(-1);
 #endif
@@ -757,11 +769,9 @@ int main(int argc, char *argv[]) {
 
 #if CTRLM_HAL_RF4CE_API_VERSION >= 9
    // Init was successful, create backups of all NVM files
-   guint crash_count = 0;
-   ctrlm_recovery_property_set(CTRLM_RECOVERY_CRASH_COUNT, &crash_count);
    ctrlm_backup_data();
-   // Terminate recovery component and unlink shared memory
-   ctrlm_recovery_terminate(TRUE);
+   // Terminate recovery component and reset all values
+   ctrlm_recovery_terminate(true);
 #endif
 
    if(json_obj_root) {
@@ -1196,7 +1206,7 @@ void ctrlm_terminate(void) {
    }
 
    LOG_INFO("%s: Recovery\n", __FUNCTION__);
-   ctrlm_recovery_terminate(FALSE);
+   ctrlm_recovery_terminate(false);
 
    LOG_INFO("%s: Validation\n", __FUNCTION__);
    ctrlm_validation_terminate();

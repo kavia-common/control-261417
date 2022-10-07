@@ -118,6 +118,20 @@ void ctrlm_voice_endpoint_ws_nsp_t::voice_session_begin_callback_ws_nsp(void *da
     // Source
     config_in.src = dqm->src;
 
+    ctrlm_voice_device_t source = xrsr_to_voice_device(dqm->src);
+
+    bool ocsp_verify = false;
+    xrsr_cert_t *client_cert = &config_in.ws.client_cert;
+    bool has_cert = this->voice_stb_data_client_certificate_get(client_cert, ocsp_verify);
+
+    config_in.ws.host_verify        = true;
+    config_in.ws.ocsp_verify        = ocsp_verify;
+    config_in.ws.cert_expired_allow = true;
+    config_in.ws.cert_revoked_allow = false;
+    config_in.ws.ocsp_expired_allow = false;
+
+    LOG_INFO("%s: session begin - src <%s> device cert <%s>\n", __FUNCTION__, ctrlm_voice_device_str(source), has_cert ? "YES" : "NO");
+
     ctrlm_voice_session_begin_cb_t session_begin;
     uuid_copy(session_begin.header.uuid, dqm->uuid);
     uuid_copy(this->uuid, dqm->uuid);

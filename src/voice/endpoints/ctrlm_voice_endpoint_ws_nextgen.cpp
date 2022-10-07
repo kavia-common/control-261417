@@ -267,12 +267,22 @@ void ctrlm_voice_endpoint_ws_nextgen_t::voice_session_begin_callback_ws_nextgen(
 
     bool is_mic = ctrlm_voice_xrsr_src_is_mic(dqm->src);
     ctrlm_voice_device_t source = xrsr_to_voice_device(dqm->src);
-    bool has_sat = false;
+    bool has_sat  = false;
 
     if(sat[0] != '\0') {
         config_in.ws.sat_token = sat;
         has_sat = true;
     }
+
+    bool ocsp_verify = false;
+    xrsr_cert_t *client_cert = &config_in.ws.client_cert;
+    bool has_cert = this->voice_stb_data_client_certificate_get(client_cert, ocsp_verify);
+
+    config_in.ws.host_verify        = true;
+    config_in.ws.ocsp_verify        = ocsp_verify;
+    config_in.ws.cert_expired_allow = true;
+    config_in.ws.cert_revoked_allow = false;
+    config_in.ws.ocsp_expired_allow = false;
 
     if(is_mic) {
         xrsv_ws_nextgen_update_audio_profile(this->xrsv_obj_ws_nextgen, NEXTGEN_AUDIO_PROFILE_HF);
@@ -341,7 +351,7 @@ void ctrlm_voice_endpoint_ws_nextgen_t::voice_session_begin_callback_ws_nextgen(
        }
        config_in.ws.app_config = stream_params_out;
 
-       LOG_INFO("%s: session begin - src <%s> ptt <%s> SAT <%s> keyword begin <%u> end <%u> doa <%u> gain <%4.1f> db\n", __FUNCTION__, ctrlm_voice_device_str(source), (stream_params->push_to_talk ? "TRUE" : "FALSE"), has_sat ? "YES" : "NO", stream_params->keyword_sample_begin, stream_params->keyword_sample_end, stream_params->keyword_doa, stream_params->dynamic_gain);
+       LOG_INFO("%s: session begin - src <%s> ptt <%s> SAT <%s> device cert <%s> keyword begin <%u> end <%u> doa <%u> gain <%4.1f> db\n", __FUNCTION__, ctrlm_voice_device_str(source), (stream_params->push_to_talk ? "TRUE" : "FALSE"), has_sat ? "YES" : "NO", has_cert ? "YES" : "NO", stream_params->keyword_sample_begin, stream_params->keyword_sample_end, stream_params->keyword_doa, stream_params->dynamic_gain);
     } else if(!is_mic || dqm->configuration.user_initiated) {
        xrsv_ws_nextgen_stream_params_t *stream_params = (xrsv_ws_nextgen_stream_params_t *)malloc(sizeof(xrsv_ws_nextgen_stream_params_t));
 
@@ -354,7 +364,7 @@ void ctrlm_voice_endpoint_ws_nextgen_t::voice_session_begin_callback_ws_nextgen(
        }
        config_in.ws.app_config = stream_params;
 
-       LOG_INFO("%s: session begin - src <%s> ptt <TRUE> SAT <%s>\n", __FUNCTION__, ctrlm_voice_device_str(source), has_sat ? "YES" : "NO");
+       LOG_INFO("%s: session begin - src <%s> ptt <TRUE> SAT <%s> device cert <%s>\n", __FUNCTION__, ctrlm_voice_device_str(source), has_sat ? "YES" : "NO", has_cert ? "YES" : "NO");
     } else {
        LOG_ERROR("%s: session begin - invalid params - src <%s>\n", __FUNCTION__, ctrlm_voice_device_str(source));
     }

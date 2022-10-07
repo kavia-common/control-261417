@@ -175,8 +175,6 @@ void ctrlm_voice_endpoint_http_t::voice_session_begin_callback_http(void *data, 
     xrsr_session_config_in_t config_in;
     memset(&config_in, 0, sizeof(config_in));
 
-    LOG_INFO("%s: session begin\n", __FUNCTION__);
-
     this->voice_obj->voice_session_info(dqm->src, &info);
     const char *sat = this->voice_obj->voice_stb_data_sat_get();
     user_agent << "rmtType=" << info.controller_name.c_str() << "; rmtSVer=" << info.controller_version_sw.c_str() << "; rmtHVer=" << info.controller_version_hw.c_str() << "; stbName=" << info.stb_name.c_str() << "; rmtVolt=" << std::setprecision(3) << info.controller_voltage << "V";
@@ -184,11 +182,24 @@ void ctrlm_voice_endpoint_http_t::voice_session_begin_callback_http(void *data, 
     // Source
     config_in.src = dqm->src;
 
+    ctrlm_voice_device_t source = xrsr_to_voice_device(dqm->src);
+    bool has_sat  = false;
+
+    // Device Certificate
+    bool ocsp_verify = false;
+    xrsr_cert_t *client_cert = &config_in.http.client_cert;
+    bool has_cert = this->voice_stb_data_client_certificate_get(client_cert, ocsp_verify);
+
+    config_in.http.host_verify = true;
+    config_in.http.ocsp_verify = ocsp_verify;
+
     // User agent and SAT Token
     if(sat[0] != '\0') {
-        LOG_INFO("%s: SAT Header sent to VREX.\n", __FUNCTION__);
         config_in.http.sat_token = sat;
+        has_sat = true;
     }
+
+    LOG_INFO("%s: session begin - src <%s> SAT <%s> device cert <%s>\n", __FUNCTION__, ctrlm_voice_device_str(source), has_sat ? "YES" : "NO", has_cert ? "YES" : "NO");
 
     errno_t safec_rc = strcpy_s(this->user_agent, sizeof(this->user_agent), user_agent.str().c_str());
     ERR_CHK(safec_rc);

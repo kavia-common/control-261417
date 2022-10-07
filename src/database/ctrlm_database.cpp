@@ -198,6 +198,7 @@ static const char *ctrlm_db_errmsg(int rc);
 
 static bool ctrlm_db_table_exists(const char *table);
 static bool ctrlm_db_key_exists(const char *table, const char *key);
+static int  ctrlm_db_delete(const char *table, const char *key, bool pattern=false);
 
 static int  ctrlm_db_read_uint64(const char *table, const char *key, sqlite_uint64 *value);
 static int  ctrlm_db_read_int(const char *table, const char *key, int *value);
@@ -243,6 +244,7 @@ static void ctrlm_db_ble_global_table_name(ctrlm_network_id_t network_id, char *
 static void ctrlm_db_ble_controller_list_table_name(ctrlm_network_id_t network_id, char *table);
 static void ctrlm_db_ble_controller_entry_table_name(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, char *table);
 static void ctrlm_db_ble_network_create(ctrlm_network_id_t network_id);
+static void ctrlm_db_delete_legacy_entries(void);
 
 bool ctrlm_db_open(const char *db_path) {
    int rc;
@@ -307,6 +309,7 @@ gboolean ctrlm_db_init(const char *db_path) {
       }
    }
 
+   ctrlm_db_delete_legacy_entries();
    ctrlm_db_cache();
 
    ctrlm_db_print();
@@ -1223,7 +1226,7 @@ int ctrlm_db_select(const char *table, const char *key, int *value_int, sqlite_u
 }
 
 // Delete an existing key/value pair from the database
-int ctrlm_db_delete(const char *table, const char *key) {
+int ctrlm_db_delete(const char *table, const char *key, bool pattern) {
    char *err_msg = NULL;
    if(table == NULL || key == NULL) {
       LOG_WARN("%s: invalid parameters!\n", __FUNCTION__);
@@ -1232,9 +1235,15 @@ int ctrlm_db_delete(const char *table, const char *key) {
 
    string sql = "DELETE FROM ";
    sql.append(table);
-   sql.append(" WHERE key='");
-   sql.append(key);
-   sql.append("';");
+   if(!pattern) {
+      sql.append(" WHERE key='");
+      sql.append(key);
+      sql.append("';");
+   } else {
+      sql.append(" WHERE key LIKE '");
+      sql.append(key);
+      sql.append("';");
+   }
 
    int rc = sqlite3_exec(g_ctrlm_db.handle, sql.c_str(), NULL, NULL, &err_msg);
    if(rc != SQLITE_OK) {
@@ -2861,6 +2870,23 @@ bool ctrlm_db_voice_valid() {
    return(g_ctrlm_db.voice_is_valid);
 }
 
+void ctrlm_db_delete_legacy_entries(void) {
+   #define VOICE_KEY_QTY (1)
+
+   const char *voice_keys[VOICE_KEY_QTY] = { "sat_enable" };
+
+   for(uint32_t index = 0; index < VOICE_KEY_QTY; index++) {
+      const char *key = voice_keys[index];
+      if(ctrlm_db_key_exists(CTRLM_DB_TABLE_VOICE, key)) {
+         // Delete the entry
+         int rc = ctrlm_db_delete(CTRLM_DB_TABLE_VOICE, key);
+         if(rc != 0) {
+            LOG_INFO("%s: error deleting key <%s>\n", __FUNCTION__, key);
+         }
+      }
+   }
+}
+
 void ctrlm_db_voice_read_url_ptt(std::string &ptt) {
    guchar *data = NULL;
    guint32 length = 0;
@@ -2907,19 +2933,6 @@ void ctrlm_db_voice_read_url_mic_tap(std::string &mic_tap) {
 
 void ctrlm_db_voice_write_url_mic_tap(std::string mic_tap) {
    ctrlm_db_write_blob(CTRLM_DB_TABLE_VOICE, "url_mic_tap", (const guchar*) mic_tap.c_str(), mic_tap.length());
-}
-
-void ctrlm_db_voice_read_sat_enable(bool &sat) {
-   sqlite_uint64 data;
-   if (0 > ctrlm_db_read_uint64(CTRLM_DB_TABLE_VOICE, "sat_enable", &data)) {
-      LOG_WARN("%s: Failed to load sat_enable from db\n", __FUNCTION__);
-   } else {
-      sat = (data ? true : false);
-   }
-}
-
-void ctrlm_db_voice_write_sat_enable(bool sat) {
-   ctrlm_db_write_uint64(CTRLM_DB_TABLE_VOICE, "sat_enable", (guint64) (sat ? 1 : 0));
 }
 
 void ctrlm_db_voice_read_guide_language(std::string &lang) {

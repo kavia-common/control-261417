@@ -30,6 +30,7 @@
 #include "ctrlm_tr181.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_database.h"
+#include "ctrlm_shared_memory.h"
 #include "ctrlm_network.h"
 #include "jansson.h"
 #include "xrsr.h"
@@ -117,12 +118,13 @@ ctrlm_voice_t::ctrlm_voice_t() {
     this->session_id                      =  0;
     this->software_version                = "N/A";
     this->mask_pii                        = ctrlm_is_production_build() ? JSON_ARRAY_VAL_BOOL_CTRLM_GLOBAL_MASK_PII_0 : JSON_ARRAY_VAL_BOOL_CTRLM_GLOBAL_MASK_PII_1;
+    this->ocsp_verify                     = false;
+    this->device_cert.type                = CTRLM_VOICE_CERT_TYPE_NONE;
     this->prefs.server_url_src_ptt        = JSON_STR_VALUE_VOICE_URL_SRC_PTT;
     this->prefs.server_url_src_ff         = JSON_STR_VALUE_VOICE_URL_SRC_FF;
     #ifdef CTRLM_LOCAL_MIC_TAP
     this->prefs.server_url_src_mic_tap    = JSON_STR_VALUE_VOICE_URL_SRC_MIC_TAP;
     #endif
-    this->prefs.sat_enabled               = JSON_BOOL_VALUE_VOICE_ENABLE_SAT;
     this->prefs.aspect_ratio              = JSON_STR_VALUE_VOICE_ASPECT_RATIO;
     this->prefs.guide_language            = JSON_STR_VALUE_VOICE_LANGUAGE;
     this->prefs.app_id_http               = JSON_STR_VALUE_VOICE_APP_ID_HTTP;
@@ -201,7 +203,8 @@ ctrlm_voice_t::ctrlm_voice_t() {
     this->last_cmd_id               = 0;
     this->next_cmd_id               = 0;
     this->confidence                = .0;
-    this->sat_token_required        = false;
+    this->sat_token_required        = JSON_BOOL_VALUE_VOICE_ENABLE_SAT;
+    this->mtls_required             = JSON_BOOL_VALUE_VOICE_ENABLE_MTLS;
 
     safec_rc = memset_s(this->sat_token, sizeof(this->sat_token), 0, sizeof(this->sat_token));
     ERR_CHK(safec_rc);
@@ -384,6 +387,7 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
         conf.config_value_get(JSON_INT_NAME_VOICE_BITRATE_MINIMUM,              this->prefs.bitrate_minimum);
         conf.config_value_get(JSON_INT_NAME_VOICE_TIME_THRESHOLD,               this->prefs.time_threshold);
         conf.config_value_get(JSON_BOOL_NAME_VOICE_ENABLE_SAT,                  this->sat_token_required);
+        conf.config_value_get(JSON_BOOL_NAME_VOICE_ENABLE_MTLS,                 this->mtls_required);
         conf.config_value_get(JSON_ARRAY_NAME_VOICE_SAVE_LAST_UTTERANCE,        this->prefs.utterance_save, ctrlm_is_production_build() ? CTRLM_JSON_ARRAY_INDEX_PRD : CTRLM_JSON_ARRAY_INDEX_DEV);
         conf.config_value_get(JSON_INT_NAME_VOICE_UTTERANCE_FILE_QTY_MAX,       this->prefs.utterance_file_qty_max, 1, 100000);
         conf.config_value_get(JSON_INT_NAME_VOICE_UTTERANCE_FILE_SIZE_MAX,      this->prefs.utterance_file_size_max, 4 * 1024);
@@ -463,7 +467,8 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
             #ifdef CTRLM_LOCAL_MIC_TAP
             ctrlm_db_voice_read_url_mic_tap(this->prefs.server_url_src_mic_tap);
             #endif
-            ctrlm_db_voice_read_sat_enable(this->sat_token_required);
+            ctrlm_sm_voice_sat_enable_read(this->sat_token_required);
+            ctrlm_sm_voice_mtls_enable_read(this->mtls_required);
             ctrlm_db_voice_read_guide_language(this->prefs.guide_language);
             ctrlm_db_voice_read_aspect_ratio(this->prefs.aspect_ratio);
             ctrlm_db_voice_read_utterance_duration_min(this->prefs.utterance_duration_min);
@@ -573,7 +578,7 @@ bool ctrlm_voice_t::voice_configure(ctrlm_voice_iarm_call_settings_t *settings, 
         LOG_INFO("%s: Vrex SAT is <%s> : (%d)\n", __FUNCTION__, settings->vrex_sat_enabled ? "ENABLED" : "DISABLED", settings->vrex_sat_enabled);
         this->sat_token_required = (settings->vrex_sat_enabled) ? true : false;
         if(db_write) {
-            ctrlm_db_voice_write_sat_enable(this->sat_token_required);
+            ctrlm_sm_voice_sat_enable_write(this->sat_token_required);
         }
     }
 
@@ -2161,6 +2166,82 @@ bool ctrlm_voice_t::voice_stb_data_pii_mask_get() const {
    return(this->mask_pii);
 }
 
+bool ctrlm_voice_t::voice_stb_data_device_certificate_set(ctrlm_voice_cert_t &device_cert, bool &ocsp_verify) {
+   this->ocsp_verify = ocsp_verify;
+   if(device_cert.type == CTRLM_VOICE_CERT_TYPE_P12) {
+      return(this->voice_stb_data_device_certificate_set(device_cert.cert.p12.certificate, device_cert.cert.p12.passphrase));
+   }
+   if(device_cert.type == CTRLM_VOICE_CERT_TYPE_PEM) {
+      return(this->voice_stb_data_device_certificate_set(device_cert.cert.pem.filename_cert, device_cert.cert.pem.filename_pkey, device_cert.cert.pem.filename_chain, device_cert.cert.pem.passphrase));
+   }
+   if(device_cert.type == CTRLM_VOICE_CERT_TYPE_X509) {
+      return(this->voice_stb_data_device_certificate_set(device_cert.cert.x509.cert_x509, device_cert.cert.x509.cert_pkey, device_cert.cert.x509.cert_chain));
+   }
+   this->ocsp_verify = false;
+   if(device_cert.type == CTRLM_VOICE_CERT_TYPE_NONE) {
+      LOG_WARN("%s: NO certificate specified\n", __FUNCTION__);
+      return(true);
+   }
+
+   LOG_ERROR("%s: invalid certificate type specified <%s>\n", __FUNCTION__, ctrlm_voice_cert_type_str(device_cert.type));
+   return(false);
+}
+
+bool ctrlm_voice_t::voice_stb_data_device_certificate_set(const char *p12_cert, const char *p12_pass) {
+   if(p12_cert == NULL) {
+      LOG_ERROR("%s: invalid params\n", __FUNCTION__);
+      return(false);
+   }
+
+   this->device_cert.type = CTRLM_VOICE_CERT_TYPE_P12;
+   this->device_cert.cert.p12.certificate = p12_cert;
+   this->device_cert.cert.p12.passphrase  = p12_pass;
+
+   LOG_INFO("%s: P12 certificate <%s>\n", __FUNCTION__, p12_cert);
+   return(true);
+}
+
+bool ctrlm_voice_t::voice_stb_data_device_certificate_set(const char *pem_cert, const char *pem_pkey, const char *pem_chain, const char *pem_passphrase) {
+   if(pem_cert == NULL || pem_pkey == NULL) {
+      LOG_ERROR("%s: invalid params\n", __FUNCTION__);
+      return(false);
+   }
+
+   this->device_cert.type = CTRLM_VOICE_CERT_TYPE_PEM;
+   this->device_cert.cert.pem.filename_cert  = pem_cert;
+   this->device_cert.cert.pem.filename_pkey  = pem_pkey;
+   this->device_cert.cert.pem.filename_chain = pem_chain;
+   this->device_cert.cert.pem.passphrase     = pem_passphrase;
+
+   LOG_INFO("%s: PEM certificate <%s> pkey <%s> chain <%s>\n", __FUNCTION__, pem_cert, pem_pkey, (pem_chain != NULL) ? pem_chain : "");
+   return(true);
+}
+
+bool ctrlm_voice_t::voice_stb_data_device_certificate_set(X509 *cert_x509, EVP_PKEY *cert_pkey, STACK_OF(X509) *cert_chain) {
+   if(cert_x509 == NULL || cert_pkey != NULL) {
+      LOG_ERROR("%s: invalid params\n", __FUNCTION__);
+      return(false);
+   }
+
+   this->device_cert.type = CTRLM_VOICE_CERT_TYPE_X509;
+   this->device_cert.cert.x509.cert_x509  = cert_x509;
+   this->device_cert.cert.x509.cert_pkey  = cert_pkey;
+   this->device_cert.cert.x509.cert_chain = cert_chain;
+
+   LOG_INFO("%s: X509 certificate\n", __FUNCTION__);
+   return(true);
+}
+
+void ctrlm_voice_t::voice_stb_data_device_certificate_get(ctrlm_voice_cert_t &device_cert, bool &ocsp_verify) {
+   if(!this->mtls_required) {
+      device_cert.type = CTRLM_VOICE_CERT_TYPE_NONE;
+   } else if(this->device_cert.type == CTRLM_VOICE_CERT_TYPE_NONE) {
+      LOG_ERROR("%s: device cert not available for MTLS\n", __FUNCTION__);
+   }
+   device_cert = this->device_cert;
+   ocsp_verify = this->ocsp_verify;
+}
+
 bool ctrlm_voice_t::voice_session_requires_stb_data(ctrlm_voice_device_t device_type) {
    return(this->device_requires_stb_data[device_type]);
 }
@@ -2288,8 +2369,6 @@ void ctrlm_voice_t::voice_session_begin_callback(ctrlm_voice_session_begin_cb_t 
         }
     }
 
-    LOG_INFO("%s: src <%s>\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device));
-
     // Check if we should change audio states
     bool kw_verification_required = false;
     if(is_voice_assistant(session->voice_device)) {
@@ -2315,6 +2394,8 @@ void ctrlm_voice_t::voice_session_begin_callback(ctrlm_voice_session_begin_cb_t 
         begin.keyword_verification          = session_begin->keyword_verification;
         begin.keyword_verification_required = kw_verification_required;
         this->voice_ipc->session_begin(begin);
+    } else {
+        LOG_INFO("%s: src <%s>\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device));
     }
 
     if(session->state_dst != CTRLM_VOICE_STATE_DST_REQUESTED && !(ctrlm_voice_device_is_mic(session->voice_device) && session->state_dst == CTRLM_VOICE_STATE_DST_READY)) {
@@ -3237,6 +3318,17 @@ const char *ctrlm_voice_session_group_str(ctrlm_voice_session_group_t group) {
    return(ctrlm_invalid_return(group));
 }
 
+const char *ctrlm_voice_cert_type_str(ctrlm_voice_cert_type_t cert_type) {
+   switch(cert_type) {
+      case CTRLM_VOICE_CERT_TYPE_NONE:    return("NONE");
+      case CTRLM_VOICE_CERT_TYPE_P12:     return("P12");
+      case CTRLM_VOICE_CERT_TYPE_PEM:     return("PEM");
+      case CTRLM_VOICE_CERT_TYPE_X509:    return("X509");
+      case CTRLM_VOICE_CERT_TYPE_INVALID: return("INVALID");
+   }
+   return(ctrlm_invalid_return(cert_type));
+}
+
 void ctrlm_voice_xrsr_session_capture_start(ctrlm_main_queue_msg_audio_capture_start_t *capture_start) {
    xrsr_audio_container_t xrsr_container;
 
@@ -3614,7 +3706,12 @@ void ctrlm_voice_t::voice_rfc_retrieved_handler(const ctrlm_rfc_attr_t& attr) {
     attr.get_rfc_value(JSON_INT_NAME_VOICE_TIMEOUT_PACKET_SUBSEQUENT,    this->prefs.timeout_packet_subsequent);
     attr.get_rfc_value(JSON_INT_NAME_VOICE_BITRATE_MINIMUM,              this->prefs.bitrate_minimum);
     attr.get_rfc_value(JSON_INT_NAME_VOICE_TIME_THRESHOLD,               this->prefs.time_threshold);
-    attr.get_rfc_value(JSON_BOOL_NAME_VOICE_ENABLE_SAT,                  this->sat_token_required);
+    if(attr.get_rfc_value(JSON_BOOL_NAME_VOICE_ENABLE_SAT,               this->sat_token_required)) {
+        ctrlm_sm_voice_sat_enable_write(this->sat_token_required);
+    }
+    if(attr.get_rfc_value(JSON_BOOL_NAME_VOICE_ENABLE_MTLS,              this->mtls_required)) {
+        ctrlm_sm_voice_mtls_enable_write(this->mtls_required);
+    }
     attr.get_rfc_value(JSON_ARRAY_NAME_VOICE_SAVE_LAST_UTTERANCE,        this->prefs.utterance_save, ctrlm_is_production_build() ? CTRLM_JSON_ARRAY_INDEX_PRD : CTRLM_JSON_ARRAY_INDEX_DEV);
     attr.get_rfc_value(JSON_INT_NAME_VOICE_UTTERANCE_FILE_QTY_MAX,       this->prefs.utterance_file_qty_max, 1, 100000);
     attr.get_rfc_value(JSON_INT_NAME_VOICE_UTTERANCE_FILE_SIZE_MAX,      this->prefs.utterance_file_size_max, 4 * 1024);

@@ -23,6 +23,7 @@
 #include <vector>
 #include <map>
 #include <uuid/uuid.h>
+#include <openssl/ssl.h>
 #include "include/ctrlm_ipc.h"
 #include "include/ctrlm_ipc_voice.h"
 #include "ctrlm.h"
@@ -169,6 +170,14 @@ typedef enum {
    CTRLM_VOICE_TV_AVR_CMD_VOLUME_MUTE = 4,
 } ctrlm_voice_tv_avr_cmd_t;
 
+typedef enum {
+   CTRLM_VOICE_CERT_TYPE_NONE    = 0,
+   CTRLM_VOICE_CERT_TYPE_P12     = 1,
+   CTRLM_VOICE_CERT_TYPE_PEM     = 2,
+   CTRLM_VOICE_CERT_TYPE_X509    = 3,
+   CTRLM_VOICE_CERT_TYPE_INVALID = 4
+} ctrlm_voice_cert_type_t;
+
 #define CTRLM_FAR_FIELD_BEAMS_MAX (4)
 
 typedef struct {
@@ -278,7 +287,6 @@ typedef struct {
    #ifdef CTRLM_LOCAL_MIC_TAP
    std::string                 server_url_src_mic_tap;
    #endif
-   bool                        sat_enabled;
    std::string                 aspect_ratio;
    std::string                 guide_language;
    std::string                 app_id_http;
@@ -434,6 +442,33 @@ typedef struct {
    ctrlm_voice_stats_session_t      stats_session;
 } ctrlm_voice_session_t;
 
+typedef struct {
+   const char *certificate;
+   const char *passphrase;
+} ctrlm_voice_cert_p12_t;
+
+typedef struct {
+   const char *filename_cert;
+   const char *filename_pkey;
+   const char *filename_chain;
+   const char *passphrase;
+} ctrlm_voice_cert_pem_t;
+
+typedef struct {
+   X509 *          cert_x509;
+   EVP_PKEY *      cert_pkey;
+   STACK_OF(X509) *cert_chain;
+} ctrlm_voice_cert_x509_t;
+
+typedef struct {
+   ctrlm_voice_cert_type_t type;
+   union {
+   ctrlm_voice_cert_p12_t  p12;
+   ctrlm_voice_cert_pem_t  pem;
+   ctrlm_voice_cert_x509_t x509;
+   } cert;
+} ctrlm_voice_cert_t;
+
 class ctrlm_voice_t {
     public:
 
@@ -483,6 +518,11 @@ class ctrlm_voice_t {
     bool                                  voice_stb_data_test_get() const;
     virtual void                          voice_stb_data_pii_mask_set(bool mask_pii);
     bool                                  voice_stb_data_pii_mask_get() const;
+    virtual bool                          voice_stb_data_device_certificate_set(ctrlm_voice_cert_t &device_cert, bool &ocsp_verify);
+    virtual bool                          voice_stb_data_device_certificate_set(const char *p12_cert, const char *p12_pass);
+    virtual bool                          voice_stb_data_device_certificate_set(const char *pem_cert, const char *pem_pkey, const char *pem_chain, const char *pem_passphrase);
+    virtual bool                          voice_stb_data_device_certificate_set(X509 *cert_x509, EVP_PKEY *cert_pkey, STACK_OF(X509) *cert_chain);
+    virtual void                          voice_stb_data_device_certificate_get(ctrlm_voice_cert_t &device_cert, bool &ocsp_verify);
 
     virtual bool                          voice_configure_config_file_json(json_t *obj_voice, json_t *json_obj_vsdk, bool local_conf);
     virtual bool                          voice_configure(ctrlm_voice_iarm_call_settings_t *settings, bool db_write);
@@ -603,7 +643,10 @@ public:
     std::string              experience;
     char                     sat_token[XRSR_SAT_TOKEN_LEN_MAX];
     bool                     sat_token_required;
+    bool                     mtls_required;
     bool                     mask_pii;
+    bool                     ocsp_verify;
+    ctrlm_voice_cert_t       device_cert;
     voice_session_prefss_t   prefs;
     // End STB Data
 
@@ -702,6 +745,7 @@ const char *ctrlm_voice_audio_mode_str(ctrlm_voice_audio_mode_t mode);
 const char *ctrlm_voice_audio_timing_str(ctrlm_voice_audio_timing_t timing);
 const char *ctrlm_voice_session_response_status_str(ctrlm_voice_session_response_status_t status);
 const char *ctrlm_voice_session_group_str(ctrlm_voice_session_group_t group);
+const char *ctrlm_voice_cert_type_str(ctrlm_voice_cert_type_t cert_type);
 ctrlm_hal_input_device_t voice_device_to_hal(ctrlm_voice_device_t device);
 xraudio_encoding_t voice_format_to_xraudio(ctrlm_voice_format_t format);
 ctrlm_voice_device_t xrsr_to_voice_device(xrsr_src_t device);

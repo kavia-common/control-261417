@@ -301,7 +301,7 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
         }
         #endif  
         else {
-            LOG_ERROR("%s: unsupported url <%s>", __FUNCTION__, url->c_str());
+            LOG_ERROR("%s: unsupported url <%s>\n", __FUNCTION__, url->c_str());
         }
     }
     routes[i].src     = XRSR_SRC_INVALID;
