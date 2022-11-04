@@ -25,6 +25,7 @@
 #include "../ctrlm.h"
 #include "../ctrlm_network.h"
 #include "ctrlm_hal_ble.h"
+#include "ctrlm_ir_controller.h"
 #include "ctrlm_ble_controller.h"
 #include "ctrlm_ipc_ble.h"
 #include <iostream>
@@ -84,9 +85,9 @@ typedef struct {
    std::string                   product_name;
    std::string                   path;
    std::string                   image_filename;
-   ctrlm_version_t               version_software;
-   ctrlm_version_t               version_bootloader_min;
-   ctrlm_version_t               version_hardware_min;
+   ctrlm_sw_version_t            version_software;
+   ctrlm_sw_version_t            version_bootloader_min;
+   ctrlm_hw_version_t            version_hardware_min;
    int                           size;
    int                           crc;
    bool                          force_update;
@@ -104,6 +105,32 @@ ctrlm_hal_result_t ctrlm_ble_Request_VoiceSessionBegin(ctrlm_network_id_t id, ct
 ctrlm_hal_result_t ctrlm_ble_Request_VoiceSessionEnd(ctrlm_network_id_t id, ctrlm_hal_ble_ReqVoiceSession_params_t *params);
 
 // End Function Declarations
+
+///////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * @brief ControlMgr BLE Controller Unpair Metrics Class
+ * 
+ * This class is used within ControlMgr to store data from the last RCU unpair event
+ */
+// Class ctrlm_ble_unpair_metrics_t
+class ctrlm_ble_unpair_metrics_t {
+public:
+   ctrlm_ble_unpair_metrics_t();
+   ctrlm_ble_unpair_metrics_t(ctrlm_obj_network_ble_t &network);
+
+   void                       db_load();
+   void                       write_rcu_unpair_event(uint64_t ieee);
+   void                       write_rcu_unpair_event(uint64_t ieee, std::string reason);
+   void                       log_rcu_unpair_event();
+
+   ctrlm_ieee_db_addr_t       ieee_address_;
+   ctrlm_uint64_db_attr_t     unpaired_time_;
+   ctrlm_string_db_attr_t     reason_;
+};
+
+
+///////////////////////////////////////////////////////////////////////////////////////////
 
 // Class ctrlm_obj_network_ble_t
 
@@ -172,54 +199,52 @@ public:
 
 private:
    ctrlm_obj_network_ble_t();
-   ctrlm_hal_ble_network_main_t                 hal_api_main_;
-   ctrlm_hal_req_term_t                         hal_api_term_;
+   ctrlm_hal_ble_network_main_t              hal_api_main_;
+   ctrlm_hal_req_term_t                      hal_api_term_;
+   ctrlm_hal_ble_req_StartThreads_t          hal_api_start_threads_;
+   ctrlm_hal_ble_req_GetDevices_t            hal_api_get_devices_;
+   ctrlm_hal_ble_req_GetAllRcuProps_t        hal_api_get_all_rcu_props_;
+   ctrlm_hal_ble_req_StartDiscovery_t        hal_api_discovery_start_;
+   ctrlm_hal_ble_req_PairWithCode_t          hal_api_pair_with_code_;
+   ctrlm_hal_ble_req_Unpair_t                hal_api_unpair_;
+   ctrlm_hal_ble_req_StartAudioStream_t      hal_api_start_audio_stream_;
+   ctrlm_hal_ble_req_StopAudioStream_t       hal_api_stop_audio_stream_;
+   ctrlm_hal_ble_req_GetAudioStats_t         hal_api_get_audio_stats_;
+   ctrlm_hal_ble_req_IRSetCode_t             hal_api_set_ir_codes_;
+   ctrlm_hal_ble_req_IRClear_t               hal_api_clear_ir_codes_;
+   ctrlm_hal_ble_req_FindMe_t                hal_api_find_me_;
+   ctrlm_hal_ble_req_SetBLEConnParams_t      hal_api_set_ble_conn_params_;
+   ctrlm_hal_ble_req_GetDaemonLogLevels_t    hal_api_get_daemon_log_levels_;
+   ctrlm_hal_ble_req_SetDaemonLogLevels_t    hal_api_set_daemon_log_levels_;
+   ctrlm_hal_ble_req_FwUpgrade_t             hal_api_fw_upgrade_;
+   ctrlm_hal_ble_req_FwUpgradeCancel_t       hal_api_fw_upgrade_cancel_;
+   ctrlm_hal_ble_req_GetRcuUnpairReason_t    hal_api_get_rcu_unpair_reason_;
+   ctrlm_hal_ble_req_GetRcuRebootReason_t    hal_api_get_rcu_reboot_reason_;
+   ctrlm_hal_ble_req_GetRcuLastWakeupKey_t   hal_api_get_rcu_last_wakeup_key_;
+   ctrlm_hal_ble_req_SendRcuAction_t         hal_api_send_rcu_action_;
+   ctrlm_hal_ble_req_WriteRcuWakeupConfig_t  hal_api_write_rcu_wakeup_config_;
+   ctrlm_hal_ble_req_HandleDeepsleep_t       hal_api_handle_deepsleep_;
 
-   ctrlm_hal_ble_req_StartThreads_t             hal_api_start_threads_;
-   ctrlm_hal_ble_req_GetDevices_t               hal_api_get_devices_;
-   ctrlm_hal_ble_req_GetAllRcuProps_t           hal_api_get_all_rcu_props_;
-   ctrlm_hal_ble_req_StartDiscovery_t           hal_api_discovery_start_;
-   ctrlm_hal_ble_req_PairWithCode_t             hal_api_pair_with_code_;
-   ctrlm_hal_ble_req_Unpair_t                   hal_api_unpair_;
-   ctrlm_hal_ble_req_StartAudioStream_t         hal_api_start_audio_stream_;
-   ctrlm_hal_ble_req_StopAudioStream_t          hal_api_stop_audio_stream_;
-   ctrlm_hal_ble_req_GetAudioStats_t            hal_api_get_audio_stats_;
-   ctrlm_hal_ble_req_IRSetCode_t                hal_api_set_ir_codes_;
-   ctrlm_hal_ble_req_IRClear_t                  hal_api_clear_ir_codes_;
-   ctrlm_hal_ble_req_FindMe_t                   hal_api_find_me_;
-   ctrlm_hal_ble_req_SetBLEConnParams_t         hal_api_set_ble_conn_params_;
-   ctrlm_hal_ble_req_GetDaemonLogLevels_t       hal_api_get_daemon_log_levels_;
-   ctrlm_hal_ble_req_SetDaemonLogLevels_t       hal_api_set_daemon_log_levels_;
-   ctrlm_hal_ble_req_FwUpgrade_t                hal_api_fw_upgrade_;
-   ctrlm_hal_ble_req_FwUpgradeCancel_t          hal_api_fw_upgrade_cancel_;
-   ctrlm_hal_ble_req_GetRcuUnpairReason_t       hal_api_get_rcu_unpair_reason_;
-   ctrlm_hal_ble_req_GetRcuRebootReason_t       hal_api_get_rcu_reboot_reason_;
-   ctrlm_hal_ble_req_GetRcuLastWakeupKey_t      hal_api_get_rcu_last_wakeup_key_;
-   ctrlm_hal_ble_req_SendRcuAction_t            hal_api_send_rcu_action_;
-   ctrlm_hal_ble_req_WriteRcuWakeupConfig_t     hal_api_write_rcu_wakeup_config_;
-   ctrlm_hal_ble_req_HandleDeepsleep_t          hal_api_handle_deepsleep_;
+   bool                                      controller_is_bound(ctrlm_controller_id_t controller_id) const;
+   void                                      controller_remove(ctrlm_controller_id_t controller_id);
+   ctrlm_controller_id_t                     controller_add(ctrlm_hal_ble_rcu_data_t &rcu_data);
+   ctrlm_controller_id_t                     controller_id_assign(void);
+   ctrlm_controller_id_t                     controller_id_get_least_recently_used(void);
 
-   ctrlm_ble_state_t                      state_;
-   ctrlm_ir_state_t                       ir_state_;
-   int                                    pairing_code_;
+   gboolean                                  load_config(json_t *json_obj_net);
 
-   bool                                   upgrade_in_progress_;
+   ctrlm_ble_state_t                         state_;
+   ctrlm_ir_state_t                          ir_state_;
+   bool                                      upgrade_in_progress_;
+   bool                                      unpair_on_remote_request_;
+   ctrlm_ble_unpair_metrics_t                last_rcu_unpair_metrics_;
 
-   bool                                   unpair_on_remote_request_;
+   std::map <std::string, ctrlm_ble_upgrade_image_info_t>         upgrade_images_;
 
+   ctrlm_obj_controller_ir_t                                      ir_controller_;
    std::map <ctrlm_controller_id_t, ctrlm_obj_controller_ble_t *> controllers_;
 
-   std::map <std::string, ctrlm_ble_upgrade_image_info_t> upgrade_images_;
-
-   ctrlm_ir_rf_db_t     ir_rf_database_;
-
-   bool                  controller_is_bound(ctrlm_controller_id_t controller_id) const;
-   void                  controller_remove(ctrlm_controller_id_t controller_id);
-   ctrlm_controller_id_t controller_add(ctrlm_hal_ble_rcu_data_t &rcu_data);
-   ctrlm_controller_id_t controller_id_assign(void);
-   ctrlm_controller_id_t controller_id_get_least_recently_used(void);
-
-   gboolean              load_config(json_t *json_obj_net);
+   ctrlm_ir_rf_db_t                                               ir_rf_database_;
 };
 
 // End Class ctrlm_obj_network_ble_t

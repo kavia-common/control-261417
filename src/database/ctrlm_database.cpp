@@ -1680,28 +1680,6 @@ void ctrlm_db_rf4ce_read_time_binding(ctrlm_network_id_t network_id, ctrlm_contr
    *time_binding = (time_t) value;
 }
 
-void ctrlm_db_rf4ce_write_time_binding(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t time_binding) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_uint64(table, "time_binding", time_binding);
-}
-
-void ctrlm_db_rf4ce_read_time_last_key(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t *time_last_key) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
-   unsigned long long value = 0;
-   ctrlm_db_read_uint64(table, "time_last_key", &value);
-   *time_last_key = (time_t) value;
-}
-
-void ctrlm_db_rf4ce_write_time_last_key(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t time_last_key) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_uint64(table, "time_last_key", time_last_key);
-}
-
 void ctrlm_db_rf4ce_read_time_last_heartbeat(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t *time_last_heartbeat) {
    char table[CONTROLLER_TABLE_NAME_MAX_LEN];
    ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
@@ -1743,34 +1721,6 @@ void ctrlm_db_rf4ce_write_rf_statistics(ctrlm_network_id_t network_id, ctrlm_con
    ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
 
    ctrlm_db_write_blob(table, "rf_statistics", data, length);
-}
-
-void ctrlm_db_rf4ce_read_irdb_entry_id_name_tv(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_read_blob(table, "irdb_entry_id_name_tv", data, length);
-}
-
-void ctrlm_db_rf4ce_write_irdb_entry_id_name_tv(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "irdb_entry_id_name_tv", data, length);
-}
-
-void ctrlm_db_rf4ce_read_irdb_entry_id_name_avr(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_read_blob(table, "irdb_entry_id_name_avr", data, length);
-}
-
-void ctrlm_db_rf4ce_write_irdb_entry_id_name_avr(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "irdb_entry_id_name_avr", data, length);
 }
 
 void ctrlm_db_rf4ce_read_voice_metrics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length) {
@@ -2095,14 +2045,14 @@ void ctrlm_db_rf4ce_write_mfg_test_result(ctrlm_network_id_t network_id, ctrlm_c
    ctrlm_db_write_blob(table, "mfg_test_result", data, length);
 }
 
-void ctrlm_db_rf4ce_read_ota_failures_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length) {
+void ctrlm_db_rf4ce_read_ota_failures_type_z_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length) {
    char table[CONTROLLER_TABLE_NAME_MAX_LEN];
    ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
 
    ctrlm_db_read_blob(table, "ota_failures", data, length);
 }
 
-void ctrlm_db_rf4ce_write_ota_failures_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint8 ota_failures) {
+void ctrlm_db_rf4ce_write_ota_failures_type_z_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint8 ota_failures) {
    char table[CONTROLLER_TABLE_NAME_MAX_LEN];
    guchar data[1] = {0};
    ctrlm_db_rf4ce_controller_entry_table_name(network_id, controller_id, table);
@@ -2238,9 +2188,9 @@ void ctrlm_db_controller_create(ctrlm_network_id_t network_id, ctrlm_controller_
    }
 }
 
-//
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // IP Network Database Code
-//
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void ctrlm_db_ip_controllers_list(ctrlm_network_id_t network_id, vector<ctrlm_controller_id_t> *controller_ids) {
    char table_name_controller_list[CONTROLLER_TABLE_NAME_MAX_LEN];
@@ -2526,207 +2476,6 @@ void ctrlm_db_ble_controller_entry_table_name(ctrlm_network_id_t network_id, ctr
    }
 }
 
-// --------------------------------------------------------------------------------------------------------------------------
-// BLE Read From Database
-// --------------------------------------------------------------------------------------------------------------------------
-void ctrlm_db_ble_read_controller_name(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   guchar *data = NULL;
-   guint32 length = 0;
-   if (0 > ctrlm_db_read_blob(table, "controller_name", &data, &length)) {
-      LOG_WARN("%s: Failed to load controller_name from db\n", __FUNCTION__);
-   } else {
-      value.assign((char *)data, length);
-   }
-   ctrlm_db_free(data);
-}
-
-void ctrlm_db_ble_read_controller_manufacturer(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   guchar *data = NULL;
-   guint32 length = 0;
-   if (0 > ctrlm_db_read_blob(table, "controller_manufacturer", &data, &length)) {
-      LOG_WARN("%s: Failed to load controller_manufacturer from db\n", __FUNCTION__);
-   } else {
-      value.assign((char *)data, length);
-   }
-   ctrlm_db_free(data);
-}
-
-void ctrlm_db_ble_read_controller_model(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   guchar *data = NULL;
-   guint32 length = 0;
-   if (0 > ctrlm_db_read_blob(table, "controller_model", &data, &length)) {
-      LOG_WARN("%s: Failed to load controller_model from db\n", __FUNCTION__);
-   } else {
-      value.assign((char *)data, length);
-   }
-   ctrlm_db_free(data);
-}
-
-void ctrlm_db_ble_read_fw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   guchar *data = NULL;
-   guint32 length = 0;
-   if (0 > ctrlm_db_read_blob(table, "fw_revision", &data, &length)) {
-      LOG_WARN("%s: Failed to load controller_model from db\n", __FUNCTION__);
-   } else {
-      value.assign((char *)data, length);
-   }
-   ctrlm_db_free(data);
-}
-
-void ctrlm_db_ble_read_hw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   guchar *data = NULL;
-   guint32 length = 0;
-   if (0 > ctrlm_db_read_blob(table, "hw_revision", &data, &length)) {
-      LOG_WARN("%s: Failed to load controller_model from db\n", __FUNCTION__);
-   } else {
-      value.assign((char *)data, length);
-   }
-   ctrlm_db_free(data);
-}
-
-void ctrlm_db_ble_read_sw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   guchar *data = NULL;
-   guint32 length = 0;
-   if (0 > ctrlm_db_read_blob(table, "sw_revision", &data, &length)) {
-      LOG_WARN("%s: Failed to load controller_model from db\n", __FUNCTION__);
-   } else {
-      value.assign((char *)data, length);
-   }
-   ctrlm_db_free(data);
-}
-
-void ctrlm_db_ble_read_serial_number(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   guchar *data = NULL;
-   guint32 length = 0;
-   if (0 > ctrlm_db_read_blob(table, "serial_number", &data, &length)) {
-      LOG_WARN("%s: Failed to load controller_model from db\n", __FUNCTION__);
-   } else {
-      value.assign((char *)data, length);
-   }
-   ctrlm_db_free(data);
-}
-
-void ctrlm_db_ble_read_ieee_address(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, unsigned long long &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   sqlite_uint64 data;
-   if (0 > ctrlm_db_read_uint64(table, "ieee_address", &data)) {
-      LOG_WARN("%s: Failed to load ieee_address from db\n", __FUNCTION__);
-   } else {
-      value = data;
-   }
-}
-
-void ctrlm_db_ble_read_time_binding(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   sqlite_uint64 data;
-   if (0 > ctrlm_db_read_uint64(table, "time_binding", &data)) {
-      LOG_WARN("%s: Failed to load time_binding from db\n", __FUNCTION__);
-   } else {
-      value = (time_t) data;
-   }
-}
-
-void ctrlm_db_ble_read_last_key_press(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t &time, guint16 &key_code) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   sqlite_uint64 data;
-   if (0 > ctrlm_db_read_uint64(table, "last_key_time", &data)) {
-      LOG_WARN("%s: Failed to load last_key_time from db\n", __FUNCTION__);
-   } else {
-      time = (time_t) data;
-   }
-   if (0 > ctrlm_db_read_uint64(table, "last_key_code", &data)) {
-      LOG_WARN("%s: Failed to load last_key_code from db\n", __FUNCTION__);
-   } else {
-      key_code = (time_t) data;
-   }
-}
-
-void ctrlm_db_ble_read_battery_percent(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, int &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   sqlite_uint64 data;
-   if (0 > ctrlm_db_read_uint64(table, "battery_percent", &data)) {
-      LOG_WARN("%s: Failed to load battery_percent from db\n", __FUNCTION__);
-   } else {
-      value = (int) data;
-   }
-}
-
-void ctrlm_db_ble_read_device_id(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, int &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   sqlite_uint64 data;
-   if (0 > ctrlm_db_read_uint64(table, "device_id", &data)) {
-      LOG_WARN("%s: Failed to load device_id from db\n", __FUNCTION__);
-   } else {
-      value = (int) data;
-   }
-}
-
-void ctrlm_db_ble_read_voice_metrics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   if (0 > ctrlm_db_read_blob(table, "voice_cmd_counts", data, length)) {
-      LOG_WARN("%s: Failed to load voice_cmd_counts from db\n", __FUNCTION__);
-   }
-}
-
-void ctrlm_db_ble_read_irdb_entry_id_name_tv(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_read_blob(table, "irdb_entry_id_name_tv", data, length);
-}
-
-void ctrlm_db_ble_read_irdb_entry_id_name_avr(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_read_blob(table, "irdb_entry_id_name_avr", data, length);
-}
-
-void ctrlm_db_ble_read_ota_failure_cnt_last_success(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint32 &value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   sqlite_uint64 data;
-   if (0 > ctrlm_db_read_uint64(table, "ota_failure_cnt_last_success", &data)) {
-      LOG_WARN("%s: Failed to load OTA failure type Z count from db\n", __FUNCTION__);
-   } else {
-      value = (guint32) data;
-   }
-}
-
 void ctrlm_db_ble_read_ota_failure_type_z_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint8 &value) {
    char table[CONTROLLER_TABLE_NAME_MAX_LEN];
    ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
@@ -2739,122 +2488,6 @@ void ctrlm_db_ble_read_ota_failure_type_z_count(ctrlm_network_id_t network_id, c
    }
 }
 
-// --------------------------------------------------------------------------------------------------------------------------
-// BLE Write To Database
-// --------------------------------------------------------------------------------------------------------------------------
-void ctrlm_db_ble_write_controller_name(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "controller_name", (const guchar*) value.c_str(), value.empty() ? 1 : value.length());
-}
-
-void ctrlm_db_ble_write_controller_manufacturer(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "controller_manufacturer", (const guchar*) value.c_str(), value.empty() ? 1 : value.length());
-}
-
-void ctrlm_db_ble_write_controller_model(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "controller_model", (const guchar*) value.c_str(), value.empty() ? 1 : value.length());
-}
-
-void ctrlm_db_ble_write_fw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "fw_revision", (const guchar*) value.c_str(), value.empty() ? 1 : value.length());
-}
-
-void ctrlm_db_ble_write_hw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "hw_revision", (const guchar*) value.c_str(), value.empty() ? 1 : value.length());
-}
-
-void ctrlm_db_ble_write_sw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "sw_revision", (const guchar*) value.c_str(), value.empty() ? 1 : value.length());
-}
-
-void ctrlm_db_ble_write_serial_number(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "serial_number", (const guchar*) value.c_str(), value.empty() ? 1 : value.length());
-}
-
-void ctrlm_db_ble_write_ieee_address(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, unsigned long long value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_uint64(table, "ieee_address", (guint64) value);
-}
-
-void ctrlm_db_ble_write_time_binding(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_uint64(table, "time_binding", (guint64) value);
-}
-
-void ctrlm_db_ble_write_last_key_press(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t time, guint16 key_code) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_uint64(table, "last_key_time", (guint64) time);
-   ctrlm_db_write_uint64(table, "last_key_code", (guint64) key_code);
-}
-
-void ctrlm_db_ble_write_battery_percent(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, int value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_uint64(table, "battery_percent", (guint64) value);
-}
-
-void ctrlm_db_ble_write_device_id(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, int value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_uint64(table, "device_id", (guint64) value);
-}
-
-void ctrlm_db_ble_write_voice_metrics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "voice_cmd_counts", data, length);
-}
-
-void ctrlm_db_ble_write_irdb_entry_id_name_tv(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "irdb_entry_id_name_tv", data, length);
-}
-
-void ctrlm_db_ble_write_irdb_entry_id_name_avr(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_blob(table, "irdb_entry_id_name_avr", data, length);
-}
-
-void ctrlm_db_ble_write_ota_failure_cnt_last_success(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint32 value) {
-   char table[CONTROLLER_TABLE_NAME_MAX_LEN];
-   ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
-
-   ctrlm_db_write_uint64(table, "ota_failure_cnt_last_success", (guint64) value);
-}
-
 void ctrlm_db_ble_write_ota_failure_type_z_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint8 value) {
    char table[CONTROLLER_TABLE_NAME_MAX_LEN];
    ctrlm_db_ble_controller_entry_table_name(network_id, controller_id, table);
@@ -2862,9 +2495,9 @@ void ctrlm_db_ble_write_ota_failure_type_z_count(ctrlm_network_id_t network_id, 
    ctrlm_db_write_uint64(table, "ota_failure_type_z_cnt", (guint64) value);
 }
 
-// --------------------------------------------------------------------------------------------------------------------------
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Voice Database
-// --------------------------------------------------------------------------------------------------------------------------
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool ctrlm_db_voice_valid() {
    return(g_ctrlm_db.voice_is_valid);

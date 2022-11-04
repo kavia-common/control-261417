@@ -19,31 +19,50 @@
 #include "ctrlm_version.h"
 #include <sstream>
 #include "ctrlm_log.h"
+#include "safec_lib.h"
+
+#define MAX_REVISION_COMPONENTS 4
+
 
 // ctrlm_version_t
-ctrlm_version_tt::ctrlm_version_tt() : ctrlm_attr_t("Version") {
+ctrlm_version_t::ctrlm_version_t() : ctrlm_attr_t("Version") {
 
 }
 
-ctrlm_version_tt::~ctrlm_version_tt() {
+ctrlm_version_t::~ctrlm_version_t() {
     
 }
 // end ctrlm_version_t
 
 // ctrlm_sw_version_t
-ctrlm_sw_version_t::ctrlm_sw_version_t(version_num major, version_num minor, version_num revision, version_num patch) : ctrlm_version_tt() {
-    this->major    = major;
-    this->minor    = minor;
-    this->revision = revision;
-    this->patch    = patch;
+ctrlm_sw_version_t::ctrlm_sw_version_t(version_num _major, version_num _minor, version_num _revision, version_num _patch, int _num_components) : 
+    ctrlm_version_t(),
+    major_(_major),
+    minor_(_minor),
+    revision_(_revision),
+    patch_(_patch),
+    num_components_(_num_components)
+{
     this->set_name_prefix("SW ");
 }
 
-ctrlm_sw_version_t::ctrlm_sw_version_t(const ctrlm_sw_version_t &version) : ctrlm_version_tt() {
-    this->major    = version.major;
-    this->minor    = version.minor;
-    this->revision = version.revision;
-    this->patch    = version.patch;
+ctrlm_sw_version_t::ctrlm_sw_version_t(const ctrlm_sw_version_t &version) : 
+    ctrlm_version_t(),
+    major_(version.major_),
+    minor_(version.minor_),
+    revision_(version.revision_),
+    patch_(version.patch_),
+    num_components_(version.num_components_)
+{
+    this->set_name_prefix("SW ");
+}
+
+ctrlm_sw_version_t::ctrlm_sw_version_t(const std::string version) : 
+    ctrlm_version_t()
+{
+    if (false == this->from_string(version)) {
+        LOG_ERROR("%s: failed to load version from string <%s>\n", __FUNCTION__, version);
+    }
     this->set_name_prefix("SW ");
 }
 
@@ -52,67 +71,118 @@ ctrlm_sw_version_t::~ctrlm_sw_version_t() {
 }
 
 version_num ctrlm_sw_version_t::get_major() const {
-    return(this->major);
+    return(this->major_);
 }
 
 version_num ctrlm_sw_version_t::get_minor() const {
-    return(this->minor);
+    return(this->minor_);
 }
 
 version_num ctrlm_sw_version_t::get_revision() const {
-    return(this->revision);
+    return(this->revision_);
 }
 
 version_num ctrlm_sw_version_t::get_patch() const {
-    return(this->patch);
+    return(this->patch_);
 }
 
 void ctrlm_sw_version_t::set_major(version_num major) {
-    this->major = major;
+    this->major_ = major;
 }
 
 void ctrlm_sw_version_t::set_minor(version_num minor) {
-    this->minor = minor;
+    this->minor_ = minor;
 }
 
 void ctrlm_sw_version_t::set_revision(version_num revision) {
-    this->revision = revision;
+    this->revision_ = revision;
 }
 
 void ctrlm_sw_version_t::set_patch(version_num patch) {
-    this->patch = patch;
+    this->patch_ = patch;
+}
+
+void ctrlm_sw_version_t::set_num_components(int num) {
+    this->num_components_ = num;
 }
 
 version_software_t ctrlm_sw_version_t::to_versiont() const {
     version_software_t version;
-    version.major    = this->major    & 0xFF;
-    version.minor    = this->minor    & 0xFF;
-    version.revision = this->revision & 0xFF;
-    version.patch    = this->patch    & 0xFF;
+    version.major    = this->major_    & 0xFF;
+    version.minor    = this->minor_    & 0xFF;
+    version.revision = this->revision_ & 0xFF;
+    version.patch    = this->patch_    & 0xFF;
     return(version);
 }
 
-std::string ctrlm_sw_version_t::get_value() const {
+std::string ctrlm_sw_version_t::to_string() const {
     std::stringstream ss;
-    ss << this->major << "." << this->minor << "." << this->revision << "." << this->patch;
+    if (num_components_ >= 1) {
+        ss << this->major_;
+    }
+    if (num_components_ >= 2) {
+        ss << "." << this->minor_;
+    }
+    if (num_components_ >= 3) {
+        ss << "." << this->revision_;
+    }
+    if (num_components_ >= 4) {
+        ss << "." << this->patch_;
+    }
     return(ss.str());
 }
+
+bool ctrlm_sw_version_t::from_string(std::string version_str) {
+    std::istringstream iss(version_str);
+    std::string token;
+    int i = 0;
+    unsigned long ul;
+    version_num buffer[MAX_REVISION_COMPONENTS];
+    errno_t safec_rc = memset_s(buffer, sizeof(buffer), 0, sizeof(buffer));
+    ERR_CHK(safec_rc);
+
+    while (std::getline(iss, token, '.')) {
+        if (i >= MAX_REVISION_COMPONENTS) {
+            return false;
+        }
+        errno = 0;
+        ul = strtoul (token.c_str(), NULL, 0);
+        if (errno) {
+            return false;
+        }
+        buffer[i] = (version_num)ul;
+        i++;
+    }
+    this->major_    = buffer[0];
+    this->minor_    = buffer[1];
+    this->revision_ = buffer[2];
+    this->patch_    = buffer[3];
+    this->num_components_ = i;
+    return true;
+}
+
 // end ctrlm_sw_version_t
 
+///////////////////////////////////////////////////////////////////////////////////////////
+
 // ctrlm_hw_version_t
-ctrlm_hw_version_t::ctrlm_hw_version_t(version_num manufacturer, version_num model, version_num revision, version_num lot) : ctrlm_version_tt() {
-    this->manufacturer    = manufacturer;
-    this->model    = model;
-    this->revision = revision;
-    this->lot    = lot;
+ctrlm_hw_version_t::ctrlm_hw_version_t(version_num _manufacturer, version_num _model, version_num _revision, version_num _lot) : 
+    ctrlm_version_t(),
+    manufacturer(_manufacturer),
+    model(_model),
+    revision(_revision),
+    lot(_lot)
+{
     this->set_name_prefix("HW ");
 }
 
-ctrlm_hw_version_t::ctrlm_hw_version_t(const ctrlm_hw_version_t &version) : ctrlm_version_tt() {
-    this->manufacturer    = version.manufacturer;
-    this->model    = version.model;
-    this->revision = version.revision;
-    this->lot    = version.lot;
+ctrlm_hw_version_t::ctrlm_hw_version_t(const ctrlm_hw_version_t &version) : 
+    ctrlm_version_t(),
+    manufacturer(version.manufacturer),
+    model(version.model),
+    revision(version.revision),
+    lot(version.lot)
+{
     this->set_name_prefix("HW ");
 }
 
@@ -170,15 +240,46 @@ void ctrlm_hw_version_t::from(ctrlm_hw_version_t *v) {
     }
 }
 
-std::string ctrlm_hw_version_t::get_value() const {
+std::string ctrlm_hw_version_t::to_string() const {
     std::stringstream ss;
     ss << this->manufacturer << "." << this->model << "." << this->revision << "." << this->lot;
     return(ss.str());
 }
+
+bool ctrlm_hw_version_t::from_string(std::string version_str) {
+    std::istringstream iss(version_str);
+    std::string token;
+    int i = 0;
+    unsigned long ul;
+    version_num buffer[MAX_REVISION_COMPONENTS];
+    errno_t safec_rc = memset_s(buffer, sizeof(buffer), 0, sizeof(buffer));
+    ERR_CHK(safec_rc);
+
+    while (std::getline(iss, token, '.')) {
+        if (i >= MAX_REVISION_COMPONENTS) {
+            return false;
+        }
+        errno = 0;
+        ul = strtoul (token.c_str(), NULL, 0);
+        if (errno) {
+            return false;
+        }
+        buffer[i] = (version_num)ul;
+        i++;
+    }
+    this->manufacturer  = buffer[0];
+    this->model         = buffer[1];
+    this->revision      = buffer[2];
+    this->lot           = buffer[3];
+    return true;
+}
+
 // end ctrlm_hw_version_t
 
+///////////////////////////////////////////////////////////////////////////////////////////
+
 // ctrlm_sw_build_id_t
-ctrlm_sw_build_id_t::ctrlm_sw_build_id_t(std::string id) : ctrlm_version_tt() {
+ctrlm_sw_build_id_t::ctrlm_sw_build_id_t(std::string id) : ctrlm_version_t() {
     this->set_name("Build ID");
     this->id = id;
 }
@@ -195,7 +296,7 @@ void ctrlm_sw_build_id_t::set_id(std::string id) {
     this->id = id;
 }
 
-std::string ctrlm_sw_build_id_t::get_value() const {
+std::string ctrlm_sw_build_id_t::to_string() const {
     return(this->id);
 }
 // end ctrlm_sw_build_id_t

@@ -58,11 +58,11 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the Memory Dump info
-     * @see ctrlm_attr_t::get_value
+     * @see ctrlm_attr_t::to_string
      */
-    virtual std::string get_value() const;
+    virtual std::string to_string() const;
 
 public:
     // ONLY NEED TO IMPLEMENT RIB READ, RIB WRITE NOT IMPLEMENTED

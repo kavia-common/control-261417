@@ -1526,7 +1526,7 @@ static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *
     } else if (0 == prop.compare("BatteryLevel")) {
         g_variant_get (value, "y", &char_variant);
         LOG_INFO("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), char_variant);
-        rcu_status.rcu_data.battery_level = (int)char_variant;
+        rcu_status.rcu_data.battery_level = char_variant;
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_BATTERY_LEVEL;
     } else if (0 == prop.compare("Connected")) {
         g_variant_get (value, "b", &bool_variant);
@@ -1958,7 +1958,7 @@ static int ctrlm_hal_ble_OpenKeyInputDevice(unsigned long long ieee_address)
                     if (rc < 0) {
                         LOG_ERROR("%s: Failed to init libevdev (%s)\n", __FUNCTION__, strerror(-rc));   //on failure, rc is negative errno
                     } else {
-                        // LOG_DEBUG("%s: Input device <%s> name: <%s> ID: bus %#x vendor %#x product %#x, phys = <%s>, unique = <%s>\n", __FUNCTION__,keyInputFilename.c_str(),libevdev_get_name(evdev),libevdev_get_id_bustype(evdev),libevdev_get_id_vendor(evdev),libevdev_get_id_product(evdev),libevdev_get_phys(evdev),libevdev_get_uniq(evdev));
+                        LOG_DEBUG("%s: Input device <%s> name: <%s> ID: bus %#x vendor %#x product %#x, phys = <%s>, unique = <%s>\n", __FUNCTION__,keyInputFilename.c_str(),libevdev_get_name(evdev),libevdev_get_id_bustype(evdev),libevdev_get_id_vendor(evdev),libevdev_get_id_product(evdev),libevdev_get_phys(evdev),libevdev_get_uniq(evdev));
                         unsigned long long evdev_macaddr = ctrlm_convert_mac_string_to_long(libevdev_get_uniq(evdev));
                         if (evdev_macaddr == ieee_address) {
                             LOG_INFO("%s, %d: Input Dev Node (%s) for device (0x%llX) FOUND, returning file descriptor: <%d>\n", 
@@ -2117,7 +2117,7 @@ void keyMonitorThread_FindRcuInputDevices(ctrlm_hal_ble_global_t *metadata, std:
                         ctrlm_hal_ble_RcuStatusData_t rcu_status;
                         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_DEVICE_ID;
                         rcu_status.rcu_data.ieee_address = it->first;
-                        rcu_status.rcu_data.device_id = it->second.device_minor_id;
+                        rcu_status.rcu_data.device_minor_id = it->second.device_minor_id;
 
                         if (CTRLM_HAL_RESULT_SUCCESS != metadata->main_init.ind_status(metadata->main_init.network_id, &rcu_status)) {
                             LOG_ERROR("%s: RCU status indication failed\n", __FUNCTION__);

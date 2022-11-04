@@ -106,8 +106,8 @@ typedef enum {
 /// @details The Control Manager HAL provides structures that are used in calls to the HAL networks.
 
 typedef struct {
-   int                           device_id;
-   int                           battery_level;
+   int                           device_minor_id;
+   uint8_t                       battery_level;
    bool                          connected;
    unsigned long long            ieee_address;
    char                          fw_revision[CTRLM_MAX_PARAM_STR_LEN];

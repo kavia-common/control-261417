@@ -145,7 +145,8 @@
 #define CTRLM_MAIN_NETWORK_ID_ALL                              (0xFE) ///< Indicates that the command applies to all networks
 #define CTRLM_MAIN_CONTROLLER_ID_ALL                           (0xFE) ///< Indicates that the command applies to all networks
 
-#define CTRLM_MAIN_CONTROLLER_ID_LAST_USED                     (0xFD) ///< An last used controller identifier
+#define CTRLM_MAIN_CONTROLLER_ID_LAST_USED                     (0xFD) ///< A last used controller identifier
+#define CTRLM_MAIN_CONTROLLER_ID_IR                            (0xFC) ///< Infrared controller identifier
 
 #define CTRLM_MAIN_VERSION_LENGTH                                (20) ///< Maximum length of the version string
 #define CTRLM_MAIN_MAX_NETWORKS                                   (4) ///< Maximum number of networks
@@ -214,6 +215,7 @@
 #define CTRLM_IEEE_ADDR_LEN               (18)
 #define CTRLM_MAX_PARAM_STR_LEN           (64)
 #define CTRLM_MAX_IRDB_RESPONSE_STR_LEN   (10240)
+#define CTRLM_MAX_TIME_STR_LEN            (20)
 
 #define CTRLM_WAKEUP_CONFIG_LIST_MAX_SIZE (256)
 

@@ -28,7 +28,6 @@ std::string ctrlm_ble_utils_BuildDBusDeviceObjectPath(const char *path_base, uns
 unsigned long long ctrlm_ble_utils_GetIEEEAddressFromObjPath(std::string obj_path);
 void ctrlm_ble_utils_PrintRCUStatus(ctrlm_hal_ble_RcuStatusData_t *status);
 const char *ctrlm_ble_utils_RcuStateToString(ctrlm_ble_state_t type);
-const char *ctrlm_ble_controller_type_str(ctrlm_ble_controller_type_t controller_type);
 const char *ctrlm_ble_unpair_reason_str(ctrlm_ble_RcuUnpairReason_t reason);
 const char *ctrlm_ble_reboot_reason_str(ctrlm_ble_RcuRebootReason_t reason);
 const char *ctrlm_ble_rcu_action_str(ctrlm_ble_RcuAction_t reason);

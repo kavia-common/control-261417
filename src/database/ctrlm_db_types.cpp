@@ -98,6 +98,10 @@ bool ctrlm_db_obj_t::write_db(ctrlm_db_ctx_t ctx) {
 // end ctrlm_db_obj_t
 
 // ctrlm_db_blob_t
+ctrlm_db_blob_t::ctrlm_db_blob_t(std::string key, std::string table) : ctrlm_db_obj_t(key, table) {
+    this->blob.clear();
+}
+
 ctrlm_db_blob_t::ctrlm_db_blob_t(std::string key, std::string table, std::string data) : ctrlm_db_obj_t(key, table) {
     this->from_string(data);
 }

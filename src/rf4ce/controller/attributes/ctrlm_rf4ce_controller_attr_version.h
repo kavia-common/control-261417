@@ -73,11 +73,6 @@ public:
 
 public:
     /**
-     * Function used by class extensions to set DB key
-     * @param key The database key associated with the attribute
-     */
-    void set_key(std::string key);
-    /**
      * Function used to set whether or not to export this attribute
      * @param set_export True if the attribute should be exported, otherwise False
      */
@@ -93,7 +88,6 @@ protected:
     bool to_buffer(char *data, size_t len);
 
 private:
-    std::string key;
     bool exportable;
 };
 
@@ -285,11 +279,6 @@ public:
      */
     std::string get_manufacturer_name() const;
     /**
-     * Function used by class extensions to set DB key
-     * @param key The database key associated with the attribute
-     */
-    void set_key(std::string key);
-    /**
      * Function to assume controller product name from hardware version (USED FOR LEGACY UPGRADE CODE ONLY)
      */
     static const char *rf4cemgr_product_name(ctrlm_hw_version_t *version);
@@ -316,7 +305,6 @@ protected:
     bool to_buffer(char *data, size_t len);
 
 protected:
-    std::string key;
     ctrlm_obj_controller_rf4ce_t *controller;
 };
 
@@ -361,16 +349,6 @@ public:
      * @see ctrlm_rf4ce_rib_attr_t::write_rib
      */
     virtual ctrlm_rf4ce_rib_attr_t::status write_rib(ctrlm_rf4ce_rib_attr_t::access accessor, rf4ce_rib_attr_index_t index, char *data, size_t len, bool importing);
-
-public:
-    /**
-     * Function used by class extensions to set DB key
-     * @param key The database key associated with the attribute
-     */
-    void set_key(std::string key);
-
-protected:
-    std::string key;
 };
 
 /**

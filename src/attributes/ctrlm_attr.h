@@ -62,7 +62,7 @@ public:
      * Interface for class extensions to provide the string value of the attribute.
      * @return The string containing the value of the attribute
      */
-    virtual std::string get_value() const = 0;
+    virtual std::string to_string() const = 0;
 
 private:
     std::string prefix;

@@ -25,45 +25,6 @@
 #include <vector>
 #include <functional>
 
-/**
- * @brief ControlMgr RF4CE Controller IEEE Address Class
- * 
- * This class is used to handle ieee addresses for RF4CE controllers 
- */
-class ctrlm_rf4ce_ieee_addr_t : public ctrlm_ieee_addr_t, public ctrlm_db_attr_t {
-public:
-    /**
-     * ControlMgr RF4CE Controller IEEE Address Constructor
-     * @param net The controller's network in which this attribute belongs
-     * @param id The controller's id in which this attribute belongs
-     * @see ctrlm_ieee_addr_t::ctrlm_ieee_addr_t()
-     */
-    ctrlm_rf4ce_ieee_addr_t(ctrlm_obj_network_t *net = NULL, ctrlm_controller_id_t id = 0xFF);
-    /**
-     * ControlMgr RF4CE Controller IEEE Address Constructor (uint64_t)
-     * @param net The controller's network in which this attribute belongs
-     * @param id The controller's id in which this attribute belongs
-     * @param data The data to initialize the ieee address to
-     * @see ctrlm_ieee_addr_t::ctrlm_ieee_addr_t(uint64_t ieee)
-     */
-    ctrlm_rf4ce_ieee_addr_t(ctrlm_obj_network_t *net, ctrlm_controller_id_t id, uint64_t data);
-    /**
-     * ControlMgr RF4CE Controller IEEE Address Destructor
-     */
-    virtual ~ctrlm_rf4ce_ieee_addr_t();
-
-public:
-    /**
-     * Interface implementation to read the data from DB
-     * @see ctrlm_db_attr_t::read_db
-     */
-    virtual bool read_db(ctrlm_db_ctx_t ctx);
-    /**
-     * Interface implementation to write the data to DB
-     * @see ctrlm_db_attr_t::write_db
-     */
-    virtual bool write_db(ctrlm_db_ctx_t ctx);
-};
 
 class ctrlm_obj_controller_rf4ce_t;
 /**
@@ -78,11 +39,11 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the Memory Dump info
-     * @see ctrlm_attr_t::get_value
+     * @see ctrlm_attr_t::to_string
      */
-    virtual std::string get_value() const;
+    virtual std::string to_string() const;
 
 public:
     // ONLY NEED TO IMPLEMENT RIB WRITE, RIB READ NOT IMPLEMENTED
@@ -108,7 +69,7 @@ typedef std::function<void(const ctrlm_rf4ce_product_name_t&)> ctrlm_rf4ce_produ
  * 
  * The product name class implements the RIB / DB interfaces for RF4CE products 
  */
-class ctrlm_rf4ce_product_name_t : public ctrlm_product_name_t, public ctrlm_db_attr_t, public ctrlm_rf4ce_rib_attr_t {
+class ctrlm_rf4ce_product_name_t : public ctrlm_string_db_attr_t, public ctrlm_rf4ce_rib_attr_t {
 public:
     /**
      * RF4CE Product Name Constructor
@@ -147,6 +108,7 @@ public:
      * @see ctrlm_db_attr_t::read_db
      */
     virtual bool read_db(ctrlm_db_ctx_t ctx);
+
     /**
      * Interface implementation to write the data to DB
      * @see ctrlm_db_attr_t::write_db
@@ -202,7 +164,7 @@ public:
 
 public:
     /**
-     * RF4CE RIB Entries Updated Contructor 
+     * RF4CE RIB Entries Updated Constructor 
      */
     ctrlm_rf4ce_rib_entries_updated_t();
     /**
@@ -233,11 +195,11 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the rib entries updated info
-     * @see ctrlm_attr_t::get_value
+     * @see ctrlm_attr_t::to_string
      */
-    virtual std::string get_value() const;
+    virtual std::string to_string() const;
 
 public:
     /**

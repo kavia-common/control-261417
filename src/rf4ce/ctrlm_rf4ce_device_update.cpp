@@ -323,7 +323,7 @@ void ctrlm_obj_controller_rf4ce_t::device_update_image_check_request(ctrlm_times
       response[16] = (guchar)(image_info.crc >> 24);
       response[17] = (guchar)((version_hardware_.get_manufacturer() << 4) | (version_hardware_.get_model() & 0xF)); // Hardware Version
       response[18] = version_hardware_.get_revision();
-      safec_rc = strcpy_s((char *)&response[19], sizeof(response)-19, product_name_.get_value().c_str());
+      safec_rc = strcpy_s((char *)&response[19], sizeof(response)-19, product_name_.to_string().c_str());
       ERR_CHK(safec_rc);
       response_length = RF4CE_DEVICE_UPDATE_CMD_LEN_IMAGE_AVAILABLE;
 

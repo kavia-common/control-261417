@@ -17,26 +17,177 @@
  * limitations under the License.
 */
 #include "ctrlm_attr_general.h"
+#include "ctrlm_db_types.h"
 #include <sstream>
 
-// ctrlm_ieee_addr_t
-ctrlm_ieee_addr_t::ctrlm_ieee_addr_t() : ctrlm_attr_t("IEEE Address") {
-    this->from_uint64(0);
+///////////////////////////////////////////////////////////////////////////////////////////
+
+// ctrlm_string_attr_t
+ctrlm_string_attr_t::ctrlm_string_attr_t(std::string _name, std::string _value) : 
+    ctrlm_attr_t(_name),
+    value(_value)
+{
+
 }
 
-ctrlm_ieee_addr_t::ctrlm_ieee_addr_t(uint64_t ieee) : ctrlm_attr_t("IEEE Address") {
-    this->from_uint64(ieee);
+ctrlm_string_attr_t::~ctrlm_string_attr_t() {
+
+}
+
+void ctrlm_string_attr_t::set_value(std::string _value) {
+    this->value = _value;
+}
+
+std::string ctrlm_string_attr_t::to_string() const {
+    return(this->value);
+}
+// end ctrlm_string_attr_t
+
+//-----------------------------------------------------
+
+// ctrlm_string_db_attr_t
+ctrlm_string_db_attr_t::ctrlm_string_db_attr_t(std::string _name, std::string _value, ctrlm_obj_network_t *net, std::string db_key) : 
+    ctrlm_string_attr_t(_name, _value),
+    ctrlm_db_attr_t(net, db_key)
+{
+}
+
+ctrlm_string_db_attr_t::ctrlm_string_db_attr_t(std::string _name, std::string _value, ctrlm_obj_network_t *net, ctrlm_controller_id_t id, std::string db_key) : 
+    ctrlm_string_attr_t(_name, _value),
+    ctrlm_db_attr_t(net, id, db_key)
+{
+}
+
+ctrlm_string_db_attr_t::~ctrlm_string_db_attr_t() {
+
+}
+
+bool ctrlm_string_db_attr_t::read_db(ctrlm_db_ctx_t ctx) {
+    bool ret = false;
+    ctrlm_db_blob_t blob(this->get_key(), this->get_table());
+
+    if(blob.read_db(ctx)) {
+        this->value = blob.to_string();
+        ret = true;
+        LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
+    } else {
+        LOG_ERROR("%s: failed to read from db <%s>\n", __FUNCTION__, this->get_name().c_str());
+    }
+    return(ret);
+}
+
+bool ctrlm_string_db_attr_t::write_db(ctrlm_db_ctx_t ctx) {
+    bool ret = false;
+    ctrlm_db_blob_t blob(this->get_key(), this->get_table());
+
+    if(blob.from_string(this->value)) {
+        if(blob.write_db(ctx)) {
+            ret = true;
+            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
+        } else {
+            LOG_ERROR("%s: failed to write to db <%s>\n", __FUNCTION__, this->get_name().c_str());
+        }
+    } else {
+        LOG_ERROR("%s: failed to convert string to blob <%s>\n", __FUNCTION__, this->get_name().c_str());
+    }
+    return(ret);
+}
+// end ctrlm_string_db_attr_t
+
+///////////////////////////////////////////////////////////////////////////////////////////
+
+// ctrlm_uint64_attr_t
+ctrlm_uint64_attr_t::ctrlm_uint64_attr_t(uint64_t _value, std::string _name) : 
+    ctrlm_attr_t(_name),
+    value(_value)
+{
+
+}
+
+ctrlm_uint64_attr_t::~ctrlm_uint64_attr_t() {
+
+}
+
+void ctrlm_uint64_attr_t::set_value(uint64_t _value) {
+    this->value = _value;
+}
+
+uint64_t ctrlm_uint64_attr_t::get_value() const {
+    return this->value;
+}
+
+std::string ctrlm_uint64_attr_t::to_string() const {
+    return(std::to_string(this->value));
+}
+// end ctrlm_string_attr_t
+
+//-----------------------------------------------------
+
+// ctrlm_uint64_db_attr_t
+ctrlm_uint64_db_attr_t::ctrlm_uint64_db_attr_t(std::string _name, uint64_t _value, ctrlm_obj_network_t *net, std::string db_key) : 
+    ctrlm_uint64_attr_t(_value, _name),
+    ctrlm_db_attr_t(net, db_key)
+{
+}
+ctrlm_uint64_db_attr_t::ctrlm_uint64_db_attr_t(std::string _name, uint64_t _value, ctrlm_obj_network_t *net, ctrlm_controller_id_t id, std::string db_key) : 
+    ctrlm_uint64_attr_t(_value, _name),
+    ctrlm_db_attr_t(net, id, db_key)
+{
+}
+
+ctrlm_uint64_db_attr_t::~ctrlm_uint64_db_attr_t() {
+
+}
+
+bool ctrlm_uint64_db_attr_t::read_db(ctrlm_db_ctx_t ctx) {
+    bool ret = false;
+    ctrlm_db_uint64_t data(this->get_key(), this->get_table());
+    if(data.read_db(ctx)) {
+        this->set_value(data.get_uint64());
+        ret = true;
+        LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
+    } else {
+        LOG_ERROR("%s: failed to read from db <%s>\n", __FUNCTION__, this->get_name().c_str());
+    }
+    return(ret);
+}
+
+bool ctrlm_uint64_db_attr_t::write_db(ctrlm_db_ctx_t ctx) {
+    bool ret = false;
+    ctrlm_db_uint64_t data(this->get_key(), this->get_table(), this->get_value());
+    if(data.write_db(ctx)) {
+        ret = true;
+        LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
+    } else {
+        LOG_ERROR("%s: failed to write to db <%s>\n", __FUNCTION__, this->get_name().c_str());
+    }
+    return(ret);
+}
+
+// end ctrlm_uint64_db_attr_t
+
+///////////////////////////////////////////////////////////////////////////////////////////
+
+// ctrlm_ieee_addr_t
+ctrlm_ieee_addr_t::ctrlm_ieee_addr_t(uint64_t ieee) : 
+    ctrlm_uint64_attr_t(ieee, "IEEE Address"),
+    num_bytes(8)
+{
 }
 
 ctrlm_ieee_addr_t::~ctrlm_ieee_addr_t() {
 
 }
 
+std::string ctrlm_ieee_addr_t::to_string() const {
+    return ctrlm_ieee_addr_t::to_string(true);
+}
+
 std::string ctrlm_ieee_addr_t::to_string(bool colons) const {
     std::stringstream ret;
-    int max = sizeof(uint64_t)-1;
+    int max = num_bytes - 1;
     for(int i = max; i >= 0; i--) {
-        unsigned char octet = (this->ieee >> (8 * i)) & 0xFF;
+        unsigned char octet = (this->value >> (8 * i)) & 0xFF;
         if(i != max && colons) {
             ret << ":";
         }
@@ -45,37 +196,57 @@ std::string ctrlm_ieee_addr_t::to_string(bool colons) const {
     return(ret.str());
 }
 
-uint64_t ctrlm_ieee_addr_t::to_uint64() const {
-    return(this->ieee);
+void ctrlm_ieee_addr_t::set_num_bytes(uint8_t _num_bytes) {
+    num_bytes = _num_bytes;
 }
-
-void ctrlm_ieee_addr_t::from_uint64(uint64_t ieee) {
-    this->ieee = ieee;
-}
-
-std::string ctrlm_ieee_addr_t::get_value() const {
-    return(this->to_string());
-}
-
 // end ctrlm_ieee_addr_t
 
-// ctrlm_product_name_t
-ctrlm_product_name_t::ctrlm_product_name_t(std::string product_name) : ctrlm_attr_t("Product Name") {
-    this->product_name = product_name;
+//-----------------------------------------------------
+
+// ctrlm_ieee_db_addr_t
+ctrlm_ieee_db_addr_t::ctrlm_ieee_db_addr_t(uint64_t ieee, ctrlm_obj_network_t *net, std::string db_key) : 
+    ctrlm_ieee_addr_t(ieee),
+    ctrlm_db_attr_t(net, db_key)
+{
+}
+ctrlm_ieee_db_addr_t::ctrlm_ieee_db_addr_t(uint64_t ieee, ctrlm_obj_network_t *net, ctrlm_controller_id_t id, std::string db_key) : 
+    ctrlm_ieee_addr_t(ieee),
+    ctrlm_db_attr_t(net, id, db_key)
+{
 }
 
-ctrlm_product_name_t::~ctrlm_product_name_t() {
+ctrlm_ieee_db_addr_t::~ctrlm_ieee_db_addr_t() {
 
 }
 
-void ctrlm_product_name_t::set_product_name(std::string product_name) {
-    this->product_name = product_name;
+bool ctrlm_ieee_db_addr_t::read_db(ctrlm_db_ctx_t ctx) {
+    bool ret = false;
+    ctrlm_db_uint64_t data(this->get_key(), this->get_table());
+    if(data.read_db(ctx)) {
+        this->set_value(data.get_uint64());
+        ret = true;
+        LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
+    } else {
+        LOG_ERROR("%s: failed to read from db <%s>\n", __FUNCTION__, this->get_name().c_str());
+    }
+    return(ret);
 }
 
-std::string ctrlm_product_name_t::get_value() const {
-    return(this->product_name);
+bool ctrlm_ieee_db_addr_t::write_db(ctrlm_db_ctx_t ctx) {
+    bool ret = false;
+    ctrlm_db_uint64_t data(this->get_key(), this->get_table(), this->get_value());
+    if(data.write_db(ctx)) {
+        ret = true;
+        LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
+    } else {
+        LOG_ERROR("%s: failed to write to db <%s>\n", __FUNCTION__, this->get_name().c_str());
+    }
+    return(ret);
 }
-// end ctrlm_product_name_t
+
+// end ctrlm_ieee_db_addr_t
+
+///////////////////////////////////////////////////////////////////////////////////////////
 
 // ctrlm_audio_profiles_t
 ctrlm_audio_profiles_t::ctrlm_audio_profiles_t(int profiles) : ctrlm_attr_t("Audio Profiles") {
@@ -110,7 +281,7 @@ std::string ctrlm_audio_profiles_t::profile_str(ctrlm_audio_profiles_t::profile 
     return(ss.str());
 }
 
-std::string ctrlm_audio_profiles_t::get_value() const {
+std::string ctrlm_audio_profiles_t::to_string() const {
     std::stringstream ss;
     if(this->supported_profiles == ctrlm_audio_profiles_t::profile::NONE) {
         ss << "NONE";
@@ -132,6 +303,8 @@ std::string ctrlm_audio_profiles_t::get_value() const {
     return(ss.str());
 }
 // end ctrlm_audio_profiles_t
+
+///////////////////////////////////////////////////////////////////////////////////////////
 
 // ctrlm_controller_capabilities_t
 ctrlm_controller_capabilities_t::ctrlm_controller_capabilities_t() : ctrlm_attr_t("Controller Capabilities") {
@@ -188,7 +361,7 @@ std::string ctrlm_controller_capabilities_t::capability_str(ctrlm_controller_cap
     return(ss.str());
 }
 
-std::string ctrlm_controller_capabilities_t::get_value() const {
+std::string ctrlm_controller_capabilities_t::to_string() const {
     std::stringstream ret;
     bool comma = false;
     for(int i = 0; i < ctrlm_controller_capabilities_t::capability::INVALID; i++) {

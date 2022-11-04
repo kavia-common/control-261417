@@ -86,9 +86,15 @@ public:
      * ControlMgr DB Blob Constructor
      * @param key The key in which this attribute is associated with in the DB
      * @param table The table in which this attribute belongs to in the DB
-     * @param data An optional parameter to set the blob data to a string's value
      */
-    ctrlm_db_blob_t(std::string key, std::string table, std::string data = "");
+    ctrlm_db_blob_t(std::string key, std::string table);
+    /**
+     * ControlMgr DB Blob Constructor
+     * @param key The key in which this attribute is associated with in the DB
+     * @param table The table in which this attribute belongs to in the DB
+     * @param data Set the blob data to a string's value
+     */
+    ctrlm_db_blob_t(std::string key, std::string table, std::string data);
     /**
      * ControlMgr DB Blob Constructor
      * @param key The key in which this attribute is associated with in the DB

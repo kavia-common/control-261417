@@ -55,10 +55,6 @@ ctrlm_rf4ce_sw_version_t::~ctrlm_rf4ce_sw_version_t() {
 
 }
 
-void ctrlm_rf4ce_sw_version_t::set_key(std::string key) {
-    this->key = key;
-}
-
 void ctrlm_rf4ce_sw_version_t::set_export(bool set_export) {
     this->exportable = set_export;
 }
@@ -66,10 +62,10 @@ void ctrlm_rf4ce_sw_version_t::set_export(bool set_export) {
 bool ctrlm_rf4ce_sw_version_t::to_buffer(char *data, size_t len) {
     bool ret = false;
     if(len >= SW_VERSION_LEN) {
-        data[0] = this->major    & 0xFF;
-        data[1] = this->minor    & 0xFF;
-        data[2] = this->revision & 0xFF;
-        data[3] = this->patch    & 0xFF;
+        data[0] = this->major_    & 0xFF;
+        data[1] = this->minor_    & 0xFF;
+        data[2] = this->revision_ & 0xFF;
+        data[3] = this->patch_    & 0xFF;
         ret = true;
     }
     return(ret);
@@ -85,12 +81,12 @@ bool ctrlm_rf4ce_sw_version_t::read_db(ctrlm_db_ctx_t ctx) {
         size_t len = blob.to_buffer(buf, sizeof(buf));
         if(len >= 0) {
             if(len == SW_VERSION_LEN) {
-                this->major    = buf[0] & 0xFF;
-                this->minor    = buf[1] & 0xFF;
-                this->revision = buf[2] & 0xFF;
-                this->patch    = buf[3] & 0xFF;
+                this->major_    = buf[0] & 0xFF;
+                this->minor_    = buf[1] & 0xFF;
+                this->revision_ = buf[2] & 0xFF;
+                this->patch_    = buf[3] & 0xFF;
                 ret = true;
-                LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+                LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             } else {
                 LOG_ERROR("%s: data from db too small <%s>\n", __FUNCTION__, this->get_name().c_str());
             }
@@ -113,7 +109,7 @@ bool ctrlm_rf4ce_sw_version_t::write_db(ctrlm_db_ctx_t ctx) {
     if(blob.from_buffer(buf, sizeof(buf))) {
         if(blob.write_db(ctx)) {
             ret = true;
-            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: failed to write to db <%s>\n", __FUNCTION__, this->get_name().c_str());
         }
@@ -129,7 +125,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_sw_version_t::read_rib(ctrlm_rf4ce_ri
         if(this->to_buffer(data, *len)) {
             *len = SW_VERSION_LEN;
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: buffer is not large enough <%d>\n", __FUNCTION__, *len);
             ret = ctrlm_rf4ce_rib_attr_t::status::WRONG_SIZE;
@@ -146,12 +142,12 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_sw_version_t::write_rib(ctrlm_rf4ce_r
     if(data) {
         if(len == SW_VERSION_LEN) {
             ctrlm_sw_version_t temp(*this);
-            this->major    = data[0] & 0xFF;
-            this->minor    = data[1] & 0xFF;
-            this->revision = data[2] & 0xFF;
-            this->patch    = data[3] & 0xFF;
+            this->major_    = data[0] & 0xFF;
+            this->minor_    = data[1] & 0xFF;
+            this->revision_ = data[2] & 0xFF;
+            this->patch_    = data[3] & 0xFF;
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(*this != temp && false == importing) {
                 ctrlm_db_attr_write(this);
             }
@@ -302,10 +298,6 @@ std::string ctrlm_rf4ce_hw_version_t::get_manufacturer_name() const {
     return(ret.str());
 }
 
-void ctrlm_rf4ce_hw_version_t::set_key(std::string key) {
-    this->key = key;
-}
-
 bool ctrlm_rf4ce_hw_version_t::read_db(ctrlm_db_ctx_t ctx) {
     bool ret = false;
     ctrlm_db_blob_t blob(this->key, this->get_table());
@@ -333,7 +325,7 @@ bool ctrlm_rf4ce_hw_version_t::read_db(ctrlm_db_ctx_t ctx) {
                     }
                 }
                 ret = true;
-                LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+                LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             } else {
                 LOG_ERROR("%s: data from db too small <%s>\n", __FUNCTION__, this->get_name().c_str());
             }
@@ -356,7 +348,7 @@ bool ctrlm_rf4ce_hw_version_t::write_db(ctrlm_db_ctx_t ctx) {
     if(blob.from_buffer(buf, sizeof(buf))) {
         if(blob.write_db(ctx)) {
             ret = true;
-            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: failed to write to db <%s>\n", __FUNCTION__, this->get_name().c_str());
         }
@@ -372,7 +364,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_hw_version_t::read_rib(ctrlm_rf4ce_ri
         if(this->to_buffer(data, *len)) {
             *len = HW_VERSION_LEN;
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: buffer is not large enough <%d>\n", __FUNCTION__, *len);
             ret = ctrlm_rf4ce_rib_attr_t::status::WRONG_SIZE;
@@ -394,7 +386,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_hw_version_t::write_rib(ctrlm_rf4ce_r
             this->revision     =   data[1];
             this->lot          = ((data[2] & 0xF) << 8) | data[3];
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(*this != temp && false == importing) {
                 ctrlm_db_attr_write(this);
             }
@@ -433,13 +425,13 @@ bool ctrlm_rf4ce_hw_version_t::to_buffer(char *data, size_t len) {
 #define XR15V2_IEEE_PREFIX                 0x00155F0000000000
 #define XR15V2_IEEE_PREFIX_UP_TO_FEB_2018  0x48D0CF0000000000
 #define XR15V2_IEEE_PREFIX_THIRD           0x00CC3F0000000000
-#define DOES_IEEE_PREFIX_MATCH(x,y)        ((x.to_uint64() & 0xFFFFFF0000000000) == y)
+#define DOES_IEEE_PREFIX_MATCH(x,y)        ((x.get_value() & 0xFFFFFF0000000000) == y)
 
 bool ctrlm_rf4ce_hw_version_t::is_valid() const {
     bool ret = false;
     bool valid_ieee = false, valid_hw = false;
     ctrlm_rf4ce_controller_type_t type = RF4CE_CONTROLLER_TYPE_INVALID;
-    ctrlm_ieee_addr_t ieee;
+    ctrlm_ieee_db_addr_t ieee;
     if(this->controller) {
         type = this->controller->controller_type_get();
         ieee = this->controller->ieee_address_get();
@@ -487,7 +479,7 @@ bool ctrlm_rf4ce_hw_version_t::is_valid() const {
         LOG_INFO("%s: Invalid ieee_address <0x%016llX>\n", __FUNCTION__, ieee);
     } else {
         if(valid_hw == false) {
-            LOG_INFO("%s: Invalid hardware version: ieee_address 0x%016llX, controller_type <%s>, hardware_version <%s>\n", __FUNCTION__, ieee.to_uint64(), ctrlm_rf4ce_controller_type_str(type), this->get_value().c_str());
+            LOG_INFO("%s: Invalid hardware version: ieee_address 0x%016llX, controller_type <%s>, hardware_version <%s>\n", __FUNCTION__, ieee.get_value(), ctrlm_rf4ce_controller_type_str(type), this->to_string().c_str());
         } else {
             ret = true;
         }
@@ -498,7 +490,7 @@ bool ctrlm_rf4ce_hw_version_t::is_valid() const {
 void ctrlm_rf4ce_hw_version_t::fix_invalid_version() {
     bool valid_ieee = false;
     ctrlm_rf4ce_controller_type_t type = RF4CE_CONTROLLER_TYPE_INVALID;
-    ctrlm_ieee_addr_t ieee;
+    ctrlm_ieee_db_addr_t ieee;
     if(this->controller) {
         type = this->controller->controller_type_get();
         ieee = this->controller->ieee_address_get();
@@ -538,7 +530,7 @@ void ctrlm_rf4ce_hw_version_t::fix_invalid_version() {
     if(valid_ieee == false) {
         LOG_INFO("%s: Invalid ieee_address <0x%016llX>\n", __FUNCTION__, ieee);
     } else {
-        LOG_INFO("%s: ieee_address 0x%016llX, controller_type <%s>, hardware_version <%s>\n", __FUNCTION__, ieee.to_uint64(), ctrlm_rf4ce_controller_type_str(type), this->get_value().c_str());
+        LOG_INFO("%s: ieee_address 0x%016llX, controller_type <%s>, hardware_version <%s>\n", __FUNCTION__, ieee.get_value(), ctrlm_rf4ce_controller_type_str(type), this->to_string().c_str());
     }
 }
 
@@ -573,10 +565,6 @@ ctrlm_rf4ce_sw_build_id_t::~ctrlm_rf4ce_sw_build_id_t() {
 
 }
 
-void ctrlm_rf4ce_sw_build_id_t::set_key(std::string key) {
-    this->key = key;
-}
-
 bool ctrlm_rf4ce_sw_build_id_t::read_db(ctrlm_db_ctx_t ctx) {
     bool ret = false;
     ctrlm_db_blob_t blob(this->key, this->get_table());
@@ -585,7 +573,7 @@ bool ctrlm_rf4ce_sw_build_id_t::read_db(ctrlm_db_ctx_t ctx) {
         this->id = blob.to_string();
         if(!this->id.empty() && this->id.length() <= RF4CE_BUILD_ID_MAX_LEN) {
             ret = true;
-            LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_WARN("%s: invalid size read from db <%s, %d>\n", __FUNCTION__, this->get_name().c_str(), this->id.length());
             this->id.clear();
@@ -603,7 +591,7 @@ bool ctrlm_rf4ce_sw_build_id_t::write_db(ctrlm_db_ctx_t ctx) {
     if(blob.from_string(this->id)) {
         if(blob.write_db(ctx)) {
             ret = true;
-            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: failed to write to db <%s>\n", __FUNCTION__, this->get_name().c_str());
         }
@@ -620,7 +608,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_sw_build_id_t::read_rib(ctrlm_rf4ce_r
             memcpy(data, this->id.data(), this->id.length());
             *len = this->id.length();
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: buffer is not large enough <%d>\n", __FUNCTION__, *len);
             ret = ctrlm_rf4ce_rib_attr_t::status::WRONG_SIZE;
@@ -643,7 +631,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_sw_build_id_t::write_rib(ctrlm_rf4ce_
                 this->id = this->id.substr(RF4CE_BUILD_ID_MAX_LEN);
             }
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(*this != temp) {
                 ctrlm_db_attr_write(this);
             }

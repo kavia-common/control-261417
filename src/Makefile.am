@@ -45,11 +45,13 @@ controlMgr_SOURCES = ctrlm_main.cpp                           \
                      ctrlm_network.cpp                        \
                      ctrlm_network_iarm.cpp                   \
                      ctrlm_controller.cpp                     \
+                     ctrlm_ir_controller.cpp                  \
                      ctrlm_rcu.cpp                            \
                      ctrlm_rcu_iarm.cpp                       \
                      attributes/ctrlm_attr.cpp                \
                      attributes/ctrlm_version.cpp             \
                      attributes/ctrlm_attr_general.cpp        \
+                     attributes/ctrlm_attr_voice.cpp          \
                      config/ctrlm_config.cpp                  \
                      config/ctrlm_config_types.cpp            \
                      config/ctrlm_config_attr.cpp             \
@@ -141,7 +143,8 @@ controlMgr_SOURCES  += ble/ctrlm_ble_controller.cpp \
                        ble/ctrlm_ble_iarm.cpp       \
                        ble/ctrlm_ble_network.cpp    \
                        ble/ctrlm_ble_utils.cpp      \
-                       ble/ctrlm_hal_ble.cpp
+                       ble/ctrlm_hal_ble.cpp        \
+                       ble/ctrlm_ble_controller_attr_version.cpp
 endif
 
 if IP_ENABLED

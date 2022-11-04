@@ -22,25 +22,28 @@
 #include <sstream>
 
 // ctrlm_db_attr_t
-ctrlm_db_attr_t::ctrlm_db_attr_t(std::string table) {
+ctrlm_db_attr_t::ctrlm_db_attr_t(std::string table, std::string key) {
     this->table = table;
+    this->key = key;
 }
 
-ctrlm_db_attr_t::ctrlm_db_attr_t(ctrlm_obj_network_t *net) {
+ctrlm_db_attr_t::ctrlm_db_attr_t(ctrlm_obj_network_t *net, std::string key) {
     if(net) {
         std::stringstream db_table;
         db_table << net->db_name_get() << "_" << COUT_HEX_MODIFIER << (int)net->network_id_get() << "_global";
         this->table = db_table.str();
+        this->key = key;
     } else {
         LOG_ERROR("%s: network is NULL\n", __FUNCTION__);
     }
 }
 
-ctrlm_db_attr_t::ctrlm_db_attr_t(ctrlm_obj_network_t *net, ctrlm_controller_id_t id) {
+ctrlm_db_attr_t::ctrlm_db_attr_t(ctrlm_obj_network_t *net, ctrlm_controller_id_t id, std::string key) {
     if(net) {
         std::stringstream db_table;
         db_table << net->db_name_get() << "_" << COUT_HEX_MODIFIER << (int)net->network_id_get() << "_controller_" << COUT_HEX_MODIFIER << (int)id;
         this->table = db_table.str();
+        this->key = key;
     } else {
         LOG_ERROR("%s: network is NULL\n", __FUNCTION__);
     }
@@ -56,5 +59,13 @@ std::string ctrlm_db_attr_t::get_table() const {
 
 void ctrlm_db_attr_t::set_table(std::string table) {
     this->table = table;
+}
+
+std::string ctrlm_db_attr_t::get_key() const {
+    return(this->key);
+}
+
+void ctrlm_db_attr_t::set_key(std::string key) {
+    this->key = key;
 }
 // end ctrlm_db_attr_t

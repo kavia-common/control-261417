@@ -105,11 +105,11 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the voice statistics info
-     * @see ctrlm_attr_t::get_value
+     * @see ctrlm_attr_t::to_string
      */
-    virtual std::string get_value() const;
+    virtual std::string to_string() const;
 
 public:
     /**
@@ -261,11 +261,11 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the voice command status info
-     * @see ctrlm_attr_t::get_value
+     * @see ctrlm_attr_t::to_string
      */
-    virtual std::string get_value() const;
+    virtual std::string to_string() const;
 
 public:
     /**
@@ -325,11 +325,11 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the voice command length info
-     * @see ctrlm_attr_t::get_value
+     * @see ctrlm_attr_t::to_string
      */
-    virtual std::string get_value() const;
+    virtual std::string to_string() const;
 
 public:
     /**
@@ -348,157 +348,4 @@ private:
     ctrlm_rf4ce_voice_command_length_listener_t updated_listener;
 };
 
-/**
- * @brief ControlMgr RF4CE Voice Metrics Class
- * 
- * This class contains the controller's voice metrics for the current day and previous day
- */
-class ctrlm_rf4ce_voice_metrics_t : public ctrlm_attr_t, public ctrlm_config_attr_t, public ctrlm_db_attr_t {
-public:
-    /**
-     * RF4CE Voice Metrics Constructor
-     * @param net The controller's network in which this attribute belongs
-     * @param id The controller's id in which this attribute belongs
-     */
-    ctrlm_rf4ce_voice_metrics_t(ctrlm_obj_network_t *net = NULL, ctrlm_controller_id_t id = 0xFF);
-    /**
-     * RF4CE Voice Metrics Destructor
-     */
-    virtual ~ctrlm_rf4ce_voice_metrics_t();
-
-public:
-    /**
-     * Function is called to check whether it is a new day and handle the day change
-     * @param write_db True if caller wants the new data to be written to the DB if day has changed, False if no DB write is needed
-     */
-    void process_time(bool write_db = false);
-    /**
-     * Function is called to update the metrics for a normal voice command. This function writes the new data to the DB.
-     * @param sent The number of packets received from the remote
-     * @param lost The calculated number of lost packets
-     */
-    void increment_voice_count(uint32_t sent, uint32_t lost);
-    /**
-     * Function is called to update the metrics for a short voice command. This function writes the new data to the DB.
-     * @param sent The number of packets received from the remote
-     * @param lost The calculated number of lost packets
-     */
-    void increment_short_voice_count(uint32_t sent, uint32_t lost);
-
-protected:
-    /**
-     * Internal helper function to handle the packet data.
-     * @param sent The number of packets received from the remote
-     * @param lost The calculated number of lost packets
-     */
-    void add_packets(uint32_t sent, uint32_t lost);
-
-public:
-    /**
-     * Getter function for normal voice commands for the current day
-     * @return The number of voice commands for current day.
-     */
-    uint32_t get_commands_today() const;
-    /**
-     * Getter function for normal voice commands for the previous day
-     * @return The number of voice commands for previous day.
-     */
-    uint32_t get_commands_yesterday() const;
-    /**
-     * Getter function for short voice commands for the current day
-     * @return The number of voice commands for current day.
-     */
-    uint32_t get_short_commands_today() const;
-    /**
-     * Getter function for short voice commands for the previous day
-     * @return The number of voice commands for previous day.
-     */
-    uint32_t get_short_commands_yesterday() const;
-    /**
-     * Getter function for packets sent for the current day
-     * @return The number of packets sent for current day.
-     */
-    uint32_t get_packets_sent_today() const;
-    /**
-     * Getter function for packets sent for the previous day
-     * @return The number of packets sent for previous day.
-     */
-    uint32_t get_packets_sent_yesterday() const;
-    /**
-     * Getter function for packets lost for the current day
-     * @return The number of packets lost for current day.
-     */
-    uint32_t get_packets_lost_today() const;
-    /**
-     * Getter function for packets lost for the previous day
-     * @return The number of packets lost for previous day.
-     */
-    uint32_t get_packets_lost_yesterday() const;
-    /**
-     * Getter function for number of sessions that were above the packet loss threshold for the current day.
-     * @return The number of sessions that were above the packet loss threshold for current day.
-     */
-    uint32_t get_packet_loss_exceeding_threshold_today() const;
-    /**
-     * Getter function for number of sessions that were above the packet loss threshold for the previous day.
-     * @return The number of sessions that were above the packet loss threshold for previous day.
-     */
-    uint32_t get_packet_loss_exceeding_threshold_yesterday() const;
-    /**
-     * Getter function for the average packet loss for the current day.
-     * @return The the average packet loss for the current day.
-     */
-    float    get_average_packet_loss_today() const;
-    /**
-     * Getter function for the average packet loss for the previous day.
-     * @return The the average packet loss for the previous day.
-     */
-    float    get_average_packet_loss_yesterday() const;
-
-public:
-    /**
-     * Implementation of the ctrlm_attr_t get_value interface
-     * @return String containing the voice command count info
-     * @see ctrlm_attr_t::get_value
-     */
-    virtual std::string get_value() const;
-
-public:
-    /**
-     * Interface implementation to read config values
-     * @see ctrlm_config_attr_t::read_config
-     */
-    virtual bool read_config();
-    /**
-     * Function to handle RFC parameter updates
-     */
-    void rfc_retrieved_handler(const ctrlm_rfc_attr_t &attr);
-
-public:
-    /**
-     * Interface implementation to read the data from DB
-     * @see ctrlm_db_attr_t::read_db
-     */
-    virtual bool read_db(ctrlm_db_ctx_t ctx);
-    /**
-     * Interface implementation to write the data to DB
-     * @see ctrlm_db_attr_t::write_db
-     */
-    virtual bool write_db(ctrlm_db_ctx_t ctx);
-
-private:
-    uint32_t voice_cmd_count_today;
-    uint32_t voice_cmd_count_yesterday;
-    uint32_t voice_cmd_short_today;
-    uint32_t voice_cmd_short_yesterday;
-    uint32_t today;
-    uint32_t voice_packets_sent_today;
-    uint32_t voice_packets_sent_yesterday;
-    uint32_t voice_packets_lost_today;
-    uint32_t voice_packets_lost_yesterday;
-    uint32_t utterances_exceeding_packet_loss_threshold_today;
-    uint32_t utterances_exceeding_packet_loss_threshold_yesterday;
-
-    int      packet_loss_threshold;
-};
 #endif

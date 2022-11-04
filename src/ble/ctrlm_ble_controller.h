@@ -27,6 +27,7 @@
 #include "ctrlm_hal_ble.h"
 #include "../ctrlm_controller.h"
 #include "../ctrlm_ipc_rcu.h"
+#include "ctrlm_ble_controller_attr_version.h"
 
 //////////////////////////////////////////
 // defines
@@ -34,7 +35,6 @@
 
 #define CTRLM_BLE_LEN_VOICE_METRICS                      (44)
 
-#define BROADCAST_PRODUCT_NAME_IR_DEVICE                 ("IR Device")
 
 //////////////////////////////////////////
 // Enumerations
@@ -45,7 +45,6 @@ typedef enum {
    BLE_CONTROLLER_TYPE_LC103,
    BLE_CONTROLLER_TYPE_EC302,
    BLE_CONTROLLER_TYPE_XR103,
-   BLE_CONTROLLER_TYPE_IR,    // add new remote types before this
    BLE_CONTROLLER_TYPE_UNKNOWN,
    BLE_CONTROLLER_TYPE_INVALID
 } ctrlm_ble_controller_type_t;
@@ -66,7 +65,7 @@ class ctrlm_obj_network_ble_t;
 class ctrlm_obj_controller_ble_t : public ctrlm_obj_controller_t {
 
 public:
-   ctrlm_obj_controller_ble_t(ctrlm_controller_id_t controller_id, ctrlm_obj_network_ble_t &network, ctrlm_ble_result_validation_t validation_result);
+   ctrlm_obj_controller_ble_t(ctrlm_controller_id_t controller_id, ctrlm_obj_network_ble_t &network, unsigned long long ieee_address, ctrlm_ble_result_validation_t validation_result);
    ctrlm_obj_controller_ble_t();
 
    void db_create();
@@ -80,39 +79,32 @@ public:
    ctrlm_ble_result_validation_t validation_result_get() const;
 
    ctrlm_ble_controller_type_t   getControllerType(void);
-   void                          setControllerType(std::string productName);
+   std::string                   controller_type_str_get(void);
+
+   void                          setTypeFromProductName();
    bool                          getOTAProductName(std::string &name);
-   void                          setName(std::string controller_name);
+   void                          setName(std::string controller_name, bool write_to_db = false);
    std::string                   getName( void );
-   void                          setBatteryPercent(int percent);
-   int                           getBatteryPercent();
+   void                          setBatteryPercent(uint8_t percent, bool write_to_db = false);
+   uint8_t                       getBatteryPercent();
    void                          setConnected(bool connected);
    bool                          getConnected( void );
-   void                          setMacAddress(unsigned long long ieee_address);
-   unsigned long long            getMacAddress(void);
-   void                          setDeviceID(int device_id);
-   int                           getDeviceID(void);
-   void                          setSerialNumber(std::string sn);
+   void                          setDeviceMinorID(int device_minor_id);
+   int                           getDeviceMinorID(void);
+   void                          setSerialNumber(std::string sn, bool write_to_db = false);
    std::string                   getSerialNumber();
-   void                          setManufacturer(std::string controller_manufacturer);
+   void                          setManufacturer(std::string controller_manufacturer, bool write_to_db = false);
    std::string                   getManufacturer();
-   void                          setModel(std::string controller_model);
+   void                          setModel(std::string controller_model, bool write_to_db = false);
    std::string                   getModel();
-   void                          setFwRevision(std::string rev);
+   void                          setFwRevision(std::string rev, bool write_to_db = false);
    std::string                   getFwRevision();
-   void                          setHwRevision(std::string rev);
-   ctrlm_version_t               getHwRevision();
-   void                          setSwRevision(std::string rev);
-   ctrlm_version_t               getSwRevision();
+   void                          setHwRevision(std::string rev, bool write_to_db = false);
+   ctrlm_ble_hw_version_t        getHwRevision();
+   void                          setSwRevision(std::string rev, bool write_to_db = false);
+   ctrlm_ble_sw_version_t        getSwRevision();
 
-   const char*                   getKeyName(uint16_t code, bool mask);
-
-   guchar                        property_write_irdb_entry_id_name_tv(guchar *data, guchar length);
-   guchar                        property_write_irdb_entry_id_name_avr(guchar *data, guchar length);
-   guchar                        property_read_irdb_entry_id_name_tv(guchar *data, guchar length);
-   guchar                        property_read_irdb_entry_id_name_avr(guchar *data, guchar length);
-
-   bool                          swUpgradeRequired(ctrlm_version_t newVersion, bool force);
+   bool                          swUpgradeRequired(ctrlm_sw_version_t newVersion, bool force);
 
    void                          setUpgradeInProgress(bool upgrading);
    bool                          getUpgradeInProgress(void);
@@ -134,10 +126,6 @@ public:
    void                          setTouchMode(unsigned int param);
    void                          setTouchModeSettable(bool param);
 
-   time_t                        getLastKeyTime();
-   guint16                       getLastKeyCode();
-   void                          process_event_key(ctrlm_key_status_t key_status, guint16 key_code);
-
    void                          setLastWakeupKey(guint16 code);
    guint16                       getLastWakeupKey();
 
@@ -154,26 +142,20 @@ public:
    bool                          getUpgradeStuck();
    bool                          needsBLEConnParamUpdateBeforeOTA(ctrlm_hal_ble_connection_params_t &connParams);
 
-   void                          update_voice_metrics(bool is_short_utterance, guint32 voice_packets_sent, guint32 voice_packets_lost);
-   void                          property_write_voice_metrics(void);
-   guchar                        property_parse_voice_metrics(guchar *data, guchar length);
-   bool                          handle_day_change();
-
-   void print_status();
+   void                          print_status();
 
 private:
-   ctrlm_obj_network_ble_t          *obj_network_ble_;
+   ctrlm_obj_network_ble_t         *obj_network_ble_;
    ctrlm_ble_controller_type_t      controller_type_;
-   std::string                      product_name_;
-   std::string                      serial_number_;
-   std::string                      mac_address_str_;
-   unsigned long long               ieee_address_;
-   int                              device_id_;
-   std::string                      manufacturer_;
-   std::string                      model_;
-   std::string                      fw_revision_;
-   ctrlm_version_t                  hw_revision_;
-   ctrlm_version_t                  sw_revision_;
+   ctrlm_string_db_attr_t           product_name_;
+   ctrlm_string_db_attr_t           serial_number_;
+   ctrlm_string_db_attr_t           manufacturer_;
+   ctrlm_string_db_attr_t           model_;
+   ctrlm_string_db_attr_t           fw_revision_;
+   ctrlm_ble_sw_version_t           sw_revision_;
+   ctrlm_ble_hw_version_t           hw_revision_;
+   ctrlm_uint64_db_attr_t           battery_percent_;
+   int                              device_minor_id_;
 
    bool                             upgrade_in_progress_;
    bool                             upgrade_attempted_;
@@ -182,8 +164,8 @@ private:
 
    int                              ir_code_;
 
-   guint8                           audio_gain_level_;
-   guint32                          audio_codecs_;
+   uint8_t                          audio_gain_level_;
+   uint32_t                         audio_codecs_;
    bool                             audio_streaming_;
 
    unsigned int                     touch_mode_;
@@ -193,32 +175,10 @@ private:
    bool                             connected_;
    ctrlm_ble_result_validation_t    validation_result_;
 
-   time_t                           time_binding_;
-   time_t                           last_key_time_;
-   time_t                           last_key_time_flush_;
-   ctrlm_key_status_t               last_key_status_;
-   guint16                          last_key_code_;
-   guint16                          last_wakeup_key_code_;
+   uint16_t                         last_wakeup_key_code_;
 
    ctrlm_rcu_wakeup_config_t        wakeup_config_;
    std::vector<uint16_t>            wakeup_custom_list_;
-
-   int                              battery_percent_;
-
-   guint32                          voice_cmd_count_today_;
-   guint32                          voice_cmd_count_yesterday_;
-   guint32                          voice_cmd_short_today_;
-   guint32                          voice_cmd_short_yesterday_;
-   guint32                          today_;
-   guint32                          voice_packets_sent_today_;
-   guint32                          voice_packets_sent_yesterday_;
-   guint32                          voice_packets_lost_today_;
-   guint32                          voice_packets_lost_yesterday_;
-   guint32                          utterances_exceeding_packet_loss_threshold_today_;
-   guint32                          utterances_exceeding_packet_loss_threshold_yesterday_;
-
-
-   void last_key_time_update();
 };
 
 // End Class ctrlm_obj_controller_ble_t

@@ -71,12 +71,11 @@ const guchar xr15v1_hardware_versions[NUM_XR15V1_HARDWARE_VERSIONS][CTRLM_RF4CE_
 const guchar xr15v2_hardware_versions[NUM_XR15V2_HARDWARE_VERSIONS][CTRLM_RF4CE_RIB_ATTR_LEN_VERSIONING] = { {0x23, 0x02, 0x00, 0x00}, {0x13, 0x02, 0x00, 0x00} };
 
 ctrlm_obj_controller_rf4ce_t::ctrlm_obj_controller_rf4ce_t(ctrlm_controller_id_t controller_id, ctrlm_obj_network_rf4ce_t &network, unsigned long long ieee_address, ctrlm_rf4ce_result_validation_t result_validation, ctrlm_rcu_configuration_result_t result_configuration) :
-   ctrlm_obj_controller_t(controller_id, network),
+   ctrlm_obj_controller_t(controller_id, network, ieee_address),
    obj_network_rf4ce_(&network),
    loading_db_(false),
    stored_in_db_(false),
    pairing_data_(NULL),
-   ieee_address_(&network, controller_id, ieee_address),
    short_address_(0),
    validation_result_(result_validation),
    configuration_result_(result_configuration),
@@ -96,7 +95,6 @@ ctrlm_obj_controller_rf4ce_t::ctrlm_obj_controller_rf4ce_t(ctrlm_controller_id_t
    battery_milestones_(&network, controller_id),
    voice_command_status_(this),
    voice_command_length_(),
-   voice_metrics_(&network, controller_id),
    firmware_updated_(RF4CE_FIRMWARE_UPDATED_NO),
    audio_profiles_ctrl_(&network, controller_id),
    voice_statistics_(&network, controller_id),
@@ -124,12 +122,7 @@ ctrlm_obj_controller_rf4ce_t::ctrlm_obj_controller_rf4ce_t(ctrlm_controller_id_t
    backup_binding_type_(CTRLM_RCU_BINDING_TYPE_INVALID),
    backup_validation_type_(CTRLM_RCU_VALIDATION_TYPE_INVALID),
    backup_binding_security_type_(CTRLM_RCU_BINDING_SECURITY_TYPE_NORMAL),
-   time_binding_(0),
-   time_last_key_(0),
-   time_next_flush_(0), // First key will always get flushed to DB
    time_last_checkin_for_device_update_(0),
-   last_key_status_(CTRLM_KEY_STATUS_INVALID),
-   last_key_code_(CTRLM_KEY_CODE_INVALID),
    manual_poll_firmware_(false),
    manual_poll_audio_data_(false),
    audio_theme_(RF4CE_DEVICE_UPDATE_AUDIO_THEME_INVALID),
@@ -261,9 +254,7 @@ voice_command_encryption_t ctrlm_obj_controller_rf4ce_t::voice_command_encryptio
 #endif
 guint16                    ctrlm_obj_controller_rf4ce_t::audio_profiles_targ_get(void)          { return(obj_network_rf4ce_->audio_profiles_targ_get());          }
 
-ctrlm_ieee_addr_t ctrlm_obj_controller_rf4ce_t::ieee_address_get(void) {
-   return(ieee_address_);
-}
+
 void ctrlm_obj_controller_rf4ce_t::stats_update(void) {
    ctrlm_hal_network_property_controller_stats_t controller_stats;
    controller_stats.controller_id = controller_id_get();
@@ -328,7 +319,7 @@ void ctrlm_obj_controller_rf4ce_t::user_string_set(guchar *user_string) {
 }
 
 std::string ctrlm_obj_controller_rf4ce_t::product_name_get(void) const {
-   return (product_name_.get_value());
+   return (product_name_.to_string());
 }
 
 const ctrlm_rf4ce_battery_status_t& ctrlm_obj_controller_rf4ce_t::battery_status_get() const {
@@ -367,22 +358,14 @@ ctrlm_rcu_binding_type_t ctrlm_obj_controller_rf4ce_t::binding_type_get(void) {
    return(binding_type_);
 }
 
-void ctrlm_obj_controller_rf4ce_t::time_last_key_get(time_t *time) {
-   if(time == NULL) {
-      LOG_ERROR("%s: NULL parameter\n", __FUNCTION__);
-      return;
-   }
-   *time = time_last_key_;
-}
-
-void ctrlm_obj_controller_rf4ce_t::time_last_key_update(void) {
-   time_last_key_ = time(NULL);
-   // TODO need to flush the timestamp to the DB periodically
-   if(validation_result_ == CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS && time_last_key_ > time_next_flush_) {
+void ctrlm_obj_controller_rf4ce_t::last_key_time_update(void) {
+   last_key_time_.set_value((uint64_t)time(NULL));
+   if(validation_result_ == CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS && this->last_key_time_get() > last_key_time_flush_) {
       LOG_INFO("%s: Flush last key press to the DB\n", __FUNCTION__);
-      ctrlm_db_rf4ce_write_time_last_key(network_id_get(), controller_id_get(), time_last_key_);
+      ctrlm_db_attr_write(&last_key_time_);
+      ctrlm_db_attr_write(&last_key_code_);
 
-      time_next_flush_ = time_last_key_ + LAST_KEY_DATABASE_FLUSH_INTERVAL;
+      last_key_time_flush_ = this->last_key_time_get() + LAST_KEY_DATABASE_FLUSH_INTERVAL;
    }
 }
 
@@ -461,12 +444,6 @@ void ctrlm_obj_controller_rf4ce_t::audio_theme_set(ctrlm_rf4ce_device_update_aud
    }
 }
 
-void ctrlm_obj_controller_rf4ce_t::process_event_key(ctrlm_key_status_t key_status, ctrlm_key_code_t key_code) {
-   time_last_key_update();
-   last_key_status_ = key_status;
-   last_key_code_   = key_code;
-}
-
 void ctrlm_obj_controller_rf4ce_t::rf4ce_controller_status(ctrlm_controller_status_t *status) {
    if(status == NULL) {
       LOG_ERROR("%s: NULL parameter\n", __FUNCTION__);
@@ -479,18 +456,18 @@ void ctrlm_obj_controller_rf4ce_t::rf4ce_controller_status(ctrlm_controller_stat
    //If the day has changed, store the values related to today and yesterday
    voice_metrics_.process_time(true);
 
-   status->ieee_address                                         = ieee_address_.to_uint64();
+   status->ieee_address                                         = ieee_address_.get_value();
    status->short_address                                        = short_address_;
-   status->time_binding                                         = time_binding_;
+   status->time_binding                                         = time_binding_.get_value();
    status->binding_type                                         = binding_type_;
    status->validation_type                                      = validation_type_;
    status->security_type                                        = binding_security_type_;
    status->command_count                                        = battery_status_.get_codes_txd_rf();
    status->link_quality                                         = 0;
    status->link_quality_percent                                 = (status->link_quality * 100) / 255;
-   status->time_last_key                                        = time_last_key_;
+   status->time_last_key                                        = this->last_key_time_get();
    status->last_key_status                                      = last_key_status_;
-   status->last_key_code                                        = last_key_code_;
+   status->last_key_code                                        = (ctrlm_key_code_t)this->last_key_code_get();
    status->voice_cmd_count_today                                = voice_metrics_.get_commands_today();
    status->voice_cmd_count_yesterday                            = voice_metrics_.get_commands_yesterday();
    status->voice_cmd_short_today                                = voice_metrics_.get_short_commands_today();
@@ -511,42 +488,42 @@ void ctrlm_obj_controller_rf4ce_t::rf4ce_controller_status(ctrlm_controller_stat
    safec_rc = strcpy_s(status->chipset, sizeof(status->chipset), product_name_.get_predicted_chipset().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_build_id, sizeof(status->version_build_id), version_build_id_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_build_id, sizeof(status->version_build_id), version_build_id_.to_string().c_str());
    ERR_CHK(safec_rc);
    status->version_build_id[CTRLM_RCU_VERSION_LENGTH-1] = '\0';
 
-   safec_rc = strcpy_s(status->version_dsp_build_id, sizeof(status->version_dsp_build_id), version_dsp_build_id_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_dsp_build_id, sizeof(status->version_dsp_build_id), version_dsp_build_id_.to_string().c_str());
    ERR_CHK(safec_rc);
    status->version_dsp_build_id[CTRLM_RCU_VERSION_LENGTH-1] = '\0';
 
-   safec_rc = strcpy_s(status->version_software, sizeof(status->version_software), version_software_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_software, sizeof(status->version_software), version_software_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_dsp, sizeof(status->version_dsp), version_dsp_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_dsp, sizeof(status->version_dsp), version_dsp_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_keyword_model, sizeof(status->version_keyword_model), version_keyword_model_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_keyword_model, sizeof(status->version_keyword_model), version_keyword_model_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_arm, sizeof(status->version_arm), version_arm_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_arm, sizeof(status->version_arm), version_arm_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_hardware, sizeof(status->version_arm), version_hardware_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_hardware, sizeof(status->version_arm), version_hardware_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_irdb, sizeof(status->version_irdb), version_irdb_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_irdb, sizeof(status->version_irdb), version_irdb_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_bootloader, sizeof(status->version_bootloader), version_bootloader_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_bootloader, sizeof(status->version_bootloader), version_bootloader_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_golden, sizeof(status->version_golden), version_golden_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_golden, sizeof(status->version_golden), version_golden_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_audio_data, sizeof(status->version_audio_data), version_audio_data_.get_value().c_str());
+   safec_rc = strcpy_s(status->version_audio_data, sizeof(status->version_audio_data), version_audio_data_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strncpy_s(status->type, sizeof(status->type),product_name_.get_value().c_str(), CTRLM_RCU_MAX_USER_STRING_LENGTH-1);
+   safec_rc = strncpy_s(status->type, sizeof(status->type),product_name_.to_string().c_str(), CTRLM_RCU_MAX_USER_STRING_LENGTH-1);
    ERR_CHK(safec_rc);
    status->type[CTRLM_RCU_MAX_USER_STRING_LENGTH - 1] = '\0';
 
@@ -592,10 +569,10 @@ void ctrlm_obj_controller_rf4ce_t::rf4ce_controller_status(ctrlm_controller_stat
       status->ir_db_state = CTRLM_RCU_IR_DB_STATE_NO_CODES;
    }
 
-   safec_rc = strcpy_s(status->irdb_entry_id_name_tv, sizeof(status->irdb_entry_id_name_tv), irdb_entry_id_name_tv_.c_str());
+   safec_rc = strcpy_s(status->irdb_entry_id_name_tv, sizeof(status->irdb_entry_id_name_tv), irdb_entry_id_name_tv_.to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->irdb_entry_id_name_avr, sizeof(status->irdb_entry_id_name_avr), irdb_entry_id_name_avr_.c_str());
+   safec_rc = strcpy_s(status->irdb_entry_id_name_avr, sizeof(status->irdb_entry_id_name_avr), irdb_entry_id_name_avr_.to_string().c_str());
    ERR_CHK(safec_rc);
 
    //Check whether the remote checked in in the last x hours
@@ -726,11 +703,12 @@ void ctrlm_obj_controller_rf4ce_t::db_load() {
    ctrlm_controller_id_t controller_id = controller_id_get();
    
    ctrlm_db_attr_read(&ieee_address_);
+   ctrlm_db_attr_read(&time_binding_);
+   ctrlm_db_attr_read(&last_key_time_);
+   ctrlm_db_attr_read(&last_key_code_);
 
    ctrlm_db_rf4ce_read_binding_type(network_id, controller_id, &binding_type_);
    ctrlm_db_rf4ce_read_validation_type(network_id, controller_id, &validation_type_);
-   ctrlm_db_rf4ce_read_time_binding(network_id, controller_id, &time_binding_);
-   ctrlm_db_rf4ce_read_time_last_key(network_id, controller_id, &time_last_key_);
    ctrlm_db_rf4ce_read_binding_security_type(network_id, controller_id, &binding_security_type_);
 #ifdef ASB
    ctrlm_db_rf4ce_read_asb_key_derivation_method(network_id, controller_id, &asb_key_derivation_method_used_);
@@ -774,24 +752,8 @@ void ctrlm_obj_controller_rf4ce_t::db_load() {
    ctrlm_db_attr_read(&controller_irdb_status_);
    ctrlm_db_attr_read(&voice_metrics_);
    ctrlm_db_attr_read(&capabilities_);
-
-   ctrlm_db_rf4ce_read_irdb_entry_id_name_tv(network_id, controller_id, &data, &length);
-   if(data == NULL) {
-      LOG_WARN("%s: Not read from DB - IRDB ENTRY ID NAME TV\n", __FUNCTION__);
-   } else {
-      property_write_irdb_entry_id_name_tv(data, length);
-      ctrlm_db_free(data);
-      data = NULL;
-   }
-   
-   ctrlm_db_rf4ce_read_irdb_entry_id_name_avr(network_id, controller_id, &data, &length);
-   if(data == NULL) {
-      LOG_WARN("%s: Not read from DB - IRDB ENTRY ID NAME AVR\n", __FUNCTION__);
-   } else {
-      property_write_irdb_entry_id_name_avr(data, length);
-      ctrlm_db_free(data);
-      data = NULL;
-   }
+   ctrlm_db_attr_read(&irdb_entry_id_name_tv_);
+   ctrlm_db_attr_read(&irdb_entry_id_name_avr_);
 
    ctrlm_db_rf4ce_read_firmware_updated(network_id, controller_id, &data, &length);
    if(data == NULL) {
@@ -898,7 +860,7 @@ void ctrlm_obj_controller_rf4ce_t::db_load() {
       data = NULL;
    }
 
-   ctrlm_db_rf4ce_read_ota_failures_count(network_id, controller_id, &data, &length);
+   ctrlm_db_rf4ce_read_ota_failures_type_z_count(network_id, controller_id, &data, &length);
    if (data == NULL) {
       LOG_WARN("%s: Not read from DB - OTA failure count\n", __FUNCTION__);
    } else {
@@ -917,18 +879,18 @@ void ctrlm_obj_controller_rf4ce_t::db_load() {
 void ctrlm_obj_controller_rf4ce_t::db_store() {
    // Store the database entries
    guchar data[CTRLM_HAL_RF4CE_CONST_MAX_RIB_ATTRIBUTE_SIZE];
-   size_t length = 0;
    ctrlm_network_id_t    network_id    = network_id_get();
    ctrlm_controller_id_t controller_id = controller_id_get();
 
-   LOG_INFO("%s: controller id %u ieee address 0x%016llX\n", __FUNCTION__, controller_id, ieee_address_.to_uint64());
+   LOG_INFO("%s: controller id %u ieee address 0x%016llX\n", __FUNCTION__, controller_id, ieee_address_.get_value());
 
    ctrlm_db_attr_write(&ieee_address_);
+   ctrlm_db_attr_write(&time_binding_);
+   ctrlm_db_attr_write(&last_key_time_);
+   ctrlm_db_attr_write(&last_key_code_);
 
    ctrlm_db_rf4ce_write_binding_type(network_id, controller_id, binding_type_);
    ctrlm_db_rf4ce_write_validation_type(network_id, controller_id, validation_type_);
-   ctrlm_db_rf4ce_write_time_binding(network_id, controller_id, time_binding_);
-   ctrlm_db_rf4ce_write_time_last_key(network_id, controller_id, time_last_key_);
    ctrlm_db_rf4ce_write_binding_security_type(network_id, controller_id, binding_security_type_);
 #ifdef ASB
    ctrlm_db_rf4ce_write_asb_key_derivation_method(network_id, controller_id, asb_key_derivation_method_used_);
@@ -962,16 +924,8 @@ void ctrlm_obj_controller_rf4ce_t::db_store() {
    ctrlm_db_attr_write(&controller_irdb_status_);
    ctrlm_db_attr_write(&voice_metrics_);
    ctrlm_db_attr_write(&capabilities_);
-
-   length = property_read_irdb_entry_id_name_tv(data, CTRLM_RF4CE_RIB_ATTR_LEN_IRDB_ENTRY_ID_NAME);
-   if(length > 0) {
-      ctrlm_db_rf4ce_write_irdb_entry_id_name_tv(network_id, controller_id, data, length);
-   }
-
-   length = property_read_irdb_entry_id_name_avr(data, CTRLM_RF4CE_RIB_ATTR_LEN_IRDB_ENTRY_ID_NAME);
-   if(length > 0) {
-      ctrlm_db_rf4ce_write_irdb_entry_id_name_avr(network_id, controller_id, data, length);
-   }
+   ctrlm_db_attr_write(&irdb_entry_id_name_tv_);
+   ctrlm_db_attr_write(&irdb_entry_id_name_avr_);
 
    if(CTRLM_RF4CE_LEN_FIRMWARE_UPDATED                    == property_read_firmware_updated(data, CTRLM_RF4CE_LEN_FIRMWARE_UPDATED)) {
       ctrlm_db_rf4ce_write_firmware_updated(network_id, controller_id, data, CTRLM_RF4CE_LEN_FIRMWARE_UPDATED);
@@ -1062,19 +1016,19 @@ void ctrlm_obj_controller_rf4ce_t::validation_result_set(ctrlm_rcu_binding_type_
       LOG_INFO("%s: Create and store DB entries\n", __FUNCTION__);
 
       if(time_binding == 0) {
-         time_binding_  = time(NULL);
+         time_binding_.set_value((uint64_t)time(NULL));
       } else {
-         time_binding_  = time_binding;
+         time_binding_.set_value((uint64_t)time_binding);
       }
       if(time_last_key == 0) {
-         time_last_key_ = time_binding_;
+         last_key_time_.set_value(time_binding_.get_value());
       } else {
-         time_last_key_ = time_last_key;
+         last_key_time_.set_value((uint64_t)time_last_key);
       }
-      time_metrics_ = time_binding_;
+      time_metrics_ = this->time_binding_get();
  
       //reset uptime metrics
-      uptime_privacy_info_.time_uptime_start    = time_binding_;
+      uptime_privacy_info_.time_uptime_start    = this->time_binding_get();
       uptime_privacy_info_.uptime_seconds       = 0;
       uptime_privacy_info_.privacy_time_seconds = 0;
       time_since_last_saved_                    = 0;
@@ -2185,98 +2139,30 @@ guchar ctrlm_obj_controller_rf4ce_t::property_read_validation_configuration(guch
    return(CTRLM_RF4CE_RIB_ATTR_LEN_VALIDATION_CONFIGURATION);
 }
 
-guchar ctrlm_obj_controller_rf4ce_t::property_write_irdb_entry_id_name_tv(guchar *data, guchar length) {
-   gchar irdb_entry_id_name_tv[CTRLM_RF4CE_RIB_ATTR_LEN_IRDB_ENTRY_ID_NAME];
-   if(length <= 0) {
-      LOG_ERROR("%s: INVALID PARAMETERS\n", __FUNCTION__);
-      return(0);
+void ctrlm_obj_controller_rf4ce_t::irdb_entry_id_name_set(ctrlm_irdb_dev_type_t type, ctrlm_irdb_ir_entry_id_t irdb_entry_id_name) {
+   switch(type) {
+      case CTRLM_IRDB_DEV_TYPE_TV:
+         if (irdb_entry_id_name_tv_.to_string() != irdb_entry_id_name) {
+            irdb_entry_id_name_tv_.set_value(irdb_entry_id_name);
+            if (!loading_db_ && validation_result_ == CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS) { // write this data to the database
+               ctrlm_db_attr_write(&irdb_entry_id_name_tv_);
+            }
+         }
+         LOG_INFO("%s: TV IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_tv_.to_string().c_str());
+         break;
+      case CTRLM_IRDB_DEV_TYPE_AVR:
+         if (irdb_entry_id_name_avr_.to_string() != irdb_entry_id_name) {
+            irdb_entry_id_name_avr_.set_value(irdb_entry_id_name);
+            if (!loading_db_ && validation_result_ == CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS) { // write this data to the database
+               ctrlm_db_attr_write(&irdb_entry_id_name_avr_);
+            }
+         }
+         LOG_INFO("%s: AVR IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_avr_.to_string().c_str());
+         break;
+      default:
+         LOG_WARN("%s: Invalid type <%d>\n", __FUNCTION__, type);
+         break;
    }
-   errno_t safec_rc = -1;
-   // Clear the array
-   safec_rc = memset_s(irdb_entry_id_name_tv, length, 0, length);
-   ERR_CHK(safec_rc);
-   // Copy IRDB Code to data buf
-   // Can't be replaced with safeC version of this, as safeC string functions have limitations on buffer sizes
-   strncpy(irdb_entry_id_name_tv, (gchar *)data, length);
-   irdb_entry_id_name_tv[sizeof(irdb_entry_id_name_tv)-1] = 0; // in case length == sizeof(irdb_entry_id_name_tv)
-
-   if(!strncmp(irdb_entry_id_name_tv_.c_str(), irdb_entry_id_name_tv, length)) {
-      // Store the data on the controller object
-      irdb_entry_id_name_tv_ = std::string(irdb_entry_id_name_tv, length);
-      if(!loading_db_ && validation_result_ == CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS) { // write this data to the database
-         ctrlm_db_rf4ce_write_irdb_entry_id_name_tv(network_id_get(), controller_id_get(), data, length);
-      }
-   }
-
-   LOG_INFO("%s: TV IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_tv_.c_str());
-   return(length);
-}
-
-guchar ctrlm_obj_controller_rf4ce_t::property_read_irdb_entry_id_name_tv(guchar *data, guchar length) {
-   guchar ret = 0;
-
-   if(irdb_entry_id_name_tv_.length() > 0) {
-      errno_t safec_rc = -1;
-      // Clear the array
-      safec_rc = memset_s(data, length, 0, length);
-      ERR_CHK(safec_rc);
-
-      ret = (irdb_entry_id_name_tv_.length() > length ? length : irdb_entry_id_name_tv_.length());
-      // Copy IRDB Code to data buf
-      // Can't be replaced with safeC version of this, as safeC string functions have limitations on buffer sizes
-      strncpy((gchar *)data, irdb_entry_id_name_tv_.c_str(), ret);
-      data[length-1] = 0; // in case irdb_entry_id_name_tv_.length() == length
-   }
-
-   LOG_INFO("%s: TV IRDB Code <%s>\n", __FUNCTION__, (irdb_entry_id_name_tv_.length() > 0 ? irdb_entry_id_name_tv_.c_str() : "NULL"));
-   return(length);
-}
-
-guchar ctrlm_obj_controller_rf4ce_t::property_write_irdb_entry_id_name_avr(guchar *data, guchar length) {
-   gchar irdb_entry_id_name_avr[CTRLM_RF4CE_RIB_ATTR_LEN_IRDB_ENTRY_ID_NAME];
-   if(length <= 0) {
-      LOG_ERROR("%s: INVALID PARAMETERS\n", __FUNCTION__);
-      return(0);
-   }
-   errno_t safec_rc = -1;
-   // Clear the array
-   safec_rc = memset_s(irdb_entry_id_name_avr, length, 0, length);
-   ERR_CHK(safec_rc);
-   // Copy IRDB Code to data buf
-   // Can't be replaced with safeC version of this, as safeC string functions have limitations on buffer sizes
-   strncpy(irdb_entry_id_name_avr, (gchar *)data, length);
-   irdb_entry_id_name_avr[sizeof(irdb_entry_id_name_avr)-1] = 0; // in case length == sizeof(irdb_entry_id_name_avr)
-
-   if(!strncmp(irdb_entry_id_name_avr_.c_str(), irdb_entry_id_name_avr, length)) {
-      // Store the data on the controller object
-      irdb_entry_id_name_avr_ = std::string(irdb_entry_id_name_avr, length);
-      if(!loading_db_ && validation_result_ == CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS) { // write this data to the database
-         ctrlm_db_rf4ce_write_irdb_entry_id_name_avr(network_id_get(), controller_id_get(), data, length);
-      }
-   }
-
-   LOG_INFO("%s: AVR IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_avr_.c_str());
-   return(length);
-}
-
-guchar ctrlm_obj_controller_rf4ce_t::property_read_irdb_entry_id_name_avr(guchar *data, guchar length) {
-   guchar ret = 0;
-
-   if(irdb_entry_id_name_avr_.length() > 0) {
-      errno_t safec_rc = -1;
-      // Clear the array
-      safec_rc = memset_s(data, length, 0, length);
-      ERR_CHK(safec_rc);
-
-      ret = (irdb_entry_id_name_avr_.length() > length ? length : irdb_entry_id_name_avr_.length());
-      // Copy IRDB Code to data buf
-      // Can't be replaced with safeC version of this, as safeC string functions have limitations on buffer sizes
-      strncpy((gchar *)data, irdb_entry_id_name_avr_.c_str(), ret);
-      data[length-1] = 0; // in case irdb_entry_id_name_avr_.length() == length
-   }
-
-   LOG_INFO("%s: AVR IRDB Code <%s>\n", __FUNCTION__, (irdb_entry_id_name_avr_.length() > 0 ? irdb_entry_id_name_avr_.c_str() : "NULL"));
-   return(length);
 }
 
 guchar ctrlm_obj_controller_rf4ce_t::property_write_receiver_id(guchar *data, guchar length) {
@@ -2746,29 +2632,6 @@ guchar ctrlm_obj_controller_rf4ce_t::property_read_dsp_metrics(guchar *data, guc
    return(CTRLM_RF4CE_RIB_ATTR_LEN_DSP_METRICS);
 }
 
-void ctrlm_obj_controller_rf4ce_t::update_voice_metrics(ctrlm_rf4ce_voice_utterance_type_t voice_utterance_type, guint32 voice_packets_sent, guint32 voice_packets_lost) {
-   voice_metrics_.process_time(false);
-   ctrlm_voice_util_stats_t voice_util_metrics;
-
-   if(voice_utterance_type == RF4CE_VOICE_NORMAL_UTTERANCE) {
-      voice_metrics_.increment_voice_count(voice_packets_sent, voice_packets_lost);
-   } else {
-      voice_metrics_.increment_short_voice_count(voice_packets_sent, voice_packets_lost);
-   }
-   voice_util_metrics.voice_cmd_count_today                                = voice_metrics_.get_commands_today();
-   voice_util_metrics.voice_cmd_count_yesterday                            = voice_metrics_.get_commands_yesterday();
-   voice_util_metrics.voice_cmd_short_today                                = voice_metrics_.get_short_commands_today();
-   voice_util_metrics.voice_cmd_short_yesterday                            = voice_metrics_.get_short_commands_yesterday();
-   voice_util_metrics.voice_packets_sent_today                             = voice_metrics_.get_packets_sent_today();
-   voice_util_metrics.voice_packets_sent_yesterday                         = voice_metrics_.get_packets_sent_yesterday();	
-   voice_util_metrics.voice_packets_lost_today                             = voice_metrics_.get_packets_lost_today();
-   voice_util_metrics.voice_packets_lost_yesterday                         = voice_metrics_.get_packets_lost_yesterday(); 
-   voice_util_metrics.utterances_exceeding_packet_loss_threshold_today     = voice_metrics_.get_packet_loss_exceeding_threshold_today(); 
-   voice_util_metrics.utterances_exceeding_packet_loss_threshold_yesterday = voice_metrics_.get_packet_loss_exceeding_threshold_yesterday();
-  
-   ctrlm_print_voice_stats(__FUNCTION__, &voice_util_metrics);
-}
-
 guchar ctrlm_obj_controller_rf4ce_t::property_write_uptime_privacy_info(guchar *data, guchar length) {
    if(length != sizeof(uptime_privacy_info_t)) {
       LOG_ERROR("%s: INVALID PARAMETERS\n", __FUNCTION__);
@@ -2926,7 +2789,7 @@ ctrlm_rf4ce_controller_irdb_status_t ctrlm_obj_controller_rf4ce_t::controller_ir
 }
 
 void ctrlm_obj_controller_rf4ce_t::controller_product_name_updated(const ctrlm_rf4ce_product_name_t& product_name) {
-   controller_type_ = rf4ce_controller_type_from_product_name(product_name.get_value());
+   controller_type_ = rf4ce_controller_type_from_product_name(product_name.to_string());
    has_battery_     = ctrlm_rf4ce_has_battery(controller_type_);
    has_dsp_         = ctrlm_rf4ce_has_dsp(controller_type_);
    LOG_INFO("%s: Controller Type <%s> Has Battery <%s> Has DSP <%s>\n", __FUNCTION__, ctrlm_rf4ce_controller_type_str(controller_type_), (has_battery_ ? "YES" : "NO"), (has_dsp_ ? "YES" : "NO"));
@@ -2938,10 +2801,6 @@ void ctrlm_obj_controller_rf4ce_t::controller_irdb_status_updated(const ctrlm_rf
    }
 }
 
-time_t ctrlm_obj_controller_rf4ce_t::time_binding_get() {
-   return time_binding_;
-}
-
 gboolean ctrlm_obj_controller_rf4ce_t::has_battery() {
    return has_battery_;
 }
@@ -2951,33 +2810,34 @@ gboolean ctrlm_obj_controller_rf4ce_t::has_dsp() {
 }
 
 void ctrlm_obj_controller_rf4ce_t::log_binding_for_telemetry() {
-   char time_binding_str[20];
+   char time_binding_str[CTRLM_MAX_TIME_STR_LEN];
    ctrlm_controller_id_t controller_id = controller_id_get();
 
-   if(time_binding_ == 0) {
+   if(this->time_binding_get() == 0) {
       errno_t safec_rc = strcpy_s(time_binding_str, sizeof(time_binding_str), "NEVER");
       ERR_CHK(safec_rc);
    } else {
       time_binding_str[0] = '\0';
-      strftime(time_binding_str, 20, "%F %T", localtime((time_t *)&time_binding_));
+      time_t time_binding = this->time_binding_get();
+      strftime(time_binding_str, 20, "%F %T", localtime((time_t *)&time_binding));
    }
-   LOG_INFO("%s: Model <%s>, Binding <%s>, Remote Bound (%u,%u), Time <%s>\n", __FUNCTION__, product_name_.get_value().c_str(), ctrlm_rcu_binding_type_str(binding_type_), network_id_get(), controller_id_get(), time_binding_str);
-   ctrlm_update_last_key_info(controller_id, IARM_BUS_IRMGR_KEYSRC_RF, 0, product_name_.get_value().c_str(), false, true);
+   LOG_INFO("%s: Model <%s>, Binding <%s>, Remote Bound (%u,%u), Time <%s>\n", __FUNCTION__, product_name_.to_string().c_str(), ctrlm_rcu_binding_type_str(binding_type_), network_id_get(), controller_id_get(), time_binding_str);
+   ctrlm_update_last_key_info(controller_id, IARM_BUS_IRMGR_KEYSRC_RF, 0, product_name_.to_string().c_str(), false, true);
 }
 
 void ctrlm_obj_controller_rf4ce_t::log_unbinding_for_telemetry() {
-   char   time_unbinding_str[20];
+   char   time_unbinding_str[CTRLM_MAX_TIME_STR_LEN];
    time_t time_unbinding = time(NULL);
 
    time_unbinding_str[0] = '\0';
    strftime(time_unbinding_str, 20, "%F %T", localtime((time_t *)&time_unbinding));
-   LOG_INFO("%s: Model <%s>, Remote Unbound (%u,%u), Time <%s>\n", __FUNCTION__, product_name_.get_value().c_str(), network_id_get(), controller_id_get(), time_unbinding_str);
+   LOG_INFO("%s: Model <%s>, Remote Unbound (%u,%u), Time <%s>\n", __FUNCTION__, product_name_.to_string().c_str(), network_id_get(), controller_id_get(), time_unbinding_str);
 }
 
 void ctrlm_obj_controller_rf4ce_t::print_remote_firmware_debug_info(ctrlm_rf4ce_controller_firmware_log_t log_type, string message){
    char remote_info[100] = {'\0'};
 
-   errno_t safec_rc = sprintf_s(remote_info, sizeof(remote_info), "%s ID - %u. Current Firmware: <%s>. ", ctrlm_rf4ce_controller_type_str(controller_type_), controller_id_get(), version_software_.get_value().c_str());
+   errno_t safec_rc = sprintf_s(remote_info, sizeof(remote_info), "%s ID - %u. Current Firmware: <%s>. ", ctrlm_rf4ce_controller_type_str(controller_type_), controller_id_get(), version_software_.to_string().c_str());
    if(safec_rc < EOK) {
       ERR_CHK(safec_rc);
    }
@@ -3162,7 +3022,7 @@ void ctrlm_obj_controller_rf4ce_t::rf4ce_heartbeat(ctrlm_timestamp_t timestamp, 
    req_data(CTRLM_RF4CE_PROFILE_ID_COMCAST_RCU, timestamp, response_len, response, NULL, NULL);
 #ifdef ASB
    if(link_key_validation) {
-      obj_network_rf4ce_->process_pair_result(controller_id_get(), ieee_address_.to_uint64(), CTRLM_HAL_RESULT_PAIR_SUCCESS);
+      obj_network_rf4ce_->process_pair_result(controller_id_get(), ieee_address_.get_value(), CTRLM_HAL_RESULT_PAIR_SUCCESS);
    }
 #endif
    if(NULL != action_msg) {
@@ -3395,7 +3255,7 @@ void ctrlm_obj_controller_rf4ce_t::ota_failure_type_z_cnt_set(uint8_t ota_failur
       return ;
    }
    ctrlm_obj_controller_t::ota_failure_type_z_cnt_set(ota_failures);
-   ctrlm_db_rf4ce_write_ota_failures_count(network_id_get(), controller_id_get(), ota_failure_type_z_cnt_get());
+   ctrlm_db_rf4ce_write_ota_failures_type_z_count(network_id_get(), controller_id_get(), ota_failure_type_z_cnt_get());
    LOG_INFO("%s: Controller <%s> id %d OTA failure count = %d\n", __FUNCTION__, ctrlm_rf4ce_controller_type_str(controller_type_), controller_id_get(), ota_failure_type_z_cnt_get());
 }
 

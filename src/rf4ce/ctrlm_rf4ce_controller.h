@@ -429,11 +429,6 @@ typedef enum {
 } ctrlm_rf4ce_rib_configuration_complete_status_t;
 // End Polling Enums
 
-typedef enum {
-   RF4CE_VOICE_NORMAL_UTTERANCE             = 0,
-   RF4CE_VOICE_SHORT_UTTERANCE              = 1
-} ctrlm_rf4ce_voice_utterance_type_t;
-
 typedef struct {
    time_t  update_time;
    guchar  flags;
@@ -560,7 +555,6 @@ public:
    bool is_bound(void);
    void backup_pairing(void *data);
    void restore_pairing(void);
-   ctrlm_ieee_addr_t ieee_address_get(void);
    void user_string_set(guchar *user_string);
    void autobind_in_progress_set(bool in_progress);
    bool autobind_in_progress_get(void);
@@ -569,7 +563,6 @@ public:
    void screen_bind_in_progress_set(bool in_progress);
    bool screen_bind_in_progress_get(void);
    void stats_update(void);
-   void time_last_key_get(time_t *time);
    void validation_result_set(ctrlm_rcu_binding_type_t binding_type, ctrlm_rcu_validation_type_t validation_type, ctrlm_rf4ce_result_validation_t result, time_t time_binding = 0, time_t time_last_key = 0);
    ctrlm_rf4ce_result_validation_t  validation_result_get(void);
    ctrlm_rcu_configuration_result_t configuration_result_get(void);
@@ -591,18 +584,16 @@ public:
    void device_update_image_load_request(ctrlm_timestamp_t timestamp, guint16 image_id);
    void device_update_image_download_complete(ctrlm_timestamp_t timestamp, guint16 image_id, ctrlm_rf4ce_device_update_result_t result);
 
-   void process_event_key(ctrlm_key_status_t key_status, ctrlm_key_code_t key_code);
-
-   void update_voice_metrics(ctrlm_rf4ce_voice_utterance_type_t voice_utterance_type, guint32 voice_packets_sent, guint32 voice_packets_lost);
    void set_firmware_updated();
    void time_last_checkin_for_device_update_set();
    void time_last_checkin_for_device_update_get(time_t *time);
    void get_last_battery_event(ctrlm_rcu_battery_event_t &battery_event, unsigned long &battery_event_timestamp);
 
    bool import_check_validation();
-   void time_last_key_update(void);
+   void last_key_time_update(void);
 
    void push_ir_codes(void);
+   void irdb_entry_id_name_set(ctrlm_irdb_dev_type_t type, ctrlm_irdb_ir_entry_id_t irdb_ir_entry_id);
 
    virtual void    ota_failure_type_z_cnt_set(uint8_t ota_failures);
    virtual uint8_t ota_failure_type_z_cnt_get(void) const;
@@ -632,7 +623,6 @@ public:
    ctrlm_rf4ce_controller_irdb_status_t controller_irdb_status_get(void);
    virtual void           controller_product_name_updated(const ctrlm_rf4ce_product_name_t& product_name);
    virtual void           controller_irdb_status_updated(const ctrlm_rf4ce_controller_irdb_status_t& status);
-   time_t                 time_binding_get(void);
    guint8                 polling_methods_get() const;
 
    void print_remote_firmware_debug_info(ctrlm_rf4ce_controller_firmware_log_t, std::string message = "");
@@ -678,7 +668,6 @@ private:
    bool                                    loading_db_;
    bool                                    stored_in_db_;
    void *                                  pairing_data_;
-   ctrlm_rf4ce_ieee_addr_t                 ieee_address_;
    unsigned short                          short_address_;
    ctrlm_rf4ce_result_validation_t         validation_result_; // simple enum type..
    ctrlm_rcu_configuration_result_t        configuration_result_; // simple enum type..
@@ -698,7 +687,6 @@ private:
    ctrlm_rf4ce_battery_milestones_t        battery_milestones_;
    ctrlm_rf4ce_voice_command_status_t      voice_command_status_;
    ctrlm_rf4ce_voice_command_length_t      voice_command_length_;
-   ctrlm_rf4ce_voice_metrics_t             voice_metrics_;
    ctrlm_rf4ce_firmware_updated_t          firmware_updated_;
    ctrlm_rf4ce_controller_audio_profiles_t audio_profiles_ctrl_;
    ctrlm_rf4ce_voice_statistics_t          voice_statistics_;
@@ -728,12 +716,7 @@ private:
    ctrlm_rcu_binding_type_t                backup_binding_type_;
    ctrlm_rcu_validation_type_t             backup_validation_type_;
    ctrlm_rcu_binding_security_type_t       backup_binding_security_type_;
-   time_t                                  time_binding_;
-   time_t                                  time_last_key_;
-   time_t                                  time_next_flush_;
    time_t                                  time_last_checkin_for_device_update_;
-   ctrlm_key_status_t                      last_key_status_;
-   ctrlm_key_code_t                        last_key_code_;
    gboolean                                manual_poll_firmware_;
    gboolean                                manual_poll_audio_data_;
    ctrlm_rf4ce_device_update_audio_theme_t audio_theme_;
@@ -754,10 +737,10 @@ private:
    guint32                                 time_since_last_saved_; // NEXT  
 
    // Polling variables
-   GAsyncQueue                              *polling_actions_;
-   guint8                                    polling_methods_;
-   ctrlm_rf4ce_polling_configuration_t       polling_configurations_[RF4CE_POLLING_METHOD_MAX];
-   time_t                                    time_last_heartbeat_;
+   GAsyncQueue                            *polling_actions_;
+   guint8                                  polling_methods_;
+   ctrlm_rf4ce_polling_configuration_t     polling_configurations_[RF4CE_POLLING_METHOD_MAX];
+   time_t                                  time_last_heartbeat_;
    // End Polling variables
    ctrlm_rf4ce_rib_configuration_complete_status_t rib_configuration_complete_status_; // NEXT
 
@@ -837,8 +820,6 @@ private:
    guchar property_read_ir_rf_database(guchar index, guchar *data, guchar length);
    guchar property_read_validation_configuration(guchar *data, guchar length);
    guchar property_read_target_irdb_status(guchar *data, guchar length);
-   guchar property_read_irdb_entry_id_name_tv(guchar *data, guchar length);
-   guchar property_read_irdb_entry_id_name_avr(guchar *data, guchar length);
    guchar property_read_firmware_updated(guchar *data, guchar length);
    guchar property_read_reboot_diagnostics(guchar *data, guchar length);
    guchar property_read_memory_statistics(guchar *data, guchar length);
@@ -893,8 +874,6 @@ private:
    guchar property_write_ir_rf_database(guchar index, guchar *data, guchar length);
    guchar property_write_validation_configuration(guchar *data, guchar length);
    guchar property_write_target_irdb_status(guchar *data, guchar length);
-   guchar property_write_irdb_entry_id_name_tv(guchar *data, guchar length);
-   guchar property_write_irdb_entry_id_name_avr(guchar *data, guchar length);
    guchar property_write_firmware_updated(guchar *data, guchar length);
    guchar property_write_reboot_diagnostics(guchar *data, guchar length);
    guchar property_write_memory_statistics(guchar *data, guchar length);

@@ -34,19 +34,22 @@ public:
     /**
      * ControlMgr DB Attribute Constructor (TABLE)
      * @param table The table in which this attribute belongs to in the DB
+     * @param key The key which identifies this attribute in the DB table
      */
-    ctrlm_db_attr_t(std::string table = "NULL");
+    ctrlm_db_attr_t(std::string table = "NULL", std::string key = "NULL");
     /**
      * ControlMgr DB Attribute Constructor (NETWORK)
      * @param net The network in which this attribute belongs
+     * @param key The key which identifies this attribute in the DB table
      */
-    ctrlm_db_attr_t(ctrlm_obj_network_t *net);
+    ctrlm_db_attr_t(ctrlm_obj_network_t *net, std::string key = "NULL");
     /**
      * ControlMgr DB Attribute Constructor (CONTROLLER)
      * @param net The controller's network in which this attribute belongs
      * @param id The controller's id in which this attribute belongs
+     * @param key The key which identifies this attribute in the DB table
      */
-    ctrlm_db_attr_t(ctrlm_obj_network_t *net, ctrlm_controller_id_t id);
+    ctrlm_db_attr_t(ctrlm_obj_network_t *net, ctrlm_controller_id_t id, std::string key = "NULL");
     /**
      * ControlMgr DB Attribute Destructor
      */
@@ -64,6 +67,17 @@ public:
      */
     void set_table(std::string table);
 
+    /**
+     * Getter function for the attribute's DB key
+     * @return The key for the attribute
+     */
+    std::string get_key() const;
+    /**
+     * Setter function for the attribute's DB key
+     * @param table The key for the attribute
+     */
+    void set_key(std::string key);
+
 public:
     /**
      * Interface for class extensions to implement reading their data from DB
@@ -78,6 +92,7 @@ public:
 
 protected:
     std::string table;
+    std::string key;
 };
 
 #endif

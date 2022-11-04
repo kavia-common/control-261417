@@ -257,9 +257,9 @@ void ctrlm_print_controller_status(const char *prefix, ctrlm_controller_status_t
    if(prefix == NULL || status == NULL) {
       return;
    }
-   char time_binding_str[20];
-   char time_last_key_str[20];
-   char time_battery_update_str[20];
+   char time_binding_str[CTRLM_MAX_TIME_STR_LEN];
+   char time_last_key_str[CTRLM_MAX_TIME_STR_LEN];
+   char time_battery_update_str[CTRLM_MAX_TIME_STR_LEN];
    errno_t safec_rc = -1;
 
    if(status->time_binding == 0) {
@@ -299,26 +299,6 @@ void ctrlm_print_controller_status(const char *prefix, ctrlm_controller_status_t
    LOG_INFO("%s: Voice Cmd Short Today %lu\n", prefix, status->voice_cmd_short_today);
    LOG_INFO("%s: Voice Cmd Short Yesterday %lu\n", prefix, status->voice_cmd_short_yesterday);
 }
-
-void ctrlm_print_voice_stats(const char *prefix, ctrlm_voice_util_stats_t *voice_util_metrics){
-   if(prefix == NULL || voice_util_metrics == NULL) {
-      LOG_ERROR("%s: NULL parameter\n", __FUNCTION__);
-      return;
-   }
-   std::stringstream ss;
-   ss << "Voice Cmd Count Today <" << voice_util_metrics->voice_cmd_count_today   << "> ";
-   ss << "Voice Cmd Count Yesterday <" << voice_util_metrics->voice_cmd_count_yesterday << "> ";
-   ss << "Voice Cmd Short Today <" << voice_util_metrics->voice_cmd_short_today  << "> ";
-   ss << "Voice Cmd Short Yesterday <" << voice_util_metrics->voice_cmd_short_yesterday << "> ";
-   ss << "Voice Packets Sent Today <" << voice_util_metrics->voice_packets_sent_today << "> ";
-   ss << "Voice Packets Sent Yesterday <" << voice_util_metrics->voice_packets_sent_yesterday << "> ";	
-   ss << "Packets Lost Today <" << voice_util_metrics->voice_packets_lost_today << "> "; 
-   ss << "Packets Lost Yesterday <" << voice_util_metrics->voice_packets_lost_yesterday << "> ";
-   ss << "Utterances Exceeding Pkt Loss Threshold Today <" << voice_util_metrics->utterances_exceeding_packet_loss_threshold_today << "> ";
-   ss << "Utterances Exceeding Pkt Loss Threshold Yesterday <" << voice_util_metrics->utterances_exceeding_packet_loss_threshold_yesterday << "> ";
-   LOG_INFO("%s: %s\n",prefix, ss.str().c_str());	     
-}		
-
 
 const char *ctrlm_invalid_return(int value) {
    errno_t safec_rc = sprintf_s(ctrlm_invalid_str, CTRLM_INVALID_STR_LEN, "INVALID(%d)", value);
@@ -1258,6 +1238,68 @@ const char *ctrlm_key_code_str(ctrlm_key_code_t key_code) {
       return(ctrlm_key_code_to_string[key_code]);
    }
    return(ctrlm_invalid_return(key_code));
+}
+
+// map to convert a key code to its identifiable name on the remote.
+// map<key code, tuple<name, masked_name>>
+static const map<uint16_t, tuple<const char*, const char*>> ctrlm_ble_key_names {
+   {KEY_1,             {"1",                    "Numeric"}},
+   {KEY_2,             {"2",                    "Numeric"}},
+   {KEY_3,             {"3",                    "Numeric"}},
+   {KEY_4,             {"4",                    "Numeric"}},
+   {KEY_5,             {"5",                    "Numeric"}},
+   {KEY_6,             {"6",                    "Numeric"}},
+   {KEY_7,             {"7",                    "Numeric"}},
+   {KEY_8,             {"8",                    "Numeric"}},
+   {KEY_9,             {"9",                    "Numeric"}},
+   {KEY_0,             {"0",                    "Numeric"}},
+   {KEY_F1,            {"Standby",              "Standby"}},
+   {KEY_F15,           {"Input",                "Input"}},
+   {KEY_UP,            {"Up",                   "Directional"}},
+   {KEY_LEFT,          {"Left",                 "Directional"}},
+   {KEY_RIGHT,         {"Right",                "Directional"}},
+   {KEY_DOWN,          {"Down",                 "Directional"}},
+   {KEY_ENTER,         {"Select",               "Select"}},
+   {KEY_KPPLUS,        {"Volume+",              "Volume+"}},
+   {KEY_KPMINUS,       {"Volume-",              "Volume-"}},
+   {KEY_KPASTERISK,    {"Mute",                 "Mute"}},
+   {KEY_HOME,          {"Home",                 "Home"}},
+   {KEY_F17,           {"Proximity Sensor",     "Proximity Sensor"}},
+   {KEY_F8,            {"Voice",                "Voice"}},
+   {KEY_ESC,           {"Dismiss",              "Dismiss"}},
+   {KEY_F9,            {"Info",                 "Info"}},
+   {KEY_BATTERY,       {"Battery Low",          "Battery Low"}},
+   {KEY_F16,           {"Plus",                 "Plus"}},
+   {KEY_F13,           {"Option",               "Option"}},
+   {KEY_F4,            {"Red",                  "Red"}},
+   {KEY_DELETE,        {"Green",                "Green"}},
+   {KEY_INSERT,        {"Yellow",               "Yellow"}},
+   {KEY_END,           {"Blue",                 "Blue"}},
+   {KEY_PAGEUP,        {"Channel+",             "Channel+"}},
+   {KEY_PAGEDOWN,      {"Channel-",             "Channel-"}},
+   {KEY_F2,            {"Help/Cog",             "Help/Cog"}},
+   {KEY_F5,            {"Apps",                 "Apps"}},
+   {KEY_F10,           {"Rewind",               "Rewind"}},
+   {KEY_F11,           {"Play",                 "Play"}},
+   {KEY_F12,           {"FFwd",                 "FFwd"}},
+   {KEY_F7,            {"Record",               "Record"}},
+   {KEY_F3,            {"Search",               "Search"}},
+   {KEY_F6,            {"Sky",                  "Sky"}},
+   {KEY_F14,           {"Quick Access",         "Quick Access"}},
+   {KEY_KPRIGHTPAREN,  {"App 1",                "App 1"}},
+   {KEY_KPLEFTPAREN,   {"App 2",                "App 2"}},
+   {KEY_KPCOMMA,       {"App 3",                "App 3"}},
+   {KEY_CONNECT,       {"Comcast BLE Pairing",  "Comcast BLE Pairing"}},
+   {KEY_BLUETOOTH,     {"Sky BLE Pairing",      "Sky BLE Pairing"}}
+};
+
+
+const char *ctrlm_ble_key_code_str(uint16_t code, bool mask) {
+   if (ctrlm_ble_key_names.end() != ctrlm_ble_key_names.find(code)) {
+      return mask ? get<1>(ctrlm_ble_key_names.at(code)) : get<0>(ctrlm_ble_key_names.at(code));
+   } else {
+      return "Unknown";
+   }
 }
 
 #ifdef ENABLE_DEEP_SLEEP

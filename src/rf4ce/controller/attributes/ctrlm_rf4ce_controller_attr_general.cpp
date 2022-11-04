@@ -28,38 +28,7 @@
 #include "rf4ce/ctrlm_rf4ce_controller.h"
 #include "rf4ce/ctrlm_rf4ce_utils.h"
 
-// ctrlm_rf4ce_ieee_addr_t
-ctrlm_rf4ce_ieee_addr_t::ctrlm_rf4ce_ieee_addr_t(ctrlm_obj_network_t *net, ctrlm_controller_id_t id) : ctrlm_ieee_addr_t(), ctrlm_db_attr_t(net, id) {
-
-}
-
-ctrlm_rf4ce_ieee_addr_t::ctrlm_rf4ce_ieee_addr_t(ctrlm_obj_network_t *net, ctrlm_controller_id_t id, uint64_t ieee) : ctrlm_ieee_addr_t(ieee), ctrlm_db_attr_t(net, id) {
-
-}
-
-ctrlm_rf4ce_ieee_addr_t::~ctrlm_rf4ce_ieee_addr_t() {
-
-}
-
-bool ctrlm_rf4ce_ieee_addr_t::read_db(ctrlm_db_ctx_t ctx) {
-    bool ret = false;
-    ctrlm_db_uint64_t data("ieee_address", this->get_table());
-    if(data.read_db(ctx)) {
-        this->from_uint64(data.get_uint64());
-        ret = true;
-    }
-    return(ret);
-}
-
-bool ctrlm_rf4ce_ieee_addr_t::write_db(ctrlm_db_ctx_t ctx) {
-    bool ret = false;
-    ctrlm_db_uint64_t data("ieee_address", this->get_table(), this->to_uint64());
-    if(data.write_db(ctx)) {
-        ret = true;
-    }
-    return(ret);
-}
-// end ctrlm_rf4ce_ieee_addr_t
+///////////////////////////////////////////////////////////////////////////////////////////
 
 // ctrlm_rf4ce_controller_memory_dump_t
 
@@ -105,7 +74,7 @@ ctrlm_rf4ce_controller_memory_dump_t::~ctrlm_rf4ce_controller_memory_dump_t() {
     }
 }
 
-std::string ctrlm_rf4ce_controller_memory_dump_t::get_value() const {
+std::string ctrlm_rf4ce_controller_memory_dump_t::to_string() const {
     //empty on purpose.. nothing to dump
     return("");
 }
@@ -265,6 +234,8 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_memory_dump_t::write_rib(c
 }
 // end ctrlm_rf4ce_controller_memory_dump_t
 
+///////////////////////////////////////////////////////////////////////////////////////////
+
 // ctrlm_rf4ce_product_name_t
 #define PRODUCT_NAME_MAX_LEN                               (20)
 #define RF4CE_PRODUCT_NAME_UNKNOWN                         ("UNKNOWN")
@@ -282,8 +253,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_memory_dump_t::write_rib(c
 #define PRODUCT_NAME_ID    (0x32)
 #define PRODUCT_NAME_INDEX (0x00)
 ctrlm_rf4ce_product_name_t::ctrlm_rf4ce_product_name_t(ctrlm_obj_network_t *net, ctrlm_controller_id_t id) :
-ctrlm_product_name_t(RF4CE_PRODUCT_NAME_UNKNOWN),
-ctrlm_db_attr_t(net, id),
+ctrlm_string_db_attr_t("Product Name", RF4CE_PRODUCT_NAME_UNKNOWN, net, id, "product_name"),
 ctrlm_rf4ce_rib_attr_t(PRODUCT_NAME_ID, PRODUCT_NAME_INDEX, ctrlm_rf4ce_rib_attr_t::permission::PERMISSION_BOTH, ctrlm_rf4ce_rib_attr_t::permission::PERMISSION_CONTROLLER) {
     this->set_name_prefix("Controller ");
 }
@@ -293,9 +263,9 @@ ctrlm_rf4ce_product_name_t::~ctrlm_rf4ce_product_name_t() {
 }
 
 void ctrlm_rf4ce_product_name_t::set_product_name(std::string product_name) {
-    ctrlm_product_name_t::set_product_name(product_name);
-    if(this->product_name.length() > 20) {
-        this->product_name = this->product_name.substr(20);
+    ctrlm_string_db_attr_t::set_value(product_name);
+    if(this->value.length() > 20) {
+        this->value = this->value.substr(20);
     }
     if(this->updated_listener) {
         LOG_INFO("%s: calling updated listener for %s\n", __FUNCTION__, this->get_name().c_str());
@@ -305,15 +275,15 @@ void ctrlm_rf4ce_product_name_t::set_product_name(std::string product_name) {
 
 std::string ctrlm_rf4ce_product_name_t::get_predicted_chipset() const {
     std::string ret = "UNKNOWN";
-    if(this->product_name.find("XR11") != std::string::npos ||
-       this->product_name.find("XR5")  != std::string::npos ||
-       this->product_name.find("XR2")  != std::string::npos) {
+    if(this->value.find("XR11") != std::string::npos ||
+       this->value.find("XR5")  != std::string::npos ||
+       this->value.find("XR2")  != std::string::npos) {
         ret = "TI";
-    } else if(this->product_name.find("XR15") != std::string::npos ||
-              this->product_name.find("XR16") != std::string::npos ||
-              this->product_name.find("XR18") != std::string::npos ||
-              this->product_name.find("XR19") != std::string::npos ||
-              this->product_name.find("XRA") != std::string::npos) {
+    } else if(this->value.find("XR15") != std::string::npos ||
+              this->value.find("XR16") != std::string::npos ||
+              this->value.find("XR18") != std::string::npos ||
+              this->value.find("XR19") != std::string::npos ||
+              this->value.find("XRA") != std::string::npos) {
         ret = "QORVO";
     }
     return(ret);
@@ -325,8 +295,8 @@ void ctrlm_rf4ce_product_name_t::set_updated_listener(ctrlm_rf4ce_product_name_l
 
 bool ctrlm_rf4ce_product_name_t::to_buffer(char *data, size_t len) {
     bool ret = false;
-    if(len >= this->product_name.length()) {
-        memcpy(data, this->product_name.data(), this->product_name.length());
+    if(len >= this->value.length()) {
+        memcpy(data, this->value.data(), this->value.length());
         ret = true;
     }
     return(ret);
@@ -334,35 +304,30 @@ bool ctrlm_rf4ce_product_name_t::to_buffer(char *data, size_t len) {
 
 bool ctrlm_rf4ce_product_name_t::read_db(ctrlm_db_ctx_t ctx) {
     bool ret = false;
-    ctrlm_db_blob_t blob("product_name", this->get_table());
 
-    if(blob.read_db(ctx)) {
-        this->product_name = blob.to_string();
-        ret = true;
-        LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+    if (ctrlm_string_db_attr_t::read_db(ctx)) {
         if(this->updated_listener) {
             LOG_INFO("%s: calling updated listener for %s\n", __FUNCTION__, this->get_name().c_str());
             this->updated_listener(*this);
         }
-    } else {
-        LOG_ERROR("%s: failed to read from db <%s>\n", __FUNCTION__, this->get_name().c_str());
+        ret = true;
     }
     return(ret);
 }
 
 bool ctrlm_rf4ce_product_name_t::write_db(ctrlm_db_ctx_t ctx) {
     bool ret = false;
-    ctrlm_db_blob_t blob("product_name", this->get_table());
+    ctrlm_db_blob_t blob(this->get_key(), this->get_table());
     // NEED TO PUT 20 BYTE BUFFER IN DB FOR BACKWARDS COMPAT
     char buf[PRODUCT_NAME_MAX_LEN];
     
     memset(buf, 0, sizeof(buf));
-    std::copy(this->product_name.begin(), this->product_name.end(), buf);
+    std::copy(this->value.begin(), this->value.end(), buf);
 
     if(blob.from_buffer(buf, sizeof(buf))) {
         if(blob.write_db(ctx)) {
             ret = true;
-            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: failed to write to db <%s>\n", __FUNCTION__, this->get_name().c_str());
         }
@@ -376,9 +341,9 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_product_name_t::read_rib(ctrlm_rf4ce_
     ctrlm_rf4ce_rib_attr_t::status ret = ctrlm_rf4ce_rib_attr_t::status::FAILURE;
     if(data && len) {
         if(this->to_buffer(data, *len)) {
-            *len = this->product_name.length();
+            *len = this->value.length();
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: buffer is not large enough <%d>\n", __FUNCTION__, *len);
             ret = ctrlm_rf4ce_rib_attr_t::status::WRONG_SIZE;
@@ -394,15 +359,15 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_product_name_t::write_rib(ctrlm_rf4ce
     ctrlm_rf4ce_rib_attr_t::status ret = ctrlm_rf4ce_rib_attr_t::status::FAILURE;
     if(data) {
         if(len <= 20) {
-            std::string temp = this->product_name;
-            this->product_name = std::string(data);
-            if(this->product_name.length() > 20) {
+            std::string temp = this->value;
+            this->value = std::string(data);
+            if(this->value.length() > 20) {
                 LOG_WARN("%s: copied more than max allowed bytes, using substr\n", __FUNCTION__);
-                this->product_name = this->product_name.substr(20);
+                this->value = this->value.substr(20);
             }
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
-            if(this->product_name != temp) {
+            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
+            if(this->value != temp) {
                 if(false == importing) {
                     ctrlm_db_attr_write(this);
                 }
@@ -430,6 +395,8 @@ void ctrlm_rf4ce_product_name_t::export_rib(rf4ce_rib_export_api_t export_api) {
 }
 // end ctrlm_rf4ce_product_name_t
 
+///////////////////////////////////////////////////////////////////////////////////////////
+
 // ctrlm_rf4ce_rib_entries_updated_t
 #define RIB_ENTRIES_UPDATED_ID    (0x1A)
 #define RIB_ENTRIES_UPDATED_INDEX (0x00)
@@ -447,7 +414,7 @@ ctrlm_rf4ce_rib_entries_updated_t::~ctrlm_rf4ce_rib_entries_updated_t() {
 
 void ctrlm_rf4ce_rib_entries_updated_t::voice_command_length_updated(const ctrlm_rf4ce_voice_command_length_t& length) {
     this->reu = ctrlm_rf4ce_rib_entries_updated_t::updated::UPDATED_TRUE;
-    LOG_INFO("%s: %s was updated, %s set to %s\n", __FUNCTION__, length.get_name().c_str(), this->get_name().c_str(), this->get_value().c_str());
+    LOG_INFO("%s: %s was updated, %s set to %s\n", __FUNCTION__, length.get_name().c_str(), this->get_name().c_str(), this->to_string().c_str());
 }
 
 std::string ctrlm_rf4ce_rib_entries_updated_t::updated_str(ctrlm_rf4ce_rib_entries_updated_t::updated u) {
@@ -461,7 +428,7 @@ std::string ctrlm_rf4ce_rib_entries_updated_t::updated_str(ctrlm_rf4ce_rib_entri
     return(ss.str());
 }
 
-std::string ctrlm_rf4ce_rib_entries_updated_t::get_value() const {
+std::string ctrlm_rf4ce_rib_entries_updated_t::to_string() const {
     return(this->updated_str(this->reu));
 }
 
@@ -472,7 +439,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_rib_entries_updated_t::read_rib(ctrlm
             data[0]   = this->reu & 0xFF;
             *len      = RIB_ENTRIES_UPDATED_LEN;
             ret       = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             this->reu = ctrlm_rf4ce_rib_entries_updated_t::updated::UPDATED_FALSE;
         } else {
             LOG_ERROR("%s: buffer is not large enough <%d>\n", __FUNCTION__, *len);
@@ -491,7 +458,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_rib_entries_updated_t::write_rib(ctrl
         if(len == RIB_ENTRIES_UPDATED_LEN) {
             this->reu = (ctrlm_rf4ce_rib_entries_updated_t::updated)data[0];
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s written to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s written to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: buffer is wrong size <%d>\n", __FUNCTION__, len);
             ret = ctrlm_rf4ce_rib_attr_t::status::WRONG_SIZE;
@@ -503,6 +470,8 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_rib_entries_updated_t::write_rib(ctrl
     return(ret);
 }
 // end ctrlm_rf4ce_rib_entries_updated_t
+
+///////////////////////////////////////////////////////////////////////////////////////////
 
 // ctrlm_rf4ce_controller_capabilities_t
 #define CONTROLLER_CAPABILITIES_ID    (0x0C)
@@ -543,7 +512,7 @@ bool ctrlm_rf4ce_controller_capabilities_t::read_db(ctrlm_db_ctx_t ctx) {
                     this->add_capability(ctrlm_controller_capabilities_t::capability::HAPTICS);
                 }
                 ret = true;
-                LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+                LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             } else {
                 LOG_ERROR("%s: data from db is too small <%s>\n", __FUNCTION__, this->get_name().c_str());
             }
@@ -574,7 +543,7 @@ bool ctrlm_rf4ce_controller_capabilities_t::write_db(ctrlm_db_ctx_t ctx) {
     if(blob.from_buffer(buf, sizeof(buf))) {
         if(blob.write_db(ctx)) {
             ret = true;
-            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: failed to write to db <%s>\n", __FUNCTION__, this->get_name().c_str());
         }
@@ -598,7 +567,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_capabilities_t::read_rib(c
                 data[0] |= BYTE0_FLAGS_HAPTICS;
             }
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: buffer is not large enough <%d>\n", __FUNCTION__, *len);
             ret = ctrlm_rf4ce_rib_attr_t::status::WRONG_SIZE;
@@ -625,7 +594,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_capabilities_t::write_rib(
                 this->add_capability(ctrlm_controller_capabilities_t::capability::HAPTICS);
             }
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(temp != *this) {
                 ctrlm_db_attr_write(this);
             }

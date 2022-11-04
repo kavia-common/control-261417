@@ -21,22 +21,30 @@
 #include <glib.h>
 #include "ctrlm.h"
 #include "ctrlm_network.h"
+#include "ctrlm_utils.h"
+#include "ctrlm_database.h"
 
 using namespace std;
 
-#define OTA_MAX_RETRIES                                  (2)
+#define OTA_MAX_RETRIES (2)
 
-ctrlm_obj_controller_t::ctrlm_obj_controller_t(ctrlm_controller_id_t controller_id, ctrlm_obj_network_t &network) :
+ctrlm_obj_controller_t::ctrlm_obj_controller_t(ctrlm_controller_id_t controller_id, ctrlm_obj_network_t &network, unsigned long long ieee_address) :
    controller_id_(controller_id),
    obj_network_(&network),
-   irdb_entry_id_name_tv_("0"),
-   irdb_entry_id_name_avr_("0"),
-   ota_failure_cnt_from_last_success_(0),
+   ieee_address_(ieee_address, &network, controller_id),
+   time_binding_("Binding Time", 0, &network, controller_id, "time_binding"),
+   last_key_time_("Last Keypress Time", 0, &network, controller_id, "time_last_key"),
+   last_key_code_("Last Keypress Code", CTRLM_KEY_CODE_INVALID, &network, controller_id, "last_key_code"),
+   last_key_time_flush_(0),
+   last_key_status_(CTRLM_KEY_STATUS_INVALID),
+   irdb_entry_id_name_tv_("TV IRDB Code", "0", &network, controller_id, "irdb_entry_id_name_tv"),
+   irdb_entry_id_name_avr_("AVR IRDB Code", "0", &network, controller_id, "irdb_entry_id_name_avr"),
+   voice_metrics_(&network, controller_id),
+   ota_failure_type_z_cnt_(0),
    ota_failure_cnt_session_(0),
-   ota_failure_type_z_cnt_(0)
+   ota_failure_cnt_from_last_success_("OTA Failure Count From Last Success", 0, &network, controller_id, "ota_failure_cnt_last_success")
 {
    LOG_INFO("ctrlm_obj_controller_t constructor - %u\n", controller_id_);
-   
 }
 
 ctrlm_obj_controller_t::ctrlm_obj_controller_t() {
@@ -48,6 +56,11 @@ ctrlm_obj_controller_t::ctrlm_obj_controller_t() {
 ctrlm_obj_controller_t::~ctrlm_obj_controller_t() {
    LOG_INFO("ctrlm_obj_controller_t deconstructor - %u\n", controller_id_);
    
+}
+
+std::string ctrlm_obj_controller_t::controller_type_str_get(void) {
+   LOG_WARN("%s: not implemented.\n", __PRETTY_FUNCTION__);
+   return "";
 }
 
 ctrlm_controller_id_t ctrlm_obj_controller_t::controller_id_get() const {
@@ -82,23 +95,44 @@ string ctrlm_obj_controller_t::stb_name_get() const {
    return(obj_network_->stb_name_get());
 }
 
-guchar ctrlm_obj_controller_t::property_write_irdb_entry_id_name_tv(guchar *data, guchar length) {
-   LOG_WARN("%s: request is not valid\n", __FUNCTION__);
-   return 0;
+ctrlm_ieee_db_addr_t ctrlm_obj_controller_t::ieee_address_get(void) {
+   return(ieee_address_);
 }
 
-guchar ctrlm_obj_controller_t::property_write_irdb_entry_id_name_avr(guchar *data, guchar length) {
-   LOG_WARN("%s: request is not valid\n", __FUNCTION__);
-   return 0;
-}
-guchar ctrlm_obj_controller_t::property_read_irdb_entry_id_name_tv(guchar *data, guchar length) {
-   LOG_WARN("%s: request is not valid\n", __FUNCTION__);
-   return 0;
+time_t ctrlm_obj_controller_t::time_binding_get() {
+   return (time_t)(time_binding_.get_value());
 }
 
-guchar ctrlm_obj_controller_t::property_read_irdb_entry_id_name_avr(guchar *data, guchar length) {
-   LOG_WARN("%s: request is not valid\n", __FUNCTION__);
-   return 0;
+time_t ctrlm_obj_controller_t::last_key_time_get() {
+   return (time_t)(last_key_time_.get_value());
+}
+
+void ctrlm_obj_controller_t::last_key_time_set(time_t val) {
+   last_key_time_.set_value(val);
+}
+
+uint16_t ctrlm_obj_controller_t::last_key_code_get() {
+   return (uint16_t)(last_key_code_.get_value());
+}
+
+void ctrlm_obj_controller_t::last_key_code_set(uint16_t val) {
+   last_key_code_.set_value(val);
+}
+
+void ctrlm_obj_controller_t::last_key_time_update() {
+   last_key_time_.set_value((uint64_t)time(NULL));
+
+   if(this->last_key_time_get() > last_key_time_flush_) {
+      last_key_time_flush_ = this->last_key_time_get() + LAST_KEY_DATABASE_FLUSH_INTERVAL;
+      ctrlm_db_attr_write(&last_key_time_);
+      ctrlm_db_attr_write(&last_key_code_);
+   }
+}
+
+void ctrlm_obj_controller_t::process_event_key(ctrlm_key_status_t key_status, uint16_t key_code) {
+   last_key_status_ = key_status;
+   last_key_code_.set_value((uint64_t)key_code);
+   last_key_time_update();
 }
 
 ctrlm_controller_capabilities_t ctrlm_obj_controller_t::get_capabilities() const {
@@ -108,10 +142,18 @@ ctrlm_controller_capabilities_t ctrlm_obj_controller_t::get_capabilities() const
 void ctrlm_obj_controller_t::irdb_entry_id_name_set(ctrlm_irdb_dev_type_t type, ctrlm_irdb_ir_entry_id_t irdb_entry_id_name) {
    switch(type) {
       case CTRLM_IRDB_DEV_TYPE_TV:
-         property_write_irdb_entry_id_name_tv((guchar *)irdb_entry_id_name.c_str(), CTRLM_MAX_PARAM_STR_LEN);
+         if (irdb_entry_id_name_tv_.to_string() != irdb_entry_id_name) {
+            irdb_entry_id_name_tv_.set_value(irdb_entry_id_name);
+            ctrlm_db_attr_write(&irdb_entry_id_name_tv_);
+         }
+         LOG_INFO("%s: TV IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_tv_.to_string().c_str());
          break;
       case CTRLM_IRDB_DEV_TYPE_AVR:
-         property_write_irdb_entry_id_name_avr((guchar *)irdb_entry_id_name.c_str(), CTRLM_MAX_PARAM_STR_LEN);
+         if (irdb_entry_id_name_avr_.to_string() != irdb_entry_id_name) {
+            irdb_entry_id_name_avr_.set_value(irdb_entry_id_name);
+            ctrlm_db_attr_write(&irdb_entry_id_name_avr_);
+         }
+         LOG_INFO("%s: AVR IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_avr_.to_string().c_str());
          break;
       default:
          LOG_WARN("%s: Invalid type <%d>\n", __FUNCTION__, type);
@@ -119,24 +161,24 @@ void ctrlm_obj_controller_t::irdb_entry_id_name_set(ctrlm_irdb_dev_type_t type, 
    }
 }
 
-ctrlm_irdb_ir_entry_id_t ctrlm_obj_controller_t::get_irdb_entry_id_name_tv() {
-   return irdb_entry_id_name_tv_;
+std::string ctrlm_obj_controller_t::get_irdb_entry_id_name_tv() {
+   return irdb_entry_id_name_tv_.to_string();
 }
 
-ctrlm_irdb_ir_entry_id_t ctrlm_obj_controller_t::get_irdb_entry_id_name_avr() {
-   return irdb_entry_id_name_avr_;
+std::string ctrlm_obj_controller_t::get_irdb_entry_id_name_avr() {
+   return irdb_entry_id_name_avr_.to_string();
 }
 
 
 void ctrlm_obj_controller_t::ota_failure_cnt_incr() {
    ota_failure_cnt_session_++;
-   ota_failure_cnt_from_last_success_++;
-   LOG_DEBUG("%s ota_failure_cnt_session_ = %d, ota_failure_cnt_from_last_success_ = %d\n", __FUNCTION__, ota_failure_cnt_session_, ota_failure_cnt_from_last_success_);
+   ota_failure_cnt_from_last_success_.set_value(ota_failure_cnt_from_last_success_.get_value() + 1);
+   LOG_DEBUG("%s ota_failure_cnt_session_ = %d, ota_failure_cnt_from_last_success_ = %d\n", __FUNCTION__, ota_failure_cnt_session_, ota_failure_cnt_from_last_success_.get_value());
 }
 
 void ctrlm_obj_controller_t::ota_clear_all_failure_counters() {
    ota_failure_cnt_session_ = 0;
-   ota_failure_cnt_from_last_success_ = 0;
+   ota_failure_cnt_from_last_success_.set_value(0);
    ota_failure_type_z_cnt_set(0);
    LOG_DEBUG("%s all OTA failure counters reset to 0\n", __FUNCTION__);
 }
@@ -162,4 +204,15 @@ uint8_t ctrlm_obj_controller_t::ota_failure_type_z_cnt_get(void) const {
 
 bool ctrlm_obj_controller_t::is_controller_type_z(void) const {
    return (ota_failure_type_z_cnt_ >= 2) ? true : false;
+}
+
+void ctrlm_obj_controller_t::update_voice_metrics(bool is_short_utterance, uint32_t voice_packets_sent, uint32_t voice_packets_lost) {
+   voice_metrics_.process_time(false);
+
+   if(is_short_utterance) {
+      voice_metrics_.increment_short_voice_count(voice_packets_sent, voice_packets_lost);
+   } else {
+      voice_metrics_.increment_voice_count(voice_packets_sent, voice_packets_lost);
+   }
+   voice_metrics_.print(__FUNCTION__, true);
 }

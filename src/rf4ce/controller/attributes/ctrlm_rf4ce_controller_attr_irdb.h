@@ -67,11 +67,11 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the IRDB status
-     * @see ctrlm_attr_t::get_value
+     * @see ctrlm_attr_t::to_string
      */
-    virtual std::string get_value() const;
+    virtual std::string to_string() const;
 
 protected:
     uint8_t     flags;
@@ -128,11 +128,11 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the IRDB status
-     * @see ctrlm_attr_t::get_value
+     * @see ctrlm_attr_t::to_string
      */
-    virtual std::string get_value() const;
+    virtual std::string to_string() const;
 
 public:
     /**
@@ -239,11 +239,11 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the IRDB status
-     * @see ctrlm_attr_t::get_value
+     * @see ctrlm_attr_t::to_string
      */
-    virtual std::string get_value() const;
+    virtual std::string to_string() const;
 
 protected:
     uint8_t ir_rf_status;

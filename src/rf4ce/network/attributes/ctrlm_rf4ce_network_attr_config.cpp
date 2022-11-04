@@ -104,7 +104,7 @@ void ctrlm_rf4ce_rsp_time_t::legacy_rfc() {
     }
 }
 
-std::string ctrlm_rf4ce_rsp_time_t::get_value() const {
+std::string ctrlm_rf4ce_rsp_time_t::to_string() const {
     std::stringstream ss;
     ss << "XRC <"  << this->rsp_times.at(RESPONSE_TIME_PROFILE_XRC)   << "ms> ";
     ss << "XVP <"  << this->rsp_times.at(RESPONSE_TIME_PROFILE_XVP)   << "ms> ";

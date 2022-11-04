@@ -85,11 +85,8 @@ void ctrlm_db_rf4ce_read_ieee_address(ctrlm_network_id_t network_id, ctrlm_contr
 void ctrlm_db_rf4ce_read_binding_type(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_rcu_binding_type_t *binding_type);
 void ctrlm_db_rf4ce_read_validation_type(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_rcu_validation_type_t *validation_type);
 void ctrlm_db_rf4ce_read_time_binding(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t *time_binding);
-void ctrlm_db_rf4ce_read_time_last_key(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t *time_last_key);
 void ctrlm_db_rf4ce_read_peripheral_id(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
 void ctrlm_db_rf4ce_read_rf_statistics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
-void ctrlm_db_rf4ce_read_irdb_entry_id_name_tv(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
-void ctrlm_db_rf4ce_read_irdb_entry_id_name_avr(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
 void ctrlm_db_rf4ce_read_firmware_updated(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
 void ctrlm_db_rf4ce_read_reboot_diagnostics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
 void ctrlm_db_rf4ce_read_memory_statistics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
@@ -109,16 +106,12 @@ void ctrlm_db_rf4ce_read_time_metrics(ctrlm_network_id_t network_id, ctrlm_contr
 void ctrlm_db_rf4ce_read_asb_key_derivation_method(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, unsigned char *method);
 #endif
 void ctrlm_db_rf4ce_read_device_update_session_state(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
-void ctrlm_db_rf4ce_read_ota_failures_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
+void ctrlm_db_rf4ce_read_ota_failures_type_z_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
 
 void ctrlm_db_rf4ce_write_binding_type(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_rcu_binding_type_t binding_type);
 void ctrlm_db_rf4ce_write_validation_type(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_rcu_validation_type_t validation_type);
-void ctrlm_db_rf4ce_write_time_binding(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t time_binding);
-void ctrlm_db_rf4ce_write_time_last_key(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t time_last_key);
 void ctrlm_db_rf4ce_write_peripheral_id(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
 void ctrlm_db_rf4ce_write_rf_statistics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
-void ctrlm_db_rf4ce_write_irdb_entry_id_name_tv(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
-void ctrlm_db_rf4ce_write_irdb_entry_id_name_avr(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
 void ctrlm_db_rf4ce_write_firmware_updated(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
 void ctrlm_db_rf4ce_write_reboot_diagnostics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
 void ctrlm_db_rf4ce_write_memory_statistics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
@@ -143,7 +136,7 @@ void ctrlm_db_rf4ce_write_device_update_session_state(ctrlm_network_id_t network
 void ctrlm_db_rf4ce_write_file(const char *path, guchar *data, guint32 length);
 void ctrlm_db_rf4ce_read_mfg_test_result(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
 void ctrlm_db_rf4ce_write_mfg_test_result(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
-void ctrlm_db_rf4ce_write_ota_failures_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint8 ota_failures);
+void ctrlm_db_rf4ce_write_ota_failures_type_z_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint8 ota_failures);
 
 void ctrlm_db_rf4ce_destroy_device_update_session_state(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id);
 bool ctrlm_db_rf4ce_exists_device_update_session_state(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id);
@@ -175,40 +168,7 @@ void ctrlm_db_ble_controller_destroy(ctrlm_network_id_t network_id, ctrlm_contro
 }
 #endif
 
-void ctrlm_db_ble_read_controller_name(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value);
-void ctrlm_db_ble_read_controller_manufacturer(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value);
-void ctrlm_db_ble_read_controller_model(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value);
-void ctrlm_db_ble_read_fw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value);
-void ctrlm_db_ble_read_hw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value);
-void ctrlm_db_ble_read_sw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value);
-void ctrlm_db_ble_read_serial_number(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string &value);
-void ctrlm_db_ble_read_ieee_address(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, unsigned long long &value);
-void ctrlm_db_ble_read_time_binding(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t &value);
-void ctrlm_db_ble_read_last_key_press(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t &value, guint16 &key_code);
-void ctrlm_db_ble_read_battery_percent(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, int &value);
-void ctrlm_db_ble_read_device_id(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, int &value);
-void ctrlm_db_ble_read_voice_metrics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
-void ctrlm_db_ble_read_irdb_entry_id_name_tv(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
-void ctrlm_db_ble_read_irdb_entry_id_name_avr(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar **data, guint32 *length);
-void ctrlm_db_ble_read_ota_failure_cnt_last_success(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint32 &value);
 void ctrlm_db_ble_read_ota_failure_type_z_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint8 &value);
-
-void ctrlm_db_ble_write_controller_name(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value);
-void ctrlm_db_ble_write_controller_manufacturer(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value);
-void ctrlm_db_ble_write_controller_model(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value);
-void ctrlm_db_ble_write_hw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value);
-void ctrlm_db_ble_write_fw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value);
-void ctrlm_db_ble_write_sw_revision(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value);
-void ctrlm_db_ble_write_serial_number(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, std::string value);
-void ctrlm_db_ble_write_ieee_address(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, unsigned long long value);
-void ctrlm_db_ble_write_time_binding(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t value);
-void ctrlm_db_ble_write_last_key_press(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, time_t value, guint16 key_code);
-void ctrlm_db_ble_write_battery_percent(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, int value);
-void ctrlm_db_ble_write_device_id(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, int value);
-void ctrlm_db_ble_write_voice_metrics(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
-void ctrlm_db_ble_write_irdb_entry_id_name_tv(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
-void ctrlm_db_ble_write_irdb_entry_id_name_avr(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guchar *data, guint32 length);
-void ctrlm_db_ble_write_ota_failure_cnt_last_success(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint32 value);
 void ctrlm_db_ble_write_ota_failure_type_z_count(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, guint8 value);
 
 bool ctrlm_db_voice_valid();
@@ -240,4 +200,5 @@ void ctrlm_db_voice_write_par_voice_status(bool status);
 
 void ctrlm_db_attr_write(ctrlm_db_attr_t *attr);
 bool ctrlm_db_attr_read(ctrlm_db_attr_t *attr);
+
 #endif

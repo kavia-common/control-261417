@@ -128,7 +128,7 @@ bool ctrlm_rf4ce_battery_status_t::to_buffer(char *data, size_t len) {
     return(ret);
 }
 
-std::string ctrlm_rf4ce_battery_status_t::get_value() const {
+std::string ctrlm_rf4ce_battery_status_t::to_string() const {
     std::stringstream ss;
     std::ios_base::fmtflags f(ss.flags());
     ss << "Flags 0x" << COUT_HEX_MODIFIER << std::uppercase << (int)this->flags << " "; ss.flags(f);
@@ -170,7 +170,7 @@ bool ctrlm_rf4ce_battery_status_t::read_db(ctrlm_db_ctx_t ctx) {
         ret = false;
     }
     if(ret == true) {
-        LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+        LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
     }
     return(ret);
 }
@@ -198,7 +198,7 @@ bool ctrlm_rf4ce_battery_status_t::write_db(ctrlm_db_ctx_t ctx) {
         ret = false;
     }
     if(ret == true) {
-        LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+        LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
     }
     return(ret);
 }
@@ -209,7 +209,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_battery_status_t::read_rib(ctrlm_rf4c
         if(this->to_buffer(data, *len)) {
             *len = BATTERY_STATUS_LEN;
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: buffer is not large enough <%d>\n", __FUNCTION__, *len);
             ret = ctrlm_rf4ce_rib_attr_t::status::WRONG_SIZE;
@@ -232,7 +232,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_battery_status_t::write_rib(ctrlm_rf4
             this->codes_txd_ir      = ((data[9] << 24) | (data[8] << 16) | (data[7] << 8) | data[6]);
             this->voltage_unloaded  = data[10];
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(this->flags) {
                 LOG_WARN("%s: %s\n", __FUNCTION__, this->get_flags_str().c_str());
             }
@@ -623,7 +623,7 @@ bool ctrlm_rf4ce_battery_milestones_t::is_batteries_large_voltage_jump(uint8_t n
     return(new_unloaded_voltage >= (old_unloaded_voltage + battery_increase));
 }
 
-std::string ctrlm_rf4ce_battery_milestones_t::get_value() const {
+std::string ctrlm_rf4ce_battery_milestones_t::to_string() const {
     std::stringstream ss;
     std::ios f(NULL);
     f.copyfmt(ss);
@@ -760,7 +760,7 @@ bool ctrlm_rf4ce_battery_milestones_t::read_db(ctrlm_db_ctx_t ctx) {
     this->battery_voltage_large_jump_counter.read_db(ctx);
 
     if(ret) {
-        LOG_INFO("%s: %s read from database:\n%s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+        LOG_INFO("%s: %s read from database:\n%s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
     }
 
     return(ret);
@@ -852,7 +852,7 @@ bool ctrlm_rf4ce_battery_milestones_t::write_db(ctrlm_db_ctx_t ctx) {
     this->battery_voltage_large_jump_counter.write_db(ctx);
 
     if(ret) {
-        LOG_INFO("%s: %s written to database:\n%s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+        LOG_INFO("%s: %s written to database:\n%s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
     }
 
     return(ret);

@@ -69,7 +69,7 @@ std::string ctrlm_rf4ce_irdb_status_t::get_avr_code_str() const {
     return(this->irdb_string_avr);
 }
 
-std::string ctrlm_rf4ce_irdb_status_t::get_value() const {
+std::string ctrlm_rf4ce_irdb_status_t::to_string() const {
     std::stringstream ss;
     std::ios_base::fmtflags ff(ss.flags());
     ss << "Flags 0x" << COUT_HEX_MODIFIER << std::uppercase << (int)this->flags << " "; ss.flags(ff);
@@ -130,9 +130,9 @@ std::string ctrlm_rf4ce_controller_irdb_status_t::load_status_str(load_status s)
     return(ret.str());
 }
 
-std::string ctrlm_rf4ce_controller_irdb_status_t::get_value() const {
+std::string ctrlm_rf4ce_controller_irdb_status_t::to_string() const {
     std::stringstream ss;
-    ss << ctrlm_rf4ce_irdb_status_t::get_value();
+    ss << ctrlm_rf4ce_irdb_status_t::to_string();
     ss << "TV Load Status <" << this->load_status_str(this->tv_load_status) << "> ";
     ss << "AVR Load Status <" << this->load_status_str(this->avr_load_status) << "> ";
     return(ss.str());
@@ -166,7 +166,7 @@ bool ctrlm_rf4ce_controller_irdb_status_t::read_db(ctrlm_db_ctx_t ctx) {
                     this->avr_load_status = ctrlm_rf4ce_controller_irdb_status_t::load_status::NONE;
                 }
                 ret = true;
-                LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+                LOG_INFO("%s: %s read from database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             } else {
                 LOG_ERROR("%s: data from db is too small <%s>\n", __FUNCTION__, this->get_name().c_str());
             }
@@ -193,7 +193,7 @@ bool ctrlm_rf4ce_controller_irdb_status_t::write_db(ctrlm_db_ctx_t ctx) {
     if(blob.from_buffer(buf, sizeof(buf))) {
         if(blob.write_db(ctx)) {
             ret = true;
-            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s written to database: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: failed to write to db <%s>\n", __FUNCTION__, this->get_name().c_str());
         }
@@ -218,7 +218,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_irdb_status_t::read_rib(ct
                 *len = CONTROLLER_IRDB_STATUS_LEN;
             }
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
         } else {
             LOG_ERROR("%s: buffer is not large enough <%d>\n", __FUNCTION__, *len);
             ret = ctrlm_rf4ce_rib_attr_t::status::WRONG_SIZE;
@@ -253,7 +253,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_irdb_status_t::write_rib(c
                 this->avr_load_status = ctrlm_rf4ce_controller_irdb_status_t::load_status::NONE;
             }
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+            LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(*this != temp) {
                 ctrlm_db_attr_write(this);
                 if(this->updated_listener) {
@@ -297,7 +297,7 @@ std::string ctrlm_rf4ce_ir_rf_database_status_t::flag_str(ctrlm_rf4ce_ir_rf_data
     return(ss.str());
 }
 
-std::string ctrlm_rf4ce_ir_rf_database_status_t::get_value() const {
+std::string ctrlm_rf4ce_ir_rf_database_status_t::to_string() const {
     std::stringstream ss;
     ss << "Status Download <";
     if(this->ir_rf_status & ctrlm_rf4ce_ir_rf_database_status_t::flag::DB_DOWNLOAD_NO &&
@@ -367,7 +367,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_ir_rf_database_status_t::r
                     ctrlm_timeout_create(200, ir_rf_database_status_download_timeout, (void *)this->controller);
                 }
                 ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-                LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+                LOG_INFO("%s: %s read from RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             }
         } else {
             LOG_ERROR("%s: data is invalid size <%d>\n", __FUNCTION__, *len);
@@ -419,7 +419,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_ir_rf_database_status_t::w
             } else {
                 this->ir_rf_status = status;
                 ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
-                LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->get_value().c_str());
+                LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             }
         } else {
             LOG_ERROR("%s: data is invalid size <%d>\n", __FUNCTION__, len);

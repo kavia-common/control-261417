@@ -98,7 +98,6 @@ void ctrlm_timeout_destroy(guint *p_timeout_tag);
 
 void ctrlm_print_data_hex(const char *prefix, guchar *data, unsigned int length, unsigned int width);
 void ctrlm_print_controller_status(const char *prefix, ctrlm_controller_status_t *status);
-void ctrlm_print_voice_stats(const char *prefix, ctrlm_voice_util_stats_t *voice_util_metrics);
 
 const char *ctrlm_main_queue_msg_type_str(ctrlm_main_queue_msg_type_t type);
 const char *ctrlm_controller_status_cmd_result_str(ctrlm_controller_status_cmd_result_t result);
@@ -106,6 +105,7 @@ const char *ctrlm_controller_status_cmd_result_str(ctrlm_controller_status_cmd_r
 
 const char *ctrlm_key_status_str(ctrlm_key_status_t key_status);
 const char *ctrlm_key_code_str(ctrlm_key_code_t key_code);
+const char *ctrlm_ble_key_code_str(uint16_t code, bool mask);
 const char *ctrlm_iarm_call_result_str(ctrlm_iarm_call_result_t result);
 const char *ctrlm_iarm_result_str(IARM_Result_t result);
 const char *ctrlm_access_type_str(ctrlm_access_type_t access_type);

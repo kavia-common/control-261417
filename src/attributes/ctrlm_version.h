@@ -46,19 +46,17 @@ typedef struct {
  * 
  * This interface is used for all ControlMgr versions (i.e. Controller Software Version). Subclasses will
  * need to implement function to compare versions
- * @todo Once this is implemented throughout the code base, we will rename this to ctrlm_version_t. Right
- *       now that name is currently defined.
  */
-class ctrlm_version_tt : public ctrlm_attr_t {
+class ctrlm_version_t : public ctrlm_attr_t {
 public:
     /**
      * ControlMgr Version Default Constructor
      */
-    ctrlm_version_tt();
+    ctrlm_version_t();
     /**
      * ControlMgr Version Destructor
      */
-    virtual ~ctrlm_version_tt();
+    virtual ~ctrlm_version_t();
 };
 
 /**
@@ -66,7 +64,7 @@ public:
  * 
  * This class is used within ControlMgr to signify a Remote Software Version.
  */
-class ctrlm_sw_version_t : public ctrlm_version_tt {
+class ctrlm_sw_version_t : public ctrlm_version_t {
 public:
     /**
      * ControlMgr Software Version Default Constructor
@@ -75,12 +73,17 @@ public:
      * @param revision The revision version number
      * @param patch The patch version number
      */
-    ctrlm_sw_version_t(version_num major = 0, version_num minor = 0, version_num revision = 0, version_num patch = 0);
+    ctrlm_sw_version_t(version_num _major = 0, version_num _minor = 0, version_num _revision = 0, version_num _patch = 0, int _num_components = 4);
     /**
      * ControlMgr Software Version Copy Constructor
      * @param version Reference to a Software Version object
      */
     ctrlm_sw_version_t(const ctrlm_sw_version_t &version);
+    /**
+     * ControlMgr Software Version Constructor from String
+     * @param version represented as a string
+     */
+    ctrlm_sw_version_t(const std::string version);
     /**
      * ControlMgr Software Version Destructor
      */
@@ -128,6 +131,14 @@ public:
      */
     void set_patch(version_num patch);
     /**
+     * Setter function for num_components
+     * @param num the number of categories this version object uses.  For example, if this
+     * object only uses major and minor, then num_components should be set to 2 so that
+     * the to_string function does not print the unused revision and patch.
+     */
+    void set_num_components(int num);
+
+    /**
      * Function used for transitioning from the old to new version structures
      * @return The version represented in the legacy format 
      * @todo remove once the re-factor is complete
@@ -136,16 +147,22 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the version number formatted as "X.X.X.X"
      */
-    std::string get_value() const;
+    virtual std::string to_string() const;
+
+    /**
+     * load version components based on a string of the form "X.X.X.X"
+     */
+    bool from_string(std::string);
 
 protected:
-    version_num major;
-    version_num minor;
-    version_num revision;
-    version_num patch;
+    version_num major_;
+    version_num minor_;
+    version_num revision_;
+    version_num patch_;
+    int num_components_;
 };
 
 inline bool operator==(const ctrlm_sw_version_t& v1, const ctrlm_sw_version_t& v2) {
@@ -194,7 +211,7 @@ inline bool operator<=(const ctrlm_sw_version_t& v1, const ctrlm_sw_version_t& v
  * 
  * This class is used within ControlMgr to signify a Remote Hardware Version.
  */
-class ctrlm_hw_version_t : public ctrlm_version_tt {
+class ctrlm_hw_version_t : public ctrlm_version_t {
 public:
     /**
      * ControlMgr Hardware Version Default Constructor
@@ -269,10 +286,15 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the version number formatted as "X.X.X.X"
      */
-    std::string get_value() const;
+    std::string to_string() const;
+
+    /**
+     * load version components based on a string of the form "X.X.X.X"
+     */
+    bool from_string(std::string);
 
 protected:
     version_num manufacturer;
@@ -316,7 +338,7 @@ inline bool operator<=(const ctrlm_hw_version_t& v1, const ctrlm_hw_version_t& v
  * 
  * This class is used within ControlMgr to signify a Remote Build ID.
  */
-class ctrlm_sw_build_id_t : public ctrlm_version_tt {
+class ctrlm_sw_build_id_t : public ctrlm_version_t {
 public:
     /**
      * ControlMgr Software Build ID Default Constructor
@@ -342,10 +364,10 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
+     * Implementation of the ctrlm_attr_t to_string interface
      * @return String containing the build id
      */
-    std::string get_value() const;
+    std::string to_string() const;
 
 protected:
     std::string id;

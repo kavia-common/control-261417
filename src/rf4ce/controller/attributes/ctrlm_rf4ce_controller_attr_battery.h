@@ -113,10 +113,10 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
-     * @see ctrlm_attr_t::get_value()
+     * Implementation of the ctrlm_attr_t to_string interface
+     * @see ctrlm_attr_t::to_string()
      */
-    std::string get_value() const;
+    std::string to_string() const;
 
 public:
     /**
@@ -389,10 +389,10 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
-     * @see ctrlm_attr_t::get_value()
+     * Implementation of the ctrlm_attr_t to_string interface
+     * @see ctrlm_attr_t::to_string()
      */
-    std::string get_value() const;
+    std::string to_string() const;
 
 public:
     /**

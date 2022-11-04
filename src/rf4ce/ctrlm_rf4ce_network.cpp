@@ -821,7 +821,7 @@ void ctrlm_obj_network_rf4ce_t::hal_init_complete() {
          ctrlm_controller_id_t         controller_id = it->first;
          ctrlm_obj_controller_rf4ce_t *controller    = it->second;
          it++;
-         LOG_INFO("%s: check controller %u 0x%016llX\n", __FUNCTION__, controller_id, controller->ieee_address_get().to_uint64());
+         LOG_INFO("%s: check controller %u 0x%016llX\n", __FUNCTION__, controller_id, controller->ieee_address_get().get_value());
          
          for(index = 0; index < list->quantity; index++) {
             if(list->ieee_addresses[index] == controller->ieee_address_get()) {
@@ -1446,7 +1446,7 @@ bool ctrlm_obj_network_rf4ce_t::controller_is_bound(ctrlm_controller_id_t contro
 
 ctrlm_controller_id_t ctrlm_obj_network_rf4ce_t::controller_id_get_by_ieee(unsigned long long ieee_address) {
    for(map<ctrlm_controller_id_t, ctrlm_obj_controller_rf4ce_t *>::iterator it = controllers_.begin(); it != controllers_.end(); it++) {
-      if(it->second->ieee_address_get().to_uint64() == ieee_address) {
+      if(it->second->ieee_address_get() == ieee_address) {
          return(it->first);
       }
    }
@@ -1459,7 +1459,7 @@ ctrlm_controller_id_t ctrlm_obj_network_rf4ce_t::controller_id_get_last_recently
    time_last_recent = time(NULL);
 
    for(map<ctrlm_controller_id_t, ctrlm_obj_controller_rf4ce_t *>::iterator it = controllers_.begin(); it != controllers_.end(); it++) {
-      it->second->time_last_key_get(&time_controller);
+      time_controller = it->second->last_key_time_get();
       if(time_last_recent > time_controller) {
          time_last_recent = time_controller;
          controller_id    = it->first;
@@ -2147,14 +2147,14 @@ json_t *ctrlm_obj_network_rf4ce_t::xconf_export_controllers() {
             continue;
       }
       // Check to see if the controller was used / checked in within the last week. If not, do not report..
-      obj_controller_rf4ce->time_last_key_get(&last_key);
+      last_key = obj_controller_rf4ce->last_key_time_get();
       obj_controller_rf4ce->time_last_checkin_for_device_update_get(&last_check_in);
       obj_controller_rf4ce->time_last_heartbeat_get(&last_heartbeat);
       if(last_key < stale_entry_time && last_check_in < stale_entry_time && last_heartbeat < stale_entry_time) {
-         LOG_INFO("%s: controller %s <stale entry: YES> <software version: %s> <controller id: %u> <last keypress: %ld> <last check-in: %ld>\n", __FUNCTION__, product_name, version_new.get_value().c_str(), it_map->first, (long)last_key, (long)last_check_in);
+         LOG_INFO("%s: controller %s <stale entry: YES> <software version: %s> <controller id: %u> <last keypress: %ld> <last check-in: %ld>\n", __FUNCTION__, product_name, version_new.to_string().c_str(), it_map->first, (long)last_key, (long)last_check_in);
          continue;
       }
-      LOG_INFO("%s: controller %s <stale entry: NO> <software version: %s> <controller id: %u> <last keypress: %ld> <last check-in: %ld>\n", __FUNCTION__, product_name, version_new.get_value().c_str(), it_map->first, (long)last_key, (long)last_check_in);
+      LOG_INFO("%s: controller %s <stale entry: NO> <software version: %s> <controller id: %u> <last keypress: %ld> <last check-in: %ld>\n", __FUNCTION__, product_name, version_new.to_string().c_str(), it_map->first, (long)last_key, (long)last_check_in);
 
       // checking to see if we have already dont this type of controller as we only want to do a type once
       // and send one line for each type with min version
@@ -2220,13 +2220,13 @@ json_t *ctrlm_obj_network_rf4ce_t::xconf_export_controllers() {
       json_t *temp = json_object();
 
       json_object_set(temp, "Product", json_string(type_it->first.c_str()));
-      json_object_set(temp, "FwVer", json_string(type_it->second->software_version.get_value().c_str()));
-      json_object_set(temp, "HwVer", json_string(type_it->second->hw_version.get_value().c_str()));
-      json_object_set(temp, "AudioVer", json_string(type_it->second->audio_version.get_value().c_str()));
+      json_object_set(temp, "FwVer", json_string(type_it->second->software_version.to_string().c_str()));
+      json_object_set(temp, "HwVer", json_string(type_it->second->hw_version.to_string().c_str()));
+      json_object_set(temp, "AudioVer", json_string(type_it->second->audio_version.to_string().c_str()));
       if(type_it->first == "XR19-10") {
-         json_object_set(temp, "DSPVer", json_string(type_it->second->dsp_version.get_value().c_str()));
-         json_object_set(temp, "KwModelVer", json_string(type_it->second->keyword_model_version.get_value().c_str()));
-         json_object_set(temp, "ArmVer", json_string(type_it->second->arm_version.get_value().c_str()));
+         json_object_set(temp, "DSPVer", json_string(type_it->second->dsp_version.to_string().c_str()));
+         json_object_set(temp, "KwModelVer", json_string(type_it->second->keyword_model_version.to_string().c_str()));
+         json_object_set(temp, "ArmVer", json_string(type_it->second->arm_version.to_string().c_str()));
       }
 
       json_array_append(ret, temp);
@@ -3161,8 +3161,8 @@ ctrlm_controller_status_cmd_result_t  ctrlm_obj_network_rf4ce_t::req_process_rev
    struct less_time_since_last_keypress_op : binary_function <ctrlm_obj_controller_rf4ce_t *,ctrlm_obj_controller_rf4ce_t *,bool> {
       bool operator() (ctrlm_obj_controller_rf4ce_t *controller1, ctrlm_obj_controller_rf4ce_t *controller2) const {
            time_t time1, time2;
-           controller1->time_last_key_get(&time1);
-           controller2->time_last_key_get(&time2);
+           time1 = controller1->last_key_time_get();
+           time2 = controller2->last_key_time_get();
            return time1 > time2;
            };
    };
@@ -3447,7 +3447,7 @@ void ctrlm_obj_network_rf4ce_t::asb_link_key_validation_timeout(void *data, int 
    }
 
    if(controller_exists(*controller_id)) {
-       process_pair_result(*controller_id, controllers_[*controller_id]->ieee_address_get().to_uint64(), CTRLM_HAL_RESULT_PAIR_FAILURE);
+       process_pair_result(*controller_id, controllers_[*controller_id]->ieee_address_get().get_value(), CTRLM_HAL_RESULT_PAIR_FAILURE);
        asb_fallback_count_ += 1;
    }
    // Destroy ASB lib 
@@ -3593,14 +3593,7 @@ void ctrlm_obj_network_rf4ce_t::process_voice_controller_metrics(void *data, int
       LOG_ERROR("%s: Controller object doesn't exist for controller id %u!\n", __FUNCTION__, controller_id);
       return;
    }
-
-   ctrlm_rf4ce_voice_utterance_type_t voice_utterance_type;
-   if(dqm->short_utterance) {
-      voice_utterance_type = RF4CE_VOICE_SHORT_UTTERANCE;
-   } else {
-      voice_utterance_type = RF4CE_VOICE_NORMAL_UTTERANCE;
-   }
-   controllers_[controller_id]->update_voice_metrics(voice_utterance_type, dqm->packets_total, dqm->packets_lost);
+   controllers_[controller_id]->update_voice_metrics(dqm->short_utterance ? true : false, dqm->packets_total, dqm->packets_lost);
 }
 
 void ctrlm_obj_network_rf4ce_t::ind_process_voice_session_request(void *data, int size) {
@@ -3732,7 +3725,7 @@ void ctrlm_obj_network_rf4ce_t::ind_process_voice_session_request(void *data, in
                                                           device_type,              voice_format,
                                                           use_stream_params ? &stream_params : NULL,
                                                           controller_name.c_str(), 
-                                                          sw_version.get_value().c_str(), hw_version.get_value().c_str(), 
+                                                          sw_version.to_string().c_str(), hw_version.to_string().c_str(), 
                                                           (((double)battery_status.get_voltage_loaded()) *  4.0 / 255), command_status,
                                                           &dqm->timestamp, &cb_confirm_voice_obj, &cb_confirm_param);
    if(session == VOICE_SESSION_RESPONSE_AVAILABLE_PAR_VOICE) {
@@ -3932,7 +3925,7 @@ void ctrlm_obj_network_rf4ce_t::ind_process_voice_session_end(void *data, int si
       ctrlm_update_last_key_info(controller_id, IARM_BUS_IRMGR_KEYSRC_RF, KED_PUSH_TO_TALK, controllers_[controller_id]->product_name_get().c_str(), false, true);
 
       // Update the time last key
-      controllers_[controller_id]->time_last_key_update();
+      controllers_[controller_id]->last_key_time_update();
    }
 
    voice_session_active_count_--;

@@ -19,27 +19,202 @@
 #ifndef __CTRLM_ATTR_GENERAL_H__
 #define __CTRLM_ATTR_GENERAL_H__
 #include "ctrlm_attr.h"
+#include "ctrlm_db_attr.h"
 #include <stdint.h>
 
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 /**
- * @brief ControlMgr IEEE Address Class
+ * @brief ControlMgr String Attribute Class
+ * 
+ * This is the class that contains a generic attribute stored as a string.
+ */
+class ctrlm_string_attr_t : public ctrlm_attr_t {
+public:
+    /**
+     * Constructor
+     * @param value The value stored as a string for this attribute
+     */
+    ctrlm_string_attr_t(std::string _name = "", std::string _value = "");
+    /**
+     * Destructor
+     */
+    virtual ~ctrlm_string_attr_t();
+
+public:
+    /**
+     * Function for setting the value of the attribute
+     * @param _value The value of the attribute
+     */
+    void set_value(std::string _value);
+
+public:
+    /**
+     * Implementation of the ctrlm_attr_t to_string interface
+     * @see ctrlm_attr_t::to_string()
+     */
+    std::string to_string() const;
+
+protected:
+    std::string value;
+};
+
+//-----------------------------------------------------------------------------------------
+
+/**
+ * @brief ControlMgr String Database Attribute Class
+ * 
+ * This is the class that contains a generic attribute stored as a string that needs to be stored in the database
+ */
+class ctrlm_string_db_attr_t : public ctrlm_string_attr_t, public ctrlm_db_attr_t {
+public:
+    /**
+     * Constructor for a global attribute associated with a network
+     * @param value The value stored as a string for this attribute
+     */
+    ctrlm_string_db_attr_t(std::string _name, std::string _value, ctrlm_obj_network_t *net, std::string db_key);
+    /**
+     * Constructor for controller attribute
+     * @param value The value stored as a string for this attribute
+     */
+    ctrlm_string_db_attr_t(std::string _name = "", std::string _value = "", ctrlm_obj_network_t *net = NULL, ctrlm_controller_id_t id = 0xFF, std::string db_key = "");
+    /**
+     * Destructor
+     */
+    virtual ~ctrlm_string_db_attr_t();
+
+public:
+    /**
+     * Interface implementation to read the data from DB
+     * @see ctrlm_db_attr_t::read_db
+     */
+    virtual bool read_db(ctrlm_db_ctx_t ctx);
+    /**
+     * Interface implementation to write the data to DB
+     * @see ctrlm_db_attr_t::write_db
+     */
+    virtual bool write_db(ctrlm_db_ctx_t ctx);
+};
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * @brief ControlMgr Unsigned 64 Bit Integer Attribute Class
+ * 
+ * This is the class that contains a generic attribute stored as a uint64_t.
+ */
+class ctrlm_uint64_attr_t : public ctrlm_attr_t {
+public:
+    /**
+     * Constructor
+     * @param value The value stored as a uint64_t for this attribute
+     */
+    ctrlm_uint64_attr_t(uint64_t _value = 0, std::string _name = "");
+    /**
+     * Destructor
+     */
+    virtual ~ctrlm_uint64_attr_t();
+
+public:
+    /**
+     * Function for setting the value of the attribute
+     * @param _value The value of the attribute
+     */
+    void set_value(uint64_t _value);
+
+    /**
+     * Function for getting the value of the attribute
+     * @param _value The value of the attribute
+     */
+    uint64_t get_value() const;
+
+public:
+    /**
+     * Implementation of the ctrlm_attr_t to_string interface
+     * @see ctrlm_attr_t::to_string()
+     */
+    std::string to_string() const;
+
+protected:
+    uint64_t value;
+};
+
+
+/**
+ * Overloaded Operators
+ */
+inline bool operator== (const ctrlm_uint64_attr_t& v1, const ctrlm_uint64_attr_t& v2) {
+    return(v1.get_value() == v2.get_value());
+}
+inline bool operator== (const ctrlm_uint64_attr_t& v1, const uint64_t& v2) {
+    return(v1 == ctrlm_uint64_attr_t(v2));
+}
+inline bool operator== (const uint64_t& v2, const ctrlm_uint64_attr_t& v1) {
+    return(v1 == v2);
+}
+inline bool operator!= (const ctrlm_uint64_attr_t& v1, const uint64_t& v2) {
+    return(!(v1 == v2));
+}
+inline bool operator!= (const uint64_t& v1, const ctrlm_uint64_attr_t& v2) {
+    return(!(v1 == v2));
+}
+
+
+//-----------------------------------------------------------------------------------------
+
+/**
+ * @brief ControlMgr Unsigned 64 Bit Integer Database Attribute Class
+ * 
+ * This is the class that contains a generic attribute stored as a uint64_t that needs to be stored in the database
+ */
+class ctrlm_uint64_db_attr_t : public ctrlm_uint64_attr_t, public ctrlm_db_attr_t {
+public:
+    /**
+     * Constructor for a global attribute associated with a network
+     * @param value The value stored as a uint64_t for this attribute
+     */
+    ctrlm_uint64_db_attr_t(std::string _name, uint64_t _value, ctrlm_obj_network_t *net, std::string db_key);
+
+    /**
+     * Constructor for a controller attribute
+     * @param value The value stored as a uint64_t for this attribute
+     */
+    ctrlm_uint64_db_attr_t(std::string _name = "", uint64_t _value = 0, ctrlm_obj_network_t *net = NULL, ctrlm_controller_id_t id = 0xFF, std::string db_key = "");
+    /**
+     * Destructor
+     */
+    virtual ~ctrlm_uint64_db_attr_t();
+
+public:
+    /**
+     * Interface implementation to read the data from DB
+     * @see ctrlm_db_attr_t::read_db
+     */
+    virtual bool read_db(ctrlm_db_ctx_t ctx);
+    /**
+     * Interface implementation to write the data to DB
+     * @see ctrlm_db_attr_t::write_db
+     */
+    virtual bool write_db(ctrlm_db_ctx_t ctx);
+};
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * @brief ControlMgr IEEE Address Attribute Class
  * 
  * This class is used to handle the IEEE address attribute for ControlMgr.
  */
-class ctrlm_ieee_addr_t : public ctrlm_attr_t {
+class ctrlm_ieee_addr_t : public ctrlm_uint64_attr_t {
 public:
     /**
-     * ControlMgr IEEE Address Contructor
-     * @param ieee A string containing an ieee address
-     */
-    ctrlm_ieee_addr_t();
-    /**
-     * ControlMgr IEEE Address Contructor (uint64_t)
+     * Constructor (uint64_t)
      * @param ieee A uint64_t containing an IEEE address
      */
-    ctrlm_ieee_addr_t(uint64_t ieee);
+    ctrlm_ieee_addr_t(uint64_t ieee = 0);
     /**
-     * ControlMgr IEEE Address Destructor
+     * Destructor
      */
     virtual ~ctrlm_ieee_addr_t();
 
@@ -49,82 +224,65 @@ public:
      * @param colons Set to true if the ieee address string should include colons, otherwise False
      * @return The IEEE address string
      */
-    std::string to_string(bool colons = true) const;
+    std::string to_string(bool colons) const;
+    
     /**
-     * Function to get the IEEE address uint64_t
-     * @return The IEEE address packed into an uin64_t
+     * Function to set the number of bytes in the IEEE address.
+     * Most devices use 6 byte MAC, but RF4CE uses 8.  Setting this
+     * appropriately will make the to_string() function work best.
+     * @param _num_bytes uint8_t containing the number of bytes in ieee address
      */
-    uint64_t to_uint64() const;
-    /**
-     * Function to set the IEEE address from a uint64_t
-     * @param ieee uint64_t containing the ieee address
-     */
-    void from_uint64(uint64_t ieee);
+    void set_num_bytes(uint8_t _num_bytes);
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
-     * @see ctrlm_attr_t::get_value()
+     * Implementation of the ctrlm_attr_t to_string interface
+     * @see ctrlm_attr_t::to_string()
      */
-    std::string get_value() const;
+    std::string to_string() const;
 
 protected:
-    uint64_t ieee;
+    uint8_t  num_bytes;
 };
 
-/**
- * Overloaded Operators
- */
-inline bool operator== (const ctrlm_ieee_addr_t& ieee, const ctrlm_ieee_addr_t& ieee2) {
-    return(ieee.to_uint64() == ieee2.to_uint64());
-}
-inline bool operator== (const ctrlm_ieee_addr_t& ieee, const uint64_t& ieee2) {
-    return(ieee == ctrlm_ieee_addr_t(ieee2));
-}
-inline bool operator== (const uint64_t& ieee2, const ctrlm_ieee_addr_t& ieee) {
-    return(ieee == ieee2);
-}
-inline bool operator!= (const ctrlm_ieee_addr_t& ieee, const uint64_t& ieee2) {
-    return(!(ieee == ieee2));
-}
-inline bool operator!= (const uint64_t& ieee, const ctrlm_ieee_addr_t& ieee2) {
-    return(!(ieee == ieee2));
-}
+//-----------------------------------------------------------------------------------------
 
 /**
- * @brief ControlMgr Product Name Class
+ * @brief ControlMgr IEEE Address Database Attribute Class
  * 
- * This is the class that contains the name of a product.
+ * This class is used to handle the IEEE address attribute for ControlMgr that needs to be stored in the database
  */
-class ctrlm_product_name_t : public ctrlm_attr_t {
+class ctrlm_ieee_db_addr_t : public ctrlm_ieee_addr_t, public ctrlm_db_attr_t {
 public:
     /**
-     * ControlMgr Product Name Contructor
-     * @param product_name The name of the product
+     * Constructor for a global ieee attribute associated with a network
+     * @param ieee A uint64_t containing an IEEE address
      */
-    ctrlm_product_name_t(std::string product_name = "");
+    ctrlm_ieee_db_addr_t(uint64_t ieee, ctrlm_obj_network_t *net, std::string db_key);
     /**
-     * ControlMgr Product Name Destructor
+     * Constructor for a controller ieee attribute
+     * @param ieee A uint64_t containing an IEEE address
      */
-    virtual ~ctrlm_product_name_t();
+    ctrlm_ieee_db_addr_t(uint64_t ieee = 0, ctrlm_obj_network_t *net = NULL, ctrlm_controller_id_t id = 0xFF, std::string db_key = "ieee_address");
+    /**
+     * Destructor
+     */
+    virtual ~ctrlm_ieee_db_addr_t();
 
 public:
     /**
-     * Function for setting the product name
-     * @param product_name The name of the product
+     * Interface implementation to read the data from DB
+     * @see ctrlm_db_attr_t::read_db
      */
-    virtual void set_product_name(std::string product_name);
-
-public:
+    virtual bool read_db(ctrlm_db_ctx_t ctx);
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
-     * @see ctrlm_attr_t::get_value()
+     * Interface implementation to write the data to DB
+     * @see ctrlm_db_attr_t::write_db
      */
-    std::string get_value() const;
-
-protected:
-    std::string product_name;
+    virtual bool write_db(ctrlm_db_ctx_t ctx);
 };
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * @brief ControlMgr Audio Profiles Class
@@ -178,14 +336,16 @@ public:
 
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
-     * @see ctrlm_attr_t::get_value()
+     * Implementation of the ctrlm_attr_t to_string interface
+     * @see ctrlm_attr_t::to_string()
      */
-    std::string get_value() const;
+    std::string to_string() const;
 
 protected:
     int supported_profiles;
 };
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * @brief ControlMgr Controller Capabilities Class
@@ -245,10 +405,10 @@ public:
     static std::string capability_str(capability c);
 public:
     /**
-     * Implementation of the ctrlm_attr_t get_value interface
-     * @see ctrlm_attr_t::get_value()
+     * Implementation of the ctrlm_attr_t to_string interface
+     * @see ctrlm_attr_t::to_string()
      */
-    std::string get_value() const;
+    std::string to_string() const;
 
 private:
     bool capabilities[capability::INVALID];

@@ -77,6 +77,56 @@ static bool ctrlm_ble_parse_upgrade_image_info(string filename, ctrlm_ble_upgrad
 static gboolean ctrlm_ble_check_for_stale_remote(gpointer user_data);
 
 
+ctrlm_ble_unpair_metrics_t::ctrlm_ble_unpair_metrics_t()
+{
+}
+
+ctrlm_ble_unpair_metrics_t::ctrlm_ble_unpair_metrics_t(ctrlm_obj_network_ble_t &network) :
+   ieee_address_(0, &network, "last_rcu_unpaired_ieee"),
+   unpaired_time_("Time Unpaired", 0, &network, "last_rcu_unpaired_time"),
+   reason_("Unpair Reason", "", &network, "last_rcu_unpaired_reason")
+{
+   ieee_address_.set_num_bytes(6);
+   ieee_address_.set_name("Unpaired IEEE Address");
+}
+
+void ctrlm_ble_unpair_metrics_t::db_load() {
+   ctrlm_db_attr_read(&ieee_address_);
+   ctrlm_db_attr_read(&reason_);
+   ctrlm_db_attr_read(&unpaired_time_);
+   
+   log_rcu_unpair_event();
+}
+void ctrlm_ble_unpair_metrics_t::write_rcu_unpair_event(uint64_t ieee) {
+   ieee_address_.set_value(ieee);
+   unpaired_time_.set_value((uint64_t)time(NULL));
+
+   ctrlm_db_attr_write(&ieee_address_);
+   ctrlm_db_attr_write(&reason_);
+   ctrlm_db_attr_write(&unpaired_time_);
+
+   log_rcu_unpair_event();
+}
+
+void ctrlm_ble_unpair_metrics_t::write_rcu_unpair_event(uint64_t ieee, std::string reason) {
+   reason_.set_value(reason);
+   write_rcu_unpair_event(ieee);
+}
+void ctrlm_ble_unpair_metrics_t::log_rcu_unpair_event() {
+   char time_str[CTRLM_MAX_TIME_STR_LEN];
+   errno_t safec_rc = -1;
+   // Format time strings
+   if(unpaired_time_.get_value() == 0) {
+      safec_rc = strcpy_s(time_str, sizeof(time_str), "NEVER");
+      ERR_CHK(safec_rc);
+   } else {
+      time_str[0] = '\0';
+      time_t time = unpaired_time_.get_value();
+      strftime(time_str, CTRLM_MAX_TIME_STR_LEN, "%F %T", localtime((time_t *)&time));
+   }
+   LOG_INFO("%s: Last RCU unpairing event: MAC Address: <%s>, time: <%s>, reason: <%s>\n", __FUNCTION__, ieee_address_.to_string().c_str(), time_str, reason_.to_string().c_str());
+}
+
 // Network class factory
 static int ctrlm_ble_network_factory(unsigned long ignore_mask, json_t *json_config_root, networks_map_t& networks) {
 
@@ -111,6 +161,8 @@ static class ctrlm_ble_network_factory_obj_t {
 
 ctrlm_obj_network_ble_t::ctrlm_obj_network_ble_t(ctrlm_network_type_t type, ctrlm_network_id_t id, const char *name, gboolean mask_key_codes, json_t *json_obj_net, GThread *original_thread) :
    ctrlm_obj_network_t(type, id, name, mask_key_codes, original_thread),
+   last_rcu_unpair_metrics_(*this),
+   ir_controller_(*this),
    ir_rf_database_(false) // remotes with both TV & AVR codes, AVR code is favored in the power toggle spot
 {
    LOG_INFO("ctrlm_obj_network_ble_t constructor - Type (%u) Id (%u) Name (%s)\n", type_, id_, name_.c_str());
@@ -300,23 +352,15 @@ void ctrlm_obj_network_ble_t::hal_init_complete()
    LOG_DEBUG("%s: ENTER *****************************************************************\n", __PRETTY_FUNCTION__);
    THREAD_ID_VALIDATE();
 
+   last_rcu_unpair_metrics_.db_load();
+
    // Get the controllers from DB
    controllers_load();
 
-   // Make sure an IR controller object is present, primarily to keep track of last key press
-   ctrlm_controller_id_t ir_controller_id;
-   if (false == getControllerId(0, &ir_controller_id)) {
-      // IR controller does not exist, so create it
-      LOG_INFO("%s: controller <%s> does not exist in DB, adding now...\n", __PRETTY_FUNCTION__, BROADCAST_PRODUCT_NAME_IR_DEVICE);
-      ctrlm_hal_ble_rcu_data_t rcu_data;
-      errno_t safec_rc = memset_s(&rcu_data, sizeof(rcu_data), 0, sizeof(rcu_data));
-      ERR_CHK(safec_rc);
-      rcu_data.ieee_address = 0;
-      safec_rc = strcpy_s(rcu_data.name, sizeof(rcu_data.name), BROADCAST_PRODUCT_NAME_IR_DEVICE);
-      ERR_CHK(safec_rc);
-      controller_add(rcu_data);
-   }
-
+   LOG_INFO("%s: Creating database for IR controller 0x%X in case it doesn't already exist.\n", __FUNCTION__, ir_controller_.controller_id_get());
+   ctrlm_db_ble_controller_create(network_id_get(), ir_controller_.controller_id_get());
+   ir_controller_.db_store();
+   
    // The controller list reported by the HAL is the source of truth
    if (hal_api_get_devices_) {
       vector<unsigned long long> hal_devices;
@@ -336,14 +380,12 @@ void ctrlm_obj_network_ble_t::hal_init_complete()
    }
 
    // Print out pairing table
-   LOG_INFO("%s: -----------------------\n", __FUNCTION__);
-   LOG_INFO("%s: %u Bound Controllers\n",    __FUNCTION__, controllers_.size());
-   LOG_INFO("%s: -----------------------\n", __FUNCTION__);
+   LOG_INFO("%s: ====================================================================\n", __FUNCTION__);
+   LOG_INFO("%s:                         %u Bound Controllers\n",    __FUNCTION__, controllers_.size());
+   LOG_INFO("%s: ====================================================================\n", __FUNCTION__);
+   ir_controller_.print_status();
    for(auto it = controllers_.begin(); it != controllers_.end(); it++) {
-      LOG_INFO("%s: -----------------------\n", __FUNCTION__);
-      LOG_INFO("%s: Controller (ID = %u), MAC Address: <0x%llX>\n", __FUNCTION__, it->first, it->second->getMacAddress());
       it->second->print_status();
-      LOG_INFO("%s: -----------------------\n", __FUNCTION__);
    }
 
    g_ctrlm_ble_network.stale_remote_timer_tag = ctrlm_timeout_create(CTRLM_BLE_STALE_REMOTE_TIMEOUT, ctrlm_ble_check_for_stale_remote, &id_);
@@ -441,8 +483,8 @@ void ctrlm_obj_network_ble_t::req_process_voice_session_begin(void *data, int si
 
          voice_status = ctrlm_get_voice_obj()->voice_session_req(network_id_get(), controller_id, device, format, NULL,
                                                                 controllers_[controller_id]->getModel().c_str(),
-                                                                controllers_[controller_id]->getSwRevision().toString().c_str(),
-                                                                controllers_[controller_id]->getHwRevision().toString().c_str(), 0.0,
+                                                                controllers_[controller_id]->getSwRevision().to_string().c_str(),
+                                                                controllers_[controller_id]->getHwRevision().to_string().c_str(), 0.0,
                                                                 false, NULL, NULL, NULL, true);
          if (!controllers_[controller_id]->get_capabilities().has_capability(ctrlm_controller_capabilities_t::capability::PAR) && (VOICE_SESSION_RESPONSE_AVAILABLE_PAR_VOICE == voice_status)) {
             LOG_WARN("%s: PAR voice is enabled but not supported by BLE controller treating as normal voice session\n", __FUNCTION__);
@@ -628,7 +670,7 @@ void ctrlm_obj_network_ble_t::req_process_ir_set_code(void *data, int size) {
                ir_codes[CTRLM_KEY_CODE_TV_POWER] = ir_rf_database_.get_ir_code(CTRLM_KEY_CODE_TV_POWER)->get_code();
             }
             ctrlm_hal_ble_IRSetCode_params_t params;
-            params.ieee_address = controllers_[controller_id]->getMacAddress();
+            params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
             params.ir_codes = &ir_codes;
             if (hal_api_set_ir_codes_) {
                if (CTRLM_HAL_RESULT_SUCCESS == hal_api_set_ir_codes_(params)) {
@@ -672,7 +714,7 @@ void ctrlm_obj_network_ble_t::req_process_ir_clear_codes(void *data, int size) {
          controllers_[controller_id]->irdb_entry_id_name_set(CTRLM_IRDB_DEV_TYPE_AVR, "0");
 
          ctrlm_hal_ble_IRClear_params_t params;
-         params.ieee_address = controllers_[controller_id]->getMacAddress();
+         params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
 
          if (hal_api_clear_ir_codes_) {
             if (CTRLM_HAL_RESULT_SUCCESS == hal_api_clear_ir_codes_(params)) {
@@ -708,7 +750,7 @@ void ctrlm_obj_network_ble_t::req_process_find_my_remote(void *data, int size) {
          dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
       } else {
          ctrlm_hal_ble_FindMe_params_t params;
-         params.ieee_address = controllers_[controller_id]->getMacAddress();
+         params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
          params.level = dqm->params->level;
          params.duration = dqm->params->duration;
 
@@ -800,7 +842,7 @@ void ctrlm_obj_network_ble_t::req_process_get_rcu_unpair_reason(void *data, int 
          dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
       } else {
          ctrlm_hal_ble_GetRcuUnpairReason_params_t params;
-         params.ieee_address = controllers_[controller_id]->getMacAddress();
+         params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
          if (hal_api_get_rcu_unpair_reason_) {
             if (CTRLM_HAL_RESULT_SUCCESS == hal_api_get_rcu_unpair_reason_(&params)) {
                dqm->params->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
@@ -836,7 +878,7 @@ void ctrlm_obj_network_ble_t::req_process_get_rcu_reboot_reason(void *data, int 
          dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
       } else {
          ctrlm_hal_ble_GetRcuRebootReason_params_t params;
-         params.ieee_address = controllers_[controller_id]->getMacAddress();
+         params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
          if (hal_api_get_rcu_reboot_reason_) {
             if (CTRLM_HAL_RESULT_SUCCESS == hal_api_get_rcu_reboot_reason_(&params)) {
                dqm->params->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
@@ -872,7 +914,7 @@ void ctrlm_obj_network_ble_t::req_process_get_rcu_last_wakeup_key(void *data, in
          dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
       } else {
          ctrlm_hal_ble_GetRcuLastWakeupKey_params_t params;
-         params.ieee_address = controllers_[controller_id]->getMacAddress();
+         params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
          if (hal_api_get_rcu_last_wakeup_key_) {
             if (CTRLM_HAL_RESULT_SUCCESS == hal_api_get_rcu_last_wakeup_key_(&params)) {
                dqm->params->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
@@ -908,7 +950,7 @@ void ctrlm_obj_network_ble_t::req_process_send_rcu_action(void *data, int size) 
          dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
       } else {
          ctrlm_hal_ble_SendRcuAction_params_t params;
-         params.ieee_address = controllers_[controller_id]->getMacAddress();
+         params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
          params.action = dqm->params->action;
          params.wait_for_reply = dqm->params->wait_for_reply;
          if (hal_api_send_rcu_action_) {
@@ -947,21 +989,19 @@ void ctrlm_obj_network_ble_t::req_process_write_rcu_wakeup_config(void *data, in
    } 
    else {
       for (auto const &controller : controllers_) {
-         if (BLE_CONTROLLER_TYPE_IR != controller.second->getControllerType()) {
-            attempted = true;
-            ctrlm_hal_ble_WriteRcuWakeupConfig_params_t params;
-            params.ieee_address = controller.second->getMacAddress();
-            params.config = dqm->params->config;
-            params.customList = dqm->params->customList;
-            params.customListSize = dqm->params->customListSize;
-            params.wait_for_reply = true;
-            if (hal_api_write_rcu_wakeup_config_) {
-               if (CTRLM_HAL_RESULT_SUCCESS == hal_api_write_rcu_wakeup_config_(params)) {
-                  dqm->params->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
-               }
-            } else {
-               LOG_FATAL("%s: hal_api_write_rcu_wakeup_config_ is NULL!\n", __FUNCTION__);
+         attempted = true;
+         ctrlm_hal_ble_WriteRcuWakeupConfig_params_t params;
+         params.ieee_address = controller.second->ieee_address_get().get_value();
+         params.config = dqm->params->config;
+         params.customList = dqm->params->customList;
+         params.customListSize = dqm->params->customListSize;
+         params.wait_for_reply = true;
+         if (hal_api_write_rcu_wakeup_config_) {
+            if (CTRLM_HAL_RESULT_SUCCESS == hal_api_write_rcu_wakeup_config_(params)) {
+               dqm->params->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
             }
+         } else {
+            LOG_FATAL("%s: hal_api_write_rcu_wakeup_config_ is NULL!\n", __FUNCTION__);
          }
       }
       if (!attempted) {
@@ -983,16 +1023,14 @@ void ctrlm_obj_network_ble_t::factory_reset(void) {
    this->unpair_on_remote_request_ = false;
 
    for (auto const &controller : controllers_) {
-      if (BLE_CONTROLLER_TYPE_IR != controller.second->getControllerType()) {
-         ctrlm_hal_ble_SendRcuAction_params_t params;
-         params.ieee_address = controller.second->getMacAddress();
-         params.action = CTRLM_BLE_RCU_ACTION_FACTORY_RESET;
-         params.wait_for_reply = true;
-         if (hal_api_send_rcu_action_) { 
-            hal_api_send_rcu_action_(params); 
-         } else {
-            LOG_FATAL("%s: hal_api_send_rcu_action_ is NULL!\n", __PRETTY_FUNCTION__);
-         }
+      ctrlm_hal_ble_SendRcuAction_params_t params;
+      params.ieee_address = controller.second->ieee_address_get().get_value();
+      params.action = CTRLM_BLE_RCU_ACTION_FACTORY_RESET;
+      params.wait_for_reply = true;
+      if (hal_api_send_rcu_action_) { 
+         hal_api_send_rcu_action_(params); 
+      } else {
+         LOG_FATAL("%s: hal_api_send_rcu_action_ is NULL!\n", __PRETTY_FUNCTION__);
       }
    }
 }
@@ -1038,26 +1076,32 @@ void ctrlm_obj_network_ble_t::req_process_get_last_keypress(void *data, int size
       time_t lastKeypressTime = 0;
       ctrlm_controller_id_t lastKeypressControllerID = 0;
       for (auto &controller : controllers_) {
-         if (controller.second->getLastKeyTime() >= lastKeypressTime) {
-            lastKeypressTime = controller.second->getLastKeyTime();
+         if (controller.second->last_key_time_get() >= lastKeypressTime) {
+            lastKeypressTime = controller.second->last_key_time_get();
             lastKeypressControllerID = controller.first;
          }
       }
-      if (controller_exists(lastKeypressControllerID)) {
-         dqm->params->controller_id          = lastKeypressControllerID;
-         dqm->params->source_key_code        = controllers_[lastKeypressControllerID]->getLastKeyCode();
-         dqm->params->timestamp              = controllers_[lastKeypressControllerID]->getLastKeyTime() * 1000LL; //Not sure why its converted to long long, but I'm staying consistent with rf4ce
+      if (ir_controller_.last_key_time_get() > lastKeypressTime) {
+         // last keypress is from the IR controller
+         dqm->params->controller_id    = -1;
+         dqm->params->source_key_code  = ir_controller_.last_key_code_get();
+         dqm->params->timestamp        = ir_controller_.last_key_time_get() * 1000LL; //Not sure why its converted to long long, but I'm staying consistent with rf4ce
+         
+         errno_t safec_rc = strncpy_s(dqm->params->source_name, sizeof(dqm->params->source_name), ir_controller_.controller_type_str_get().c_str(), CTRLM_MAIN_SOURCE_NAME_MAX_LENGTH - 1);
+         ERR_CHK(safec_rc);
+         dqm->params->source_name[CTRLM_MAIN_SOURCE_NAME_MAX_LENGTH - 1] = '\0';
+         dqm->params->source_type = IARM_BUS_IRMGR_KEYSRC_IR;
+         dqm->params->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
+      
+      } else if (controller_exists(lastKeypressControllerID)) {
+         dqm->params->controller_id    = lastKeypressControllerID;
+         dqm->params->source_key_code  = controllers_[lastKeypressControllerID]->last_key_code_get();
+         dqm->params->timestamp        = controllers_[lastKeypressControllerID]->last_key_time_get() * 1000LL; //Not sure why its converted to long long, but I'm staying consistent with rf4ce
 
          errno_t safec_rc = strncpy_s(dqm->params->source_name, sizeof(dqm->params->source_name), controllers_[lastKeypressControllerID]->getName().c_str(), CTRLM_MAIN_SOURCE_NAME_MAX_LENGTH - 1);
          ERR_CHK(safec_rc);
          dqm->params->source_name[CTRLM_MAIN_SOURCE_NAME_MAX_LENGTH - 1] = '\0';
-
-         if (BLE_CONTROLLER_TYPE_IR == controllers_[lastKeypressControllerID]->getControllerType()) {
-            dqm->params->controller_id = -1;
-            dqm->params->source_type = IARM_BUS_IRMGR_KEYSRC_IR;
-         } else {
-            dqm->params->source_type = IARM_BUS_IRMGR_KEYSRC_RF;
-         }
+         dqm->params->source_type = IARM_BUS_IRMGR_KEYSRC_RF;
          dqm->params->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
       } else {
          LOG_ERROR("%s: No controller keypresses found, returning error...\n", __PRETTY_FUNCTION__);
@@ -1084,12 +1128,12 @@ void ctrlm_obj_network_ble_t::req_process_check_for_stale_remote(void *data, int
    if (msg.params->result == CTRLM_IARM_CALL_RESULT_SUCCESS) {
       if (msg.params->source_type == IARM_BUS_IRMGR_KEYSRC_IR) {
          for (auto &controller : controllers_) {
-            if (BLE_CONTROLLER_TYPE_IR != controller.second->getControllerType() && !controller.second->getConnected()) {
+            if (!controller.second->getConnected()) {
                // The idea here is to print something for telemetry to keep track of remotes that are paired but in a disconnected
                // state, while the user is attempting to actually use the remote.  This results in the remote sending IR.  Without
                // checking for the last keypress being IR, there would be many false positives reported such as when the batteries die, 
                // remote taken out of BLE range, or the user simply not using the remote for a while.
-               LOG_WARN("%s: Last keypress is from an IR remote, while a BLE remote is paired but NOT connected.  Stale remote suspected: <0x%llX>\n", __FUNCTION__, controller.second->getMacAddress());
+               LOG_WARN("%s: Last keypress is from an IR remote, while a BLE remote is paired but NOT connected.  Stale remote suspected: <%s>\n", __FUNCTION__, controller.second->ieee_address_get().to_string().c_str());
             }
          }
       }
@@ -1135,7 +1179,7 @@ static bool ctrlm_ble_parse_upgrade_image_info(string filename, ctrlm_ble_upgrad
       LOG_ERROR("%s: Missing Software Version\n", __FUNCTION__);
       return false;
    }
-   image_info.version_software.loadFromString(version_string);
+   image_info.version_software.from_string(version_string);
 
    image_info.image_filename  = ctrlm_xml_tag_text_get(xml, "image:fileName");
    if(image_info.image_filename.length() == 0) {
@@ -1147,10 +1191,10 @@ static bool ctrlm_ble_parse_upgrade_image_info(string filename, ctrlm_ble_upgrad
    // Optional parameters in firmware image metadata file
    /////////////////////////////////////////////////////////////
    version_string = ctrlm_xml_tag_text_get(xml, "image:bootLoaderVersionMin");
-   image_info.version_bootloader_min.loadFromString(version_string);
+   image_info.version_bootloader_min.from_string(version_string);
 
    version_string = ctrlm_xml_tag_text_get(xml, "image:hardwareVersionMin");
-   image_info.version_hardware_min.loadFromString(version_string);
+   image_info.version_hardware_min.from_string(version_string);
 
    string size  = ctrlm_xml_tag_text_get(xml, "image:size");
    if(size.length() != 0) {
@@ -1179,7 +1223,7 @@ static bool ctrlm_ble_parse_upgrade_image_info(string filename, ctrlm_ble_upgrad
 void ctrlm_obj_network_ble_t::addUpgradeImage(ctrlm_ble_upgrade_image_info_t image_info) {
    if (upgrade_images_.end() != upgrade_images_.find(image_info.product_name)) {
       //compare version, and replace if newer
-      if (upgrade_images_[image_info.product_name].version_software.compare(image_info.version_software) < 0 ||
+      if (upgrade_images_[image_info.product_name].version_software < image_info.version_software ||
           image_info.force_update) {
          upgrade_images_[image_info.product_name] = image_info;
       }
@@ -1259,7 +1303,7 @@ void ctrlm_obj_network_ble_t::req_process_upgrade_controllers(void *data, int si
                      // See if the controller is running a fw version that requires a BLE connection param update before an OTA
                      ctrlm_hal_ble_SetBLEConnParams_params_t conn_params;
                      if (controller.second->needsBLEConnParamUpdateBeforeOTA(conn_params.connParams) && hal_api_set_ble_conn_params_) {
-                        conn_params.ieee_address = controller.second->getMacAddress();
+                        conn_params.ieee_address = controller.second->ieee_address_get().get_value();
                         if (CTRLM_HAL_RESULT_SUCCESS == hal_api_set_ble_conn_params_(conn_params)) {
                            LOG_INFO("%s: Successfully set BLE connection parameters\n", __PRETTY_FUNCTION__);
                         } else {
@@ -1268,11 +1312,10 @@ void ctrlm_obj_network_ble_t::req_process_upgrade_controllers(void *data, int si
                      }
                      //--------------------------------------------------------------------------------------------------------------
 
-                     ctrlm_version_t new_version = upgrade_image.second.version_software;
                      LOG_INFO("%s: Attempting to upgrade controller %s from <%s> to <%s>\n", __PRETTY_FUNCTION__,
-                           ctrlm_convert_mac_long_to_string(controller.second->getMacAddress()).c_str(),
-                           controller.second->getSwRevision().toString().c_str(),
-                           new_version.toString().c_str());
+                           controller.second->ieee_address_get().to_string().c_str(),
+                           controller.second->getSwRevision().to_string().c_str(),
+                           upgrade_image.second.version_software.to_string().c_str());
 
                      // Mark that an upgrade was attempted for the remote.  If there is a failure, it will retry only
                      // a couple times to prevent continuously failing upgrade attempts.
@@ -1280,7 +1323,7 @@ void ctrlm_obj_network_ble_t::req_process_upgrade_controllers(void *data, int si
 
                      ctrlm_hal_ble_FwUpgrade_params_t params;
                      params.file_path = upgrade_image.second.path + "/" + upgrade_image.second.image_filename;
-                     params.ieee_address = controller.second->getMacAddress();
+                     params.ieee_address = controller.second->ieee_address_get().get_value();
                      if (hal_api_fw_upgrade_) {
                         hal_api_fw_upgrade_(params);
                      } else {
@@ -1295,7 +1338,7 @@ void ctrlm_obj_network_ble_t::req_process_upgrade_controllers(void *data, int si
                      g_ctrlm_ble_network.upgrade_controllers_timer_tag = ctrlm_timeout_create(CTRLM_BLE_UPGRADE_CONTINUE_TIMEOUT, ctrlm_ble_upgrade_controllers, &id_);
                      return;
                   } else {
-                     LOG_INFO("%s: Software upgrade not required for controller %s.\n", __PRETTY_FUNCTION__, ctrlm_convert_mac_long_to_string(controller.second->getMacAddress()).c_str());
+                     LOG_INFO("%s: Software upgrade not required for controller %s.\n", __PRETTY_FUNCTION__, controller.second->ieee_address_get().to_string().c_str());
                   }
                }
             }
@@ -1308,7 +1351,7 @@ void ctrlm_obj_network_ble_t::req_process_upgrade_controllers(void *data, int si
          if (true == controller.second->is_controller_type_z() && false == controller.second->getUpgradeAttempted()) {
             // For type Z controllers, if no upgrade was even attempted after checking all available images then increment the type Z counter
             LOG_WARN("%s: Odd... Controller %s is type Z and an upgrade was not attempted.  Increment counter to ensure it doesn't get stuck as type Z.\n", 
-                  __PRETTY_FUNCTION__, ctrlm_convert_mac_long_to_string(controller.second->getMacAddress()).c_str());
+                  __PRETTY_FUNCTION__, controller.second->ieee_address_get().to_string().c_str());
             controller.second->ota_failure_type_z_cnt_set(controller.second->ota_failure_type_z_cnt_get() + 1);
          }
       }
@@ -1409,7 +1452,6 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
          print_status = false;
          break;
       case CTRLM_HAL_BLE_PROPERTY_PAIRING_CODE:
-         pairing_code_ = dqm->pairing_code;
          report_status = false;  // don't send up status event for this.
          break;
       case CTRLM_HAL_BLE_PROPERTY_STATE:
@@ -1423,40 +1465,37 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
          // These properties are associated with a specific RCU, so make sure the controller object exists before continuing
          ctrlm_controller_id_t controller_id;
          if (false == getControllerId(dqm->rcu_data.ieee_address, &controller_id)) {
-            LOG_ERROR("%s: Controller (0x%llX) NOT found in the network!!\n", __PRETTY_FUNCTION__, dqm->rcu_data.ieee_address);
+            LOG_ERROR("%s: Controller <%s> NOT found in the network!!\n", __PRETTY_FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str());
             report_status = false;
             print_status = false;
          } else {
-            LOG_DEBUG("%s: Controller <%s> FOUND in the network, updating data...\n", __PRETTY_FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str());
             auto controller = controllers_[controller_id];
+            LOG_DEBUG("%s: Controller <%s> FOUND in the network, updating data...\n", __PRETTY_FUNCTION__, controller->ieee_address_get().to_string().c_str());
 
             switch (dqm->property_updated) {
-               case CTRLM_HAL_BLE_PROPERTY_IEEE_ADDDRESS:
-                  controller->setMacAddress(dqm->rcu_data.ieee_address);
-                  break;
                case CTRLM_HAL_BLE_PROPERTY_DEVICE_ID:
-                  controller->setDeviceID(dqm->rcu_data.device_id);
+                  controller->setDeviceMinorID(dqm->rcu_data.device_minor_id);
                   break;
                case CTRLM_HAL_BLE_PROPERTY_NAME:
-                  controller->setName(string(dqm->rcu_data.name));
+                  controller->setName(string(dqm->rcu_data.name), true);
                   break;
                case CTRLM_HAL_BLE_PROPERTY_MANUFACTURER:
-                  controller->setManufacturer(string(dqm->rcu_data.manufacturer));
+                  controller->setManufacturer(string(dqm->rcu_data.manufacturer), true);
                   break;
                case CTRLM_HAL_BLE_PROPERTY_MODEL:
-                  controller->setModel(string(dqm->rcu_data.model));
+                  controller->setModel(string(dqm->rcu_data.model), true);
                   break;
                case CTRLM_HAL_BLE_PROPERTY_SERIAL_NUMBER:
-                  controller->setSerialNumber(string(dqm->rcu_data.serial_number));
+                  controller->setSerialNumber(string(dqm->rcu_data.serial_number), true);
                   break;
                case CTRLM_HAL_BLE_PROPERTY_HW_REVISION:
-                  controller->setHwRevision(string(dqm->rcu_data.hw_revision));
+                  controller->setHwRevision(string(dqm->rcu_data.hw_revision), true);
                   break;
                case CTRLM_HAL_BLE_PROPERTY_FW_REVISION:
-                  controller->setFwRevision(string(dqm->rcu_data.fw_revision));
+                  controller->setFwRevision(string(dqm->rcu_data.fw_revision), true);
                   break;
                case CTRLM_HAL_BLE_PROPERTY_SW_REVISION: {
-                  controller->setSwRevision(string(dqm->rcu_data.sw_revision));
+                  controller->setSwRevision(string(dqm->rcu_data.sw_revision), true);
                   // SW Rev updated, make sure xconf config file is updated
                   ctrlm_main_queue_msg_header_t *msg = (ctrlm_main_queue_msg_header_t *)g_malloc(sizeof(ctrlm_main_queue_msg_header_t));
                   if(msg == NULL) {
@@ -1472,14 +1511,16 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   break;
                case CTRLM_HAL_BLE_PROPERTY_TOUCH_MODE:
                   controller->setTouchMode(dqm->rcu_data.touch_mode);
+                  print_status = false;
                   report_status = false;
                   break;
                case CTRLM_HAL_BLE_PROPERTY_TOUCH_MODE_SETTABLE:
                   controller->setTouchModeSettable(dqm->rcu_data.touch_mode_settable);
+                  print_status = false;
                   report_status = false;
                   break;
                case CTRLM_HAL_BLE_PROPERTY_BATTERY_LEVEL:
-                  controller->setBatteryPercent(dqm->rcu_data.battery_level);
+                  controller->setBatteryPercent(dqm->rcu_data.battery_level, true);
                   print_status = false;
                   break;
                case CTRLM_HAL_BLE_PROPERTY_CONNECTED:
@@ -1501,7 +1542,7 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   print_status = false;
                   break;
                case CTRLM_HAL_BLE_PROPERTY_IS_UPGRADING:
-                  LOG_INFO("%s: Controller <%s> firmware upgrading = %s\n", __FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str(), dqm->rcu_data.is_upgrading ? "TRUE" : "FALSE");
+                  LOG_INFO("%s: Controller <%s> firmware upgrading = %s\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), dqm->rcu_data.is_upgrading ? "TRUE" : "FALSE");
                   upgrade_in_progress_ = dqm->rcu_data.is_upgrading;
                   if (!dqm->rcu_data.is_upgrading) {
                      // If we get FALSE here, make sure the controller upgrade progress flag is cleared.  But we don't want to set the controller progress
@@ -1512,7 +1553,7 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   print_status = false;
                   break;
                case CTRLM_HAL_BLE_PROPERTY_UPGRADE_PROGRESS:
-                  LOG_INFO("%s: Controller <%s> firmware upgrade %d%% complete...\n", __FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str(), dqm->rcu_data.upgrade_progress);
+                  LOG_INFO("%s: Controller <%s> firmware upgrade %d%% complete...\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), dqm->rcu_data.upgrade_progress);
                   // From a controller perspective, we cannot use the CTRLM_HAL_BLE_PROPERTY_IS_UPGRADING flag above to determine if its actively upgrading.
                   // Instead, its more accurate to use the progress percentage to determine if the remote is actively receiving firmware packets.
                   controller->setUpgradeInProgress(dqm->rcu_data.upgrade_progress > 0 && dqm->rcu_data.upgrade_progress < 100);
@@ -1520,7 +1561,7 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   print_status = false;
                   break;
                case CTRLM_HAL_BLE_PROPERTY_UPGRADE_ERROR:
-                  LOG_ERROR("%s: Controller <%s> firmware upgrade FAILED with error <%s>.\n", __FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str(), dqm->rcu_data.upgrade_error);
+                  LOG_ERROR("%s: Controller <%s> firmware upgrade FAILED with error <%s>.\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), dqm->rcu_data.upgrade_error);
                   report_status = false;
                   print_status = false;
                   if (controller->retry_ota()) {
@@ -1530,12 +1571,13 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                      g_ctrlm_ble_network.upgrade_controllers_timer_tag = ctrlm_timeout_create(CTRLM_BLE_UPGRADE_CONTINUE_TIMEOUT, ctrlm_ble_upgrade_controllers, &id_);
                   } else {
                      controller->setUpgradeError(string(dqm->rcu_data.upgrade_error));
-                     LOG_ERROR("%s: Controller <%s> OTA upgrade keeps failing and reached maximum retries.  Won't try again until a new request is sent.\n", __PRETTY_FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str());
+                     LOG_ERROR("%s: Controller <%s> OTA upgrade keeps failing and reached maximum retries.  Won't try again until a new request is sent.\n", __PRETTY_FUNCTION__, controller->ieee_address_get().to_string().c_str());
                   }
                   controller->ota_failure_cnt_incr();
                   break;
                case CTRLM_HAL_BLE_PROPERTY_UNPAIR_REASON:
-                  LOG_INFO("%s: Controller <%s> notified reason for unpairing = <%s>\n", __FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str(), ctrlm_ble_unpair_reason_str(dqm->rcu_data.unpair_reason));
+                  LOG_INFO("%s: Controller <%s> notified reason for unpairing = <%s>\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), ctrlm_ble_unpair_reason_str(dqm->rcu_data.unpair_reason));
+                  last_rcu_unpair_metrics_.write_rcu_unpair_event(controller->ieee_address_get().get_value(), string(ctrlm_ble_unpair_reason_str(dqm->rcu_data.unpair_reason)));
                   report_status = false;
                   print_status = false;
                   if (this->unpair_on_remote_request_ && 
@@ -1550,7 +1592,7 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   }
                   break;
                case CTRLM_HAL_BLE_PROPERTY_REBOOT_REASON:
-                  LOG_INFO("%s: Controller <%s> notified reason for rebooting = <%s>\n", __FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str(), ctrlm_ble_reboot_reason_str(dqm->rcu_data.reboot_reason));
+                  LOG_INFO("%s: Controller <%s> notified reason for rebooting = <%s>\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), ctrlm_ble_reboot_reason_str(dqm->rcu_data.reboot_reason));
                   report_status = false;
                   print_status = false;
                   if (dqm->rcu_data.reboot_reason == CTRLM_BLE_RCU_REBOOT_REASON_FW_UPDATE) {
@@ -1558,14 +1600,15 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   }
                   break;
                case CTRLM_HAL_BLE_PROPERTY_LAST_WAKEUP_KEY:
-                  LOG_INFO("%s: Controller <%s> notified last wakeup key = <0x%X>\n", __FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str(), dqm->rcu_data.last_wakeup_key);
+                  LOG_INFO("%s: Controller <%s> notified last wakeup key = %u (%s key)\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), 
+                        dqm->rcu_data.last_wakeup_key, ctrlm_ble_key_code_str(dqm->rcu_data.last_wakeup_key, false));
                   controller->setLastWakeupKey(dqm->rcu_data.last_wakeup_key);
                   report_status = false;
                   print_status = false;
                   break;
                case CTRLM_HAL_BLE_PROPERTY_WAKEUP_CONFIG:
                   controller->setWakeupConfig(dqm->rcu_data.wakeup_config);
-                  LOG_INFO("%s: Controller <%s> notified wakeup config = <%s>\n", __FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str(), ctrlm_rcu_wakeup_config_str(controller->getWakeupConfig()));
+                  LOG_INFO("%s: Controller <%s> notified wakeup config = <%s>\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), ctrlm_rcu_wakeup_config_str(controller->getWakeupConfig()));
                   if (controller->getWakeupConfig() == CTRLM_RCU_WAKEUP_CONFIG_CUSTOM) {
                      // Don't report status yet if its a custom config.  Do that after we receive the custom list
                      report_status = false;
@@ -1574,7 +1617,7 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   break;
                case CTRLM_HAL_BLE_PROPERTY_WAKEUP_CUSTOM_LIST:
                   controller->setWakeupCustomList(dqm->rcu_data.wakeup_custom_list, dqm->rcu_data.wakeup_custom_list_size);
-                  LOG_INFO("%s: Controller <%s> notified wakeup custom list = <%s>\n", __FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->rcu_data.ieee_address).c_str(), controller->wakeupCustomListToString().c_str());
+                  LOG_INFO("%s: Controller <%s> notified wakeup custom list = <%s>\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), controller->wakeupCustomListToString().c_str());
                   if (controller->getWakeupConfig() != CTRLM_RCU_WAKEUP_CONFIG_CUSTOM) {
                      // Only report status if the config is set to custom
                      report_status = false;
@@ -1586,9 +1629,6 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   report_status = false;
                   print_status = false;
                   break;
-            }
-            if (true == report_status) {
-               controller->db_store();
             }
          }
          break;
@@ -1613,34 +1653,32 @@ void ctrlm_obj_network_ble_t::populate_rcu_status_message(ctrlm_iarm_RcuStatus_p
    int i = 0;
    errno_t safec_rc = -1;
    for(auto it = controllers_.begin(); it != controllers_.end(); it++) {
-      if (BLE_CONTROLLER_TYPE_IR != it->second->getControllerType()) {
-         msg->remotes[i].controller_id             = it->second->controller_id_get();
-         msg->remotes[i].deviceid                  = it->second->getDeviceID();
-         msg->remotes[i].batterylevel              = it->second->getBatteryPercent();
-         msg->remotes[i].connected                 = (it->second->getConnected()) ? 1 : 0;
-         msg->remotes[i].wakeup_key_code           = (CTRLM_KEY_CODE_INVALID == it->second->getLastWakeupKey()) ? -1 : it->second->getLastWakeupKey();
-         msg->remotes[i].wakeup_config             = it->second->getWakeupConfig();
-         msg->remotes[i].wakeup_custom_list_size   = it->second->getWakeupCustomList().size();
-         int idx = 0;
-         for (auto const key : it->second->getWakeupCustomList()) {
-            msg->remotes[i].wakeup_custom_list[idx] = key;
-            idx++;
-         }
-
-         safec_rc = strncpy_s(msg->remotes[i].ieee_address_str, sizeof(msg->remotes[i].ieee_address_str), ctrlm_convert_mac_long_to_string(it->second->getMacAddress()).c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-         safec_rc = strncpy_s(msg->remotes[i].btlswver, sizeof(msg->remotes[i].btlswver), it->second->getFwRevision().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-         safec_rc = strncpy_s(msg->remotes[i].hwrev, sizeof(msg->remotes[i].hwrev), it->second->getHwRevision().toString().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-         safec_rc = strncpy_s(msg->remotes[i].rcuswver, sizeof(msg->remotes[i].rcuswver), it->second->getSwRevision().toString().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-
-         safec_rc = strncpy_s(msg->remotes[i].make, sizeof(msg->remotes[i].make), it->second->getManufacturer().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-         safec_rc = strncpy_s(msg->remotes[i].model, sizeof(msg->remotes[i].model), it->second->getModel().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-         safec_rc = strncpy_s(msg->remotes[i].name, sizeof(msg->remotes[i].name), it->second->getName().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-         safec_rc = strncpy_s(msg->remotes[i].serialno, sizeof(msg->remotes[i].serialno), it->second->getSerialNumber().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-
-         safec_rc = strncpy_s(msg->remotes[i].tv_code, sizeof(msg->remotes[i].tv_code), it->second->get_irdb_entry_id_name_tv().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-         safec_rc = strncpy_s(msg->remotes[i].avr_code, sizeof(msg->remotes[i].avr_code), it->second->get_irdb_entry_id_name_avr().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
-         i++;
+      msg->remotes[i].controller_id             = it->second->controller_id_get();
+      msg->remotes[i].deviceid                  = it->second->getDeviceMinorID();
+      msg->remotes[i].batterylevel              = it->second->getBatteryPercent();
+      msg->remotes[i].connected                 = (it->second->getConnected()) ? 1 : 0;
+      msg->remotes[i].wakeup_key_code           = (CTRLM_KEY_CODE_INVALID == it->second->getLastWakeupKey()) ? -1 : it->second->getLastWakeupKey();
+      msg->remotes[i].wakeup_config             = it->second->getWakeupConfig();
+      msg->remotes[i].wakeup_custom_list_size   = it->second->getWakeupCustomList().size();
+      int idx = 0;
+      for (auto const key : it->second->getWakeupCustomList()) {
+         msg->remotes[i].wakeup_custom_list[idx] = key;
+         idx++;
       }
+
+      safec_rc = strncpy_s(msg->remotes[i].ieee_address_str, sizeof(msg->remotes[i].ieee_address_str), it->second->ieee_address_get().to_string().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+      safec_rc = strncpy_s(msg->remotes[i].btlswver, sizeof(msg->remotes[i].btlswver), it->second->getFwRevision().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+      safec_rc = strncpy_s(msg->remotes[i].hwrev, sizeof(msg->remotes[i].hwrev), it->second->getHwRevision().to_string().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+      safec_rc = strncpy_s(msg->remotes[i].rcuswver, sizeof(msg->remotes[i].rcuswver), it->second->getSwRevision().to_string().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+
+      safec_rc = strncpy_s(msg->remotes[i].make, sizeof(msg->remotes[i].make), it->second->getManufacturer().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+      safec_rc = strncpy_s(msg->remotes[i].model, sizeof(msg->remotes[i].model), it->second->getModel().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+      safec_rc = strncpy_s(msg->remotes[i].name, sizeof(msg->remotes[i].name), it->second->getName().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+      safec_rc = strncpy_s(msg->remotes[i].serialno, sizeof(msg->remotes[i].serialno), it->second->getSerialNumber().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+
+      safec_rc = strncpy_s(msg->remotes[i].tv_code, sizeof(msg->remotes[i].tv_code), it->second->get_irdb_entry_id_name_tv().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+      safec_rc = strncpy_s(msg->remotes[i].avr_code, sizeof(msg->remotes[i].avr_code), it->second->get_irdb_entry_id_name_avr().c_str(), CTRLM_MAX_PARAM_STR_LEN-1); ERR_CHK(safec_rc);
+      i++;
    }
    msg->num_remotes = i;
 }
@@ -1665,7 +1703,7 @@ ctrlm_controller_id_t ctrlm_obj_network_ble_t::controller_add(ctrlm_hal_ble_rcu_
       LOG_INFO("%s: Controller (0x%llX) doesn't exist in the network, adding...\n", __PRETTY_FUNCTION__, rcu_data.ieee_address);
       
       id = controller_id_assign();
-      controllers_[id] = new ctrlm_obj_controller_ble_t(id, *this, CTRLM_BLE_RESULT_VALIDATION_PENDING);
+      controllers_[id] = new ctrlm_obj_controller_ble_t(id, *this, rcu_data.ieee_address, CTRLM_BLE_RESULT_VALIDATION_PENDING);
       controllers_[id]->db_create();
 
       // It already paired successfully if it indicated up to the network.  No further validation needed so we can validate now
@@ -1675,7 +1713,6 @@ ctrlm_controller_id_t ctrlm_obj_network_ble_t::controller_add(ctrlm_hal_ble_rcu_
    }
    if (controller_exists(id)) {
       auto controller = controllers_[id];
-      controller->setMacAddress(rcu_data.ieee_address);
       controller->setName(string(rcu_data.name));
       controller->setAudioCodecs(rcu_data.audio_codecs);
       controller->setConnected(rcu_data.connected);
@@ -1720,9 +1757,8 @@ void ctrlm_obj_network_ble_t::ind_process_paired(void *data, int size) {
       vector<unsigned long long> hal_devices;
       if (CTRLM_HAL_RESULT_SUCCESS == hal_api_get_devices_(hal_devices)) {
          for(auto it = controllers_.cbegin(); it != controllers_.cend(); ) {
-            if (BLE_CONTROLLER_TYPE_IR != it->second->getControllerType() &&
-               (hal_devices.end() == std::find(hal_devices.begin(), hal_devices.end(), it->second->getMacAddress()))) {
-               LOG_INFO("%s: Controller (ID = %u), MAC Address: <0x%llX> not paired according to HAL, so removing...\n", __FUNCTION__, it->first, it->second->getMacAddress());
+            if (hal_devices.end() == std::find(hal_devices.begin(), hal_devices.end(), it->second->ieee_address_get().get_value()) ) {
+               LOG_INFO("%s: Controller (ID = %u), MAC Address: <%s> not paired according to HAL, so removing...\n", __FUNCTION__, it->first, it->second->ieee_address_get().to_string().c_str());
                //remote stored in network database is not a paired remote as reported by the HAL, so remove it.
                controller_remove(it->first);
                it = controllers_.erase(it);
@@ -1758,10 +1794,13 @@ void ctrlm_obj_network_ble_t::ind_process_unpaired(void *data, int size) {
       return;
    }
 
-   LOG_INFO("%s, Removing controller having ieee_address = 0x%llX\n", __PRETTY_FUNCTION__, dqm->ieee_address);
-
    ctrlm_controller_id_t id;
    if (true == getControllerId(dqm->ieee_address, &id)) {
+      LOG_INFO("%s, Removing controller with ieee_address = %s\n", __PRETTY_FUNCTION__, controllers_[id]->ieee_address_get().to_string().c_str());
+      // This indication comes after the CTRLM_HAL_BLE_PROPERTY_UNPAIR_REASON notification, so we don't want to overwrite the reason.
+      // However, this creates the possibility of the reason being from the previous unpair event and not this one.
+      last_rcu_unpair_metrics_.write_rcu_unpair_event(controllers_[id]->ieee_address_get().get_value());
+
       controller_remove(id);
       controllers_.erase(id);
       // report updated controller status to the plugin
@@ -1804,11 +1843,19 @@ void ctrlm_obj_network_ble_t::ind_process_keypress(void *data, int size) {
    }
 
    ctrlm_controller_id_t controller_id;
-   if (true == getControllerId(dqm->ieee_address, &controller_id)) {
-      LOG_INFO("%s: %s - MAC Address <%s>, code = <%d> (%s key), status = <%s>\n", __FUNCTION__, ctrlm_ble_controller_type_str(controllers_[controller_id]->getControllerType()), 
-         ctrlm_convert_mac_long_to_string(dqm->ieee_address).c_str(), mask_key_codes_get() ? -1 : dqm->event.code, controllers_[controller_id]->getKeyName(dqm->event.code, mask_key_codes_get()), ctrlm_key_status_str(key_status));
 
+   if (dqm->ieee_address == 0) {
+      //keypress coming from IR remote
+      LOG_INFO("%s: %s - code = <%d> (%s key), status = <%s>\n", __FUNCTION__, ir_controller_.controller_type_str_get().c_str(),
+            mask_key_codes_get() ? -1 : dqm->event.code, ctrlm_ble_key_code_str(dqm->event.code, mask_key_codes_get()), ctrlm_key_status_str(key_status));
+
+      ir_controller_.process_event_key(key_status, dqm->event.code);
+
+   } else if (true == getControllerId(dqm->ieee_address, &controller_id)) {
       ctrlm_obj_controller_ble_t *controller = controllers_[controller_id];
+
+      LOG_INFO("%s: %s - MAC Address <%s>, code = <%d> (%s key), status = <%s>\n", __FUNCTION__, controller->controller_type_str_get().c_str(), 
+         controller->ieee_address_get().to_string().c_str(), mask_key_codes_get() ? -1 : dqm->event.code, ctrlm_ble_key_code_str(dqm->event.code, mask_key_codes_get()), ctrlm_key_status_str(key_status));
 
       ctrlm_hal_ble_FwUpgradeCancel_params_t params;
       params.ieee_address = dqm->ieee_address;
@@ -1829,7 +1876,7 @@ void ctrlm_obj_network_ble_t::ind_process_keypress(void *data, int size) {
             g_ctrlm_ble_network.upgrade_pause_timer_tag = ctrlm_timeout_create(CTRLM_BLE_UPGRADE_PAUSE_TIMEOUT, ctrlm_ble_upgrade_resume, &id_);
          } else if (controller->getUpgradeStuck() && !upgrade_in_progress_) {
             LOG_INFO("%s: Remote <%s> could be in an upgrade stuck state.  Triggering another attempt now while the remote is being used, which can resolve the stuck state.\n", 
-                  __PRETTY_FUNCTION__, ctrlm_convert_mac_long_to_string(dqm->ieee_address).c_str());
+                  __PRETTY_FUNCTION__, controller->ieee_address_get().to_string().c_str());
             //delete existing timer and immediately kick off another upgrade
             ctrlm_timeout_destroy(&g_ctrlm_ble_network.upgrade_pause_timer_tag);
             g_ctrlm_ble_network.upgrade_pause_timer_tag = ctrlm_timeout_create(500, ctrlm_ble_upgrade_resume, &id_);
@@ -1860,20 +1907,18 @@ void ctrlm_obj_network_ble_t::process_voice_controller_metrics(void *data, int s
       return;
    }
 
-   uint32_t packets_total = dqm->packets_total;
-   uint32_t packets_lost = dqm->packets_lost;
-
    if (hal_api_get_audio_stats_) {
       ctrlm_hal_ble_GetAudioStats_params_t stats_params;
-      stats_params.ieee_address = controllers_[controller_id]->getMacAddress();
+      stats_params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
       if (CTRLM_HAL_RESULT_SUCCESS == hal_api_get_audio_stats_(&stats_params)) {
          LOG_INFO("%s: Audio Stats -> error_status = <%u>, packets_received = <%u>, packets_expected = <%u>\n", 
                __PRETTY_FUNCTION__, stats_params.error_status, stats_params.packets_received, stats_params.packets_expected);
-         packets_total = stats_params.packets_expected;
-         packets_lost = stats_params.packets_expected - stats_params.packets_received;
+         dqm->packets_total = stats_params.packets_expected;
+         dqm->packets_lost = stats_params.packets_expected - stats_params.packets_received;
       }
    }
-   controllers_[controller_id]->update_voice_metrics(dqm->short_utterance ? true : false, packets_total, packets_lost);
+   // ctrlm_obj_network_t::process_voice_controller_metrics(dqm, sizeof(*dqm));
+   controllers_[controller_id]->update_voice_metrics(dqm->short_utterance ? true : false, dqm->packets_total, dqm->packets_lost);
 }
 
 
@@ -2033,7 +2078,7 @@ ctrlm_hal_result_t ctrlm_ble_IndicateHAL_Keypress(ctrlm_network_id_t network_id,
 bool ctrlm_obj_network_ble_t::getControllerId(unsigned long long ieee_address, ctrlm_controller_id_t *controller_id) {
    bool found = false;
    for(auto it = controllers_.begin(); it != controllers_.end(); it++) {
-      if(it->second->getMacAddress() == ieee_address) { 
+      if(it->second->ieee_address_get() == ieee_address) { 
          LOG_DEBUG("%s: ieee_address (0x%llX) found, controller ID = <%u>\n", __FUNCTION__, ieee_address, it->first);
          found = true;
          *controller_id = it->first;
@@ -2102,9 +2147,9 @@ ctrlm_controller_id_t ctrlm_obj_network_ble_t::controller_id_get_least_recently_
    time_t lru_time = time(NULL);
 
    for(std::map<ctrlm_controller_id_t, ctrlm_obj_controller_ble_t *>::iterator it = controllers_.begin(); it != controllers_.end(); it++) {
-     if(it->second->getLastKeyTime() < lru_time) {
+     if(it->second->last_key_time_get() < lru_time) {
         lru      = it->first;
-        lru_time = it->second->getLastKeyTime();
+        lru_time = it->second->last_key_time_get();
      }
    }
    return lru;
@@ -2116,9 +2161,24 @@ void ctrlm_obj_network_ble_t::controllers_load() {
 
    ctrlm_db_ble_controllers_list(network_id, &controller_ids);
 
-   for(std::vector<ctrlm_controller_id_t>::iterator it = controller_ids.begin(); it < controller_ids.end(); it++) {
-      controllers_[*it] = new ctrlm_obj_controller_ble_t(*it, *this, CTRLM_BLE_RESULT_VALIDATION_SUCCESS);
-      controllers_[*it]->db_load();
+   for (auto &id : controller_ids) {
+      if (id == ir_controller_.controller_id_get()) {
+         LOG_INFO("%s: loading IR controller from database, ID = 0x%X\n", __PRETTY_FUNCTION__, id);
+         ir_controller_.db_load();
+      } else  {
+         ctrlm_obj_controller_ble_t *add_controller = new ctrlm_obj_controller_ble_t(id, *this, 0, CTRLM_BLE_RESULT_VALIDATION_SUCCESS);
+         add_controller->db_load();
+         if (add_controller->getName().find("IR Device") != std::string::npos && add_controller->controller_id_get() != CTRLM_MAIN_CONTROLLER_ID_IR) {
+            ir_controller_.last_key_code_set((uint16_t)add_controller->last_key_code_get());
+            ir_controller_.last_key_time_set((time_t)add_controller->last_key_time_get());
+            LOG_WARN("%s: deleting legacy IR controller object\n", __PRETTY_FUNCTION__);
+            add_controller->db_destroy();
+            delete add_controller;
+         } else {
+            LOG_INFO("%s: adding BLE controller with ID = 0x%X\n", __PRETTY_FUNCTION__, id);
+            controllers_[id] = add_controller;
+         }
+      }
    }
 }
 
@@ -2143,13 +2203,10 @@ void ctrlm_obj_network_ble_t::controller_list_get(std::vector<ctrlm_controller_i
 
 void ctrlm_obj_network_ble_t::printStatus() {
    LOG_WARN("%s: >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>\n", __FUNCTION__);
-   // Make sure to ignore the IR controller
-   LOG_INFO("%s: Remotes (%d):\n", __FUNCTION__, controllers_.size() - 1);
+   LOG_INFO("%s: Number of Remotes = %d\n", __FUNCTION__, controllers_.size());
 
    for(auto it = controllers_.begin(); it != controllers_.end(); it++) {
-      if (BLE_CONTROLLER_TYPE_IR != it->second->getControllerType()) {
-         it->second->print_status();
-      }
+      it->second->print_status();
    }
    LOG_INFO("%s: BLE Network Status:    <%s>\n", __FUNCTION__, ctrlm_ble_utils_RcuStateToString(state_));
    LOG_INFO("%s: IR Programming Status: <%s>\n", __FUNCTION__, ctrlm_ir_state_str(ir_state_));
@@ -2161,27 +2218,26 @@ json_t *ctrlm_obj_network_ble_t::xconf_export_controllers() {
    LOG_DEBUG("%s: Enter...\n", __FUNCTION__);
 
    // map to store unique types and min versions.
-   unordered_map<std::string, tuple <ctrlm_version_t, ctrlm_version_t> > minVersions;
+   unordered_map<std::string, tuple <ctrlm_sw_version_t, ctrlm_hw_version_t> > minVersions;
 
    for(auto const &ctr_it : controllers_) {
       ctrlm_obj_controller_ble_t *controller = ctr_it.second;
 
       string xconf_name;
-      ctrlm_version_t revController = controller->getSwRevision();
+      ctrlm_sw_version_t revController = controller->getSwRevision();
       if (controller->is_controller_type_z()) {
-         ctrlm_version_t typeZ_rev(string("0.0.0"));
-         revController = typeZ_rev;
+         revController.from_string(string("0.0.0"));
       }
       // we only want to send one line for each type with min version
       if (true == controller->getOTAProductName(xconf_name)) {
          auto type_it = minVersions.find(xconf_name);
          if (type_it != minVersions.end()) {
 
-            ctrlm_version_t revSw = get<0>(type_it->second);
-            ctrlm_version_t revHw = get<1>(type_it->second);
+            ctrlm_sw_version_t revSw = get<0>(type_it->second);
+            ctrlm_hw_version_t revHw = get<1>(type_it->second);
 
             // we already have a product of this type so check for min version
-            if (revSw.compare(revController) > 0) {
+            if (revSw > revController) {
                // revController is less than what we have in minVersions, so update value
                revSw = revController;
             }
@@ -2191,24 +2247,24 @@ json_t *ctrlm_obj_network_ble_t::xconf_export_controllers() {
          }
          else {
             // we dont have type in map so add it;
-            tuple <ctrlm_version_t, ctrlm_version_t> revs = make_tuple(revController, controller->getHwRevision());
+            tuple <ctrlm_sw_version_t, ctrlm_hw_version_t> revs = make_tuple(revController, controller->getHwRevision());
             minVersions[xconf_name] = revs;
          }
       } else {
-         LOG_WARN("%s: controller of type %s ignored\n", __FUNCTION__, ctrlm_ble_controller_type_str(controller->getControllerType()));
+         LOG_WARN("%s: controller of type %s ignored\n", __FUNCTION__, controller->controller_type_str_get().c_str());
       }
    }
    json_t *ret = json_array();
 
    for (auto const ctrlType : minVersions) {
-      ctrlm_version_t revSw = get<0>(ctrlType.second);
-      ctrlm_version_t revHw = get<1>(ctrlType.second);
+      ctrlm_sw_version_t revSw = get<0>(ctrlType.second);
+      ctrlm_hw_version_t revHw = get<1>(ctrlType.second);
 
       json_t *temp = json_object();
-      LOG_INFO("%s: adding to json - Product = <%s>, FwVer = <%s>, HwVer = <%s>\n", __FUNCTION__, ctrlType.first.c_str(), revSw.toString().c_str(), revHw.toString().c_str());
+      LOG_INFO("%s: adding to json - Product = <%s>, FwVer = <%s>, HwVer = <%s>\n", __FUNCTION__, ctrlType.first.c_str(), revSw.to_string().c_str(), revHw.to_string().c_str());
       json_object_set(temp, "Product", json_string(ctrlType.first.c_str()));
-      json_object_set(temp, "FwVer", json_string(revSw.toString().c_str()));
-      json_object_set(temp, "HwVer", json_string(revHw.toString().c_str()));
+      json_object_set(temp, "FwVer", json_string(revSw.to_string().c_str()));
+      json_object_set(temp, "HwVer", json_string(revHw.to_string().c_str()));
 
       json_array_append(ret, temp);
    }
