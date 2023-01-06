@@ -49,7 +49,7 @@ typedef enum {
     CTRLM_IRDB_DEV_TYPE_INVALID
 } ctrlm_irdb_dev_type_t;
 
-typedef std::vector<char>                                             ctrlm_irdb_ir_code_t;
+typedef std::vector<uint8_t>                                          ctrlm_irdb_ir_code_t;
 typedef std::map<ctrlm_key_code_t, ctrlm_irdb_ir_code_t>              ctrlm_irdb_ir_codes_t;
 
 typedef std::string                                                   ctrlm_irdb_manufacturer_t;

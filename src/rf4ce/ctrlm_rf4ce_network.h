@@ -33,7 +33,7 @@
 #include "ctrlm_rf4ce_utils.h"
 #include "ctrlm_device_update.h"
 #include "json_config.h"
-#include "ctrlm_rf4ce_ir_rf_db.h"
+#include "ctrlm_ir_rf_db.h"
 #include "network/attributes/ctrlm_rf4ce_network_attr_config.h"
 #include "ctrlm_rfc.h"
 
@@ -501,7 +501,7 @@ private:
    discovery_deadlines_t             discovery_deadlines_screen_bind_;
    ctrlm_bind_validation_failed_timeout_t bind_validation_failed_timeout_;
 
-   ctrlm_rf4ce_ir_rf_db_t                  ir_rf_database_;
+   ctrlm_ir_rf_db_t                  ir_rf_database_;
 
    // Bastille 37 vulnerability attribute
    ctrlm_rf4ce_pairing_blackout_t    blackout_;

@@ -24,6 +24,7 @@ AM_CPPFLAGS = -I$(top_srcdir)/                     \
               -I$(top_srcdir)/src/config           \
               -I$(top_srcdir)/src/shared_memory    \
               -I$(top_srcdir)/src/database         \
+              -I$(top_srcdir)/src/network          \
               -I$(top_srcdir)/src/rfc              \
               -I$(top_srcdir)/src/irdb/            \
               -I$(top_srcdir)/src/irdb/ipc/        \
@@ -56,6 +57,8 @@ controlMgr_SOURCES = ctrlm_main.cpp                           \
                      database/ctrlm_database.cpp              \
                      database/ctrlm_db_attr.cpp               \
                      database/ctrlm_db_types.cpp              \
+                     network/ctrlm_ir_rf_db.cpp               \
+                     network/ctrlm_ir_rf_db_entry.cpp         \
                      ctrlm_validation.cpp                     \
                      ctrlm_device_update.cpp                  \
                      ctrlm_device_update_iarm.cpp             \
@@ -116,8 +119,6 @@ controlMgr_SOURCES  += rf4ce/ctrlm_rf4ce_battery.cpp                            
                        rf4ce/ctrlm_rf4ce_rib.cpp                                           \
                        rf4ce/ctrlm_rf4ce_utils.cpp                                         \
                        rf4ce/ctrlm_rf4ce_validation.cpp                                    \
-                       rf4ce/ctrlm_rf4ce_ir_rf_db.cpp                                      \
-                       rf4ce/ctrlm_rf4ce_ir_rf_db_entry.cpp                                \
                        rf4ce/controller/attributes/ctrlm_rf4ce_controller_attr_version.cpp \
                        rf4ce/controller/attributes/ctrlm_rf4ce_controller_attr_general.cpp \
                        rf4ce/controller/attributes/ctrlm_rf4ce_controller_attr_battery.cpp \

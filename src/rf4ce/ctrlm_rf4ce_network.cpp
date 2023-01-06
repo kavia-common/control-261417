@@ -2316,7 +2316,7 @@ guchar ctrlm_obj_network_rf4ce_t::property_write_ir_rf_database(guchar index, gu
       return(0);
    }
 
-   ctrlm_rf4ce_ir_rf_db_entry_t *entry = ctrlm_rf4ce_ir_rf_db_entry_t::from_rib_binary(data, length);
+   ctrlm_ir_rf_db_entry_t *entry = ctrlm_ir_rf_db_entry_t::from_rib_binary(data, length);
    if(entry) {
       LOG_INFO("%s: %s\n", __FUNCTION__, entry->to_string(true).c_str());
       this->ir_rf_database_.add_ir_code_entry(entry, (ctrlm_key_code_t)index);
@@ -2340,7 +2340,7 @@ guchar ctrlm_obj_network_rf4ce_t::property_read_ir_rf_database(guchar index, guc
       return((guchar)ret);
    }
 
-   ctrlm_rf4ce_ir_rf_db_entry_t *entry = this->ir_rf_database_.get_ir_code((ctrlm_key_code_t)index);
+   ctrlm_ir_rf_db_entry_t *entry = this->ir_rf_database_.get_ir_code((ctrlm_key_code_t)index);
    if(entry) {
       guchar *ir_data = NULL;
       if(entry->to_binary(&ir_data, &ret)) {
@@ -4401,34 +4401,10 @@ void ctrlm_obj_network_rf4ce_t::req_process_ir_set_code(void *data, int size) {
    g_assert(size == sizeof(ctrlm_main_queue_msg_ir_set_code_t));
 
    if(controller_exists(dqm->controller_id)) {
-      ctrlm_rf4ce_ir_rf_db_dev_type_t dev_type = CTRLM_RF4CE_IR_RF_DB_DEV_TV;
-      switch(dqm->ir_codes->get_type()) {
-         case CTRLM_IRDB_DEV_TYPE_TV: {
-            dev_type = CTRLM_RF4CE_IR_RF_DB_DEV_TV;
-            this->ir_rf_database_.clear_tv_ir_codes();
-            break;
-         }
-         case CTRLM_IRDB_DEV_TYPE_AVR: {
-            dev_type = CTRLM_RF4CE_IR_RF_DB_DEV_AVR;
-            this->ir_rf_database_.clear_avr_ir_codes();
-            break;
-         }
-         default: {
-            LOG_ERROR("%s: Unexpected dev_type %d\n", __FUNCTION__, dqm->ir_codes->get_type());
-            return;
-         }
-      }
       if(dqm->ir_codes->get_key_map()) {
          LOG_INFO("%s: Setting IR Codes on Controller %u\n", __FUNCTION__, dqm->controller_id);
          unsigned char status[1] = {IR_RF_DATABASE_STATUS_DB_DOWNLOAD_YES | IR_RF_DATABASE_STATUS_FORCE_DOWNLOAD};
-         for(const auto &itr : *dqm->ir_codes->get_key_map()) {
-            ctrlm_rf4ce_ir_rf_db_entry_t *entry = ctrlm_rf4ce_ir_rf_db_entry_t::from_raw_ir_code(dev_type, itr.first, (uint8_t *)itr.second.data(), (uint16_t)itr.second.size());
-            if(entry) {
-               this->ir_rf_database_.add_ir_code_entry(entry);
-            } else {
-               LOG_WARN("%s: failed to create entry\n", __FUNCTION__);
-            }
-         }
+         ir_rf_database_.add_irdb_codes(dqm->ir_codes);
          LOG_INFO("%s:\n%s\n", __FUNCTION__, this->ir_rf_database_.to_string(true).c_str());
          controllers_[dqm->controller_id]->rf4ce_rib_set_target(CTRLM_RF4CE_RIB_ATTR_ID_IR_RF_DATABASE_STATUS, CTRLM_RF4CE_RIB_ATTR_INDEX_GENERAL, CTRLM_RF4CE_RIB_ATTR_LEN_IR_RF_DATABASE_STATUS, status);
          controllers_[dqm->controller_id]->irdb_entry_id_name_set(dqm->ir_codes->get_type(), dqm->ir_codes->get_id());

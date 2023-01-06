@@ -1,10 +1,10 @@
-#include "ctrlm_rf4ce_ir_rf_db.h"
+#include "ctrlm_ir_rf_db.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_database.h"
 #include "ctrlm_log.h"
 #include <sstream>
 
-ctrlm_rf4ce_ir_rf_db_t::ctrlm_rf4ce_ir_rf_db_t() {
+ctrlm_ir_rf_db_t::ctrlm_ir_rf_db_t(bool power_toggle_favor_tv, bool power_discrete_favor_tv) {
     // Setup empty slots
     this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER_ON]      = NULL;
     this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER_OFF]     = NULL;
@@ -19,18 +19,21 @@ ctrlm_rf4ce_ir_rf_db_t::ctrlm_rf4ce_ir_rf_db_t() {
     this->ir_rf_db[CTRLM_KEY_CODE_VOL_DOWN]         = NULL;
     this->ir_rf_db[CTRLM_KEY_CODE_MUTE]             = NULL;
     this->ir_rf_db[CTRLM_KEY_CODE_INPUT_SELECT]     = NULL;
+
+    this->power_toggle_favor_tv   = power_toggle_favor_tv;
+    this->power_discrete_favor_tv = power_discrete_favor_tv;
 }
 
-ctrlm_rf4ce_ir_rf_db_t::~ctrlm_rf4ce_ir_rf_db_t() {
+ctrlm_ir_rf_db_t::~ctrlm_ir_rf_db_t() {
     this->clear_ir_codes();
 }
 
-bool ctrlm_rf4ce_ir_rf_db_t::add_ir_code_entry(ctrlm_rf4ce_ir_rf_db_entry_t *entry, ctrlm_key_code_t key) {
+bool ctrlm_ir_rf_db_t::add_ir_code_entry(ctrlm_ir_rf_db_entry_t *entry, ctrlm_key_code_t key) {
     bool ret = false;
     if(this->check_key_code(entry->get_key())) {
         if(key == CTRLM_KEY_CODE_INVALID) { // This is the new way of adding IR RF Entries. This logic handles setting up the proper key slots for each key.
             switch(entry->get_type()) {
-                case CTRLM_RF4CE_IR_RF_DB_DEV_TV: {
+                case CTRLM_IR_RF_DB_DEV_TV: {
                     switch(entry->get_key()) {
                         case CTRLM_KEY_CODE_POWER_ON: {
                             this->replace_entry(CTRLM_KEY_CODE_TV_POWER_ON, entry);
@@ -48,7 +51,7 @@ bool ctrlm_rf4ce_ir_rf_db_t::add_ir_code_entry(ctrlm_rf4ce_ir_rf_db_entry_t *ent
                         case CTRLM_KEY_CODE_VOL_DOWN:
                         case CTRLM_KEY_CODE_MUTE: {
                             if(this->ir_rf_db[entry->get_key()]) {
-                                if(this->ir_rf_db[entry->get_key()]->get_type() == CTRLM_RF4CE_IR_RF_DB_DEV_AVR) {
+                                if(this->ir_rf_db[entry->get_key()]->get_type() == CTRLM_IR_RF_DB_DEV_AVR) {
                                     LOG_WARN("%s: VOL/MUTE slot has AVR code, skipping\n", __FUNCTION__);
                                     break;
                                 }
@@ -68,7 +71,7 @@ bool ctrlm_rf4ce_ir_rf_db_t::add_ir_code_entry(ctrlm_rf4ce_ir_rf_db_entry_t *ent
                     }
                     break;
                 }
-                case CTRLM_RF4CE_IR_RF_DB_DEV_AVR: {
+                case CTRLM_IR_RF_DB_DEV_AVR: {
                     switch(entry->get_key()) {
                         case CTRLM_KEY_CODE_POWER_ON: {
                             this->replace_entry(CTRLM_KEY_CODE_AVR_POWER_ON, entry);
@@ -119,22 +122,52 @@ bool ctrlm_rf4ce_ir_rf_db_t::add_ir_code_entry(ctrlm_rf4ce_ir_rf_db_entry_t *ent
     return(ret);
 }
 
-void ctrlm_rf4ce_ir_rf_db_t::clear_tv_ir_codes() {
+bool ctrlm_ir_rf_db_t::add_irdb_codes(ctrlm_irdb_ir_code_set_t *ir_codes) {
+    bool ret = false;
+    if(ir_codes) {
+        ctrlm_ir_rf_db_dev_type_t type = ctrlm_ir_rf_db_entry_t::type_from_irdb(ir_codes->get_type());
+        switch(type) {
+            case CTRLM_IR_RF_DB_DEV_TV: {
+                this->clear_tv_ir_codes();
+                break;
+            }
+            case CTRLM_IR_RF_DB_DEV_AVR: {
+                this->clear_avr_ir_codes();
+                break;
+            }
+            default: {
+                break;
+            }
+        }
+        for(auto itr : *ir_codes->get_key_map()) {
+            ctrlm_ir_rf_db_entry_t *entry = ctrlm_ir_rf_db_entry_t::from_raw_ir_code(type, itr.first, (uint8_t *)itr.second.data(), (uint16_t)itr.second.size());
+            if(entry) {
+               this->add_ir_code_entry(entry);
+            } else {
+               LOG_WARN("%s: failed to create entry\n", __FUNCTION__);
+            }
+         }
+         ret = true;
+    }
+    return(ret);
+}
+
+void ctrlm_ir_rf_db_t::clear_tv_ir_codes() {
     this->remove_entry(CTRLM_KEY_CODE_TV_POWER_ON);
     this->remove_entry(CTRLM_KEY_CODE_TV_POWER_OFF);
     this->remove_entry(CTRLM_KEY_CODE_TV_POWER);
     if(this->has_entry(CTRLM_KEY_CODE_VOL_UP)) {
-        if(this->ir_rf_db[CTRLM_KEY_CODE_VOL_UP]->get_type() == CTRLM_RF4CE_IR_RF_DB_DEV_TV) {
+        if(this->ir_rf_db[CTRLM_KEY_CODE_VOL_UP]->get_type() == CTRLM_IR_RF_DB_DEV_TV) {
             this->remove_entry(CTRLM_KEY_CODE_VOL_UP);
         }
     }
     if(this->has_entry(CTRLM_KEY_CODE_VOL_DOWN)) {
-        if(this->ir_rf_db[CTRLM_KEY_CODE_VOL_DOWN]->get_type() == CTRLM_RF4CE_IR_RF_DB_DEV_TV) {
+        if(this->ir_rf_db[CTRLM_KEY_CODE_VOL_DOWN]->get_type() == CTRLM_IR_RF_DB_DEV_TV) {
             this->remove_entry(CTRLM_KEY_CODE_VOL_DOWN);
         }
     }
     if(this->has_entry(CTRLM_KEY_CODE_MUTE)) {
-        if(this->ir_rf_db[CTRLM_KEY_CODE_MUTE]->get_type() == CTRLM_RF4CE_IR_RF_DB_DEV_TV) {
+        if(this->ir_rf_db[CTRLM_KEY_CODE_MUTE]->get_type() == CTRLM_IR_RF_DB_DEV_TV) {
             this->remove_entry(CTRLM_KEY_CODE_MUTE);
         }
     }
@@ -143,22 +176,22 @@ void ctrlm_rf4ce_ir_rf_db_t::clear_tv_ir_codes() {
     this->fix_common_slots_and_ir_flags();
 }
 
-void ctrlm_rf4ce_ir_rf_db_t::clear_avr_ir_codes() {
+void ctrlm_ir_rf_db_t::clear_avr_ir_codes() {
     this->remove_entry(CTRLM_KEY_CODE_AVR_POWER_ON);
     this->remove_entry(CTRLM_KEY_CODE_AVR_POWER_OFF);
     this->remove_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE);
     if(this->has_entry(CTRLM_KEY_CODE_VOL_UP)) {
-        if(this->ir_rf_db[CTRLM_KEY_CODE_VOL_UP]->get_type() == CTRLM_RF4CE_IR_RF_DB_DEV_AVR) {
+        if(this->ir_rf_db[CTRLM_KEY_CODE_VOL_UP]->get_type() == CTRLM_IR_RF_DB_DEV_AVR) {
             this->remove_entry(CTRLM_KEY_CODE_VOL_UP);
         }
     }
     if(this->has_entry(CTRLM_KEY_CODE_VOL_DOWN)) {
-        if(this->ir_rf_db[CTRLM_KEY_CODE_VOL_DOWN]->get_type() == CTRLM_RF4CE_IR_RF_DB_DEV_AVR) {
+        if(this->ir_rf_db[CTRLM_KEY_CODE_VOL_DOWN]->get_type() == CTRLM_IR_RF_DB_DEV_AVR) {
             this->remove_entry(CTRLM_KEY_CODE_VOL_DOWN);
         }
     }
     if(this->has_entry(CTRLM_KEY_CODE_MUTE)) {
-        if(this->ir_rf_db[CTRLM_KEY_CODE_MUTE]->get_type() == CTRLM_RF4CE_IR_RF_DB_DEV_AVR) {
+        if(this->ir_rf_db[CTRLM_KEY_CODE_MUTE]->get_type() == CTRLM_IR_RF_DB_DEV_AVR) {
             this->remove_entry(CTRLM_KEY_CODE_MUTE);
         }
     }
@@ -166,21 +199,21 @@ void ctrlm_rf4ce_ir_rf_db_t::clear_avr_ir_codes() {
     this->fix_common_slots_and_ir_flags();
 }
 
-void ctrlm_rf4ce_ir_rf_db_t::clear_ir_codes() {
+void ctrlm_ir_rf_db_t::clear_ir_codes() {
     for(auto itr = this->ir_rf_db.begin(); itr != this->ir_rf_db.end(); itr++) {
         this->remove_entry(itr->first);
     }
 }
 
-ctrlm_rf4ce_ir_rf_db_entry_t *ctrlm_rf4ce_ir_rf_db_t::get_ir_code(ctrlm_key_code_t key) {
-    ctrlm_rf4ce_ir_rf_db_entry_t *ret = NULL;
+ctrlm_ir_rf_db_entry_t *ctrlm_ir_rf_db_t::get_ir_code(ctrlm_key_code_t key) {
+    ctrlm_ir_rf_db_entry_t *ret = NULL;
     if(this->has_entry(key)) {
         ret = this->ir_rf_db[key];
     }
     return(ret);
 }
 
-std::string ctrlm_rf4ce_ir_rf_db_t::to_string(bool debug) const {
+std::string ctrlm_ir_rf_db_t::to_string(bool debug) const {
     std::stringstream ss;
     ss << "IR RF Database: "<< std::endl;
     for(auto itr = this->ir_rf_db.begin(); itr != this->ir_rf_db.end(); itr++) {
@@ -193,38 +226,71 @@ std::string ctrlm_rf4ce_ir_rf_db_t::to_string(bool debug) const {
     return(ss.str());
 }
 
-void ctrlm_rf4ce_ir_rf_db_t::fix_common_slots_and_ir_flags() {
+void ctrlm_ir_rf_db_t::fix_common_slots_and_ir_flags() {
     // Clear common spots
     this->remove_entry(CTRLM_KEY_CODE_POWER_ON);
     this->remove_entry(CTRLM_KEY_CODE_POWER_OFF);
     this->remove_entry(CTRLM_KEY_CODE_POWER_TOGGLE);
     // First fix common slots
-    // Power On slot (Favors AVR)
-    if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_ON)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_ON]));
-    } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_TOGGLE]));
-    } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER_ON)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER_ON]));
-    } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER]));
+    // Power On slot
+    if(this->power_discrete_favor_tv) { // Favors TV
+        if(this->has_entry(CTRLM_KEY_CODE_TV_POWER_ON)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER_ON]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_ON)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_ON]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_TOGGLE]));
+        }
+    } else { // Favors AVR
+        if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_ON)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_ON]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_TOGGLE]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER_ON)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER_ON]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_ON, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER]));
+        }
     }
-    // Power Off slot (Favors AVR)
-    if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_OFF)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_OFF]));
-    } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_TOGGLE]));
-    } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER_OFF)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER_OFF]));
-    } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER]));
+    // Power Off slot
+    if(this->power_discrete_favor_tv) { // Favors TV
+        if(this->has_entry(CTRLM_KEY_CODE_TV_POWER_OFF)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER_OFF]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_OFF)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_OFF]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_TOGGLE]));
+        }
+    } else { // Favors AVR
+        if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_OFF)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_OFF]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_TOGGLE]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER_OFF)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER_OFF]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_OFF, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER]));
+        }
     }
     // Power Toggle slot (Favors TV)
-    if(this->has_entry(CTRLM_KEY_CODE_TV_POWER)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_TOGGLE, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER]));
-    } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
-        this->replace_entry(CTRLM_KEY_CODE_POWER_TOGGLE, ctrlm_rf4ce_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_TOGGLE]));
+    if(this->power_toggle_favor_tv) { // Favors TV
+        if(this->has_entry(CTRLM_KEY_CODE_TV_POWER)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_TOGGLE, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_TOGGLE, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_TOGGLE]));
+        }
+    } else { // Favors AVR
+        if(this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_TOGGLE, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_AVR_POWER_TOGGLE]));
+        } else if(this->has_entry(CTRLM_KEY_CODE_TV_POWER)) {
+            this->replace_entry(CTRLM_KEY_CODE_POWER_TOGGLE, ctrlm_ir_rf_db_entry_t::from_ir_rf_db_entry(this->ir_rf_db[CTRLM_KEY_CODE_TV_POWER]));
+        }
     }
+
     // Now fix IR flags
     // Power On slot
     if(this->has_entry(CTRLM_KEY_CODE_POWER_ON) && (this->has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE) != this->has_entry(CTRLM_KEY_CODE_TV_POWER))) {
@@ -241,28 +307,28 @@ void ctrlm_rf4ce_ir_rf_db_t::fix_common_slots_and_ir_flags() {
 
 }
 
-void ctrlm_rf4ce_ir_rf_db_t::load_db() {
+void ctrlm_ir_rf_db_t::load_db() {
     for(auto itr = this->ir_rf_db.begin(); itr != this->ir_rf_db.end(); itr++) {
-        ctrlm_rf4ce_ir_rf_db_entry_t* entry = ctrlm_rf4ce_ir_rf_db_entry_t::from_db(itr->first);
+        ctrlm_ir_rf_db_entry_t* entry = ctrlm_ir_rf_db_entry_t::from_db(itr->first);
         if(entry) {
             this->replace_entry(itr->first, entry);
         }
     }
 }
 
-bool ctrlm_rf4ce_ir_rf_db_t::store_db() {
+bool ctrlm_ir_rf_db_t::store_db() {
     for(auto itr = this->ir_rf_db.begin(); itr != this->ir_rf_db.end(); itr++) {
         this->store_entry(itr->first);
     }
     return(true); // TODO, maybe change to void
 }
 
-void ctrlm_rf4ce_ir_rf_db_t::replace_entry(ctrlm_key_code_t key, ctrlm_rf4ce_ir_rf_db_entry_t *entry) {
+void ctrlm_ir_rf_db_t::replace_entry(ctrlm_key_code_t key, ctrlm_ir_rf_db_entry_t *entry) {
     this->remove_entry(key);
     this->ir_rf_db[key] = entry;
 }
 
-bool ctrlm_rf4ce_ir_rf_db_t::has_entry(ctrlm_key_code_t key) {
+bool ctrlm_ir_rf_db_t::has_entry(ctrlm_key_code_t key) {
     bool ret = false;
     if(this->ir_rf_db[key] != NULL) {
         ret = true;
@@ -270,7 +336,7 @@ bool ctrlm_rf4ce_ir_rf_db_t::has_entry(ctrlm_key_code_t key) {
     return(ret);
 }
 
-bool ctrlm_rf4ce_ir_rf_db_t::store_entry(ctrlm_key_code_t key) {
+bool ctrlm_ir_rf_db_t::store_entry(ctrlm_key_code_t key) {
     bool ret = false;
     uint8_t   *data = NULL;
     uint16_t  size = 0;
@@ -287,14 +353,14 @@ bool ctrlm_rf4ce_ir_rf_db_t::store_entry(ctrlm_key_code_t key) {
     return(ret);
 }
 
-void ctrlm_rf4ce_ir_rf_db_t::remove_entry(ctrlm_key_code_t key) {
+void ctrlm_ir_rf_db_t::remove_entry(ctrlm_key_code_t key) {
     if(this->ir_rf_db[key] != NULL) {
         delete this->ir_rf_db[key];
         this->ir_rf_db[key] = NULL;
     }
 }
 
-bool ctrlm_rf4ce_ir_rf_db_t::check_key_code(ctrlm_key_code_t key) {
+bool ctrlm_ir_rf_db_t::check_key_code(ctrlm_key_code_t key) {
     bool ret = false;
     switch(key) {
         case CTRLM_KEY_CODE_POWER_ON:

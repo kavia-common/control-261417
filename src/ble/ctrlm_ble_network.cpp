@@ -41,6 +41,7 @@
 #include <glib.h>
 #include <jansson.h>
 #include <algorithm>
+#include <vector>
 #include <time.h>
 #include <unordered_map>
 #include "irMgr.h"   // for IARM_BUS_IRMGR_KEYSRC_
@@ -58,6 +59,14 @@ typedef struct {
    guint upgrade_controllers_timer_tag;
    guint upgrade_pause_timer_tag;
 } ctrlm_ble_network_t;
+
+static const vector<ctrlm_key_code_t> ctrlm_ble_ir_key_names {
+   CTRLM_KEY_CODE_POWER_TOGGLE, 
+   CTRLM_KEY_CODE_VOL_UP, 
+   CTRLM_KEY_CODE_VOL_DOWN, 
+   CTRLM_KEY_CODE_MUTE, 
+   CTRLM_KEY_CODE_INPUT_SELECT
+};
 
 static ctrlm_ble_network_t g_ctrlm_ble_network;
 
@@ -101,7 +110,8 @@ static class ctrlm_ble_network_factory_obj_t {
 // Function Implementations
 
 ctrlm_obj_network_ble_t::ctrlm_obj_network_ble_t(ctrlm_network_type_t type, ctrlm_network_id_t id, const char *name, gboolean mask_key_codes, json_t *json_obj_net, GThread *original_thread) :
-   ctrlm_obj_network_t(type, id, name, mask_key_codes, original_thread)
+   ctrlm_obj_network_t(type, id, name, mask_key_codes, original_thread),
+   ir_rf_database_(false) // remotes with both TV & AVR codes, AVR code is favored in the power toggle spot
 {
    LOG_INFO("ctrlm_obj_network_ble_t constructor - Type (%u) Id (%u) Name (%s)\n", type_, id_, name_.c_str());
    version_                     = "unknown";
@@ -341,6 +351,9 @@ void ctrlm_obj_network_ble_t::hal_init_complete()
    if (hal_api_start_threads_) {
       hal_api_start_threads_();
    }
+
+   // Read IR RF Database from database
+   ir_rf_database_.load_db();
 }
 // ------------------------------------------------------------------------------------------------------------------------------------------------------------------
 // END - Main init functions of the BLE Network and HAL
@@ -600,9 +613,23 @@ void ctrlm_obj_network_ble_t::req_process_ir_set_code(void *data, int size) {
          LOG_ERROR("%s: Controller doesn't exist!\n", __PRETTY_FUNCTION__);
       } else {
          if(dqm->ir_codes) {
+            ctrlm_irdb_ir_codes_t ir_codes;
+            // First add IR Codes to the IR RF Database (this contains all of the logic for maintaining TV vs AVR codes)
+            ir_rf_database_.add_irdb_codes(dqm->ir_codes);
+            LOG_INFO("%s:\n%s\n", __PRETTY_FUNCTION__, this->ir_rf_database_.to_string(true).c_str());
+            // Now get the IR codes for the BLE IR slots
+            for(auto key : ctrlm_ble_ir_key_names) {
+               if(ir_rf_database_.has_entry(key)) {
+                  ir_codes[key] = ir_rf_database_.get_ir_code(key)->get_code();
+               }
+            }
+            // Check if we have both TV & AVR power codes. If so, put the TV in the TV power slot. (this is BLE specific, so had to do this here)
+            if(ir_rf_database_.has_entry(CTRLM_KEY_CODE_TV_POWER) && ir_rf_database_.has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
+               ir_codes[CTRLM_KEY_CODE_TV_POWER] = ir_rf_database_.get_ir_code(CTRLM_KEY_CODE_TV_POWER)->get_code();
+            }
             ctrlm_hal_ble_IRSetCode_params_t params;
             params.ieee_address = controllers_[controller_id]->getMacAddress();
-            params.ir_codes = dqm->ir_codes->get_key_map();
+            params.ir_codes = &ir_codes;
             if (hal_api_set_ir_codes_) {
                if (CTRLM_HAL_RESULT_SUCCESS == hal_api_set_ir_codes_(params)) {
                   if(dqm->success) {*(dqm->success) = true;}
@@ -612,6 +639,8 @@ void ctrlm_obj_network_ble_t::req_process_ir_set_code(void *data, int size) {
             } else {
                LOG_FATAL("%s: hal_api_set_ir_codes_ is NULL!\n", __PRETTY_FUNCTION__);
             }
+            // Store the IR codes in the database
+            ir_rf_database_.store_db();
          }
       }
    }
@@ -636,14 +665,18 @@ void ctrlm_obj_network_ble_t::req_process_ir_clear_codes(void *data, int size) {
       if (!controller_exists(controller_id)) {
          LOG_ERROR("%s: Controller doesn't exist!\n", __PRETTY_FUNCTION__);
       } else {
+         ir_rf_database_.clear_ir_codes();
+         ir_rf_database_.store_db();
+         LOG_INFO("%s:\n%s\n", __PRETTY_FUNCTION__, ir_rf_database_.to_string(true).c_str());
+         controllers_[controller_id]->irdb_entry_id_name_set(CTRLM_IRDB_DEV_TYPE_TV, "0");
+         controllers_[controller_id]->irdb_entry_id_name_set(CTRLM_IRDB_DEV_TYPE_AVR, "0");
+
          ctrlm_hal_ble_IRClear_params_t params;
          params.ieee_address = controllers_[controller_id]->getMacAddress();
 
          if (hal_api_clear_ir_codes_) {
             if (CTRLM_HAL_RESULT_SUCCESS == hal_api_clear_ir_codes_(params)) {
                if(dqm->success) {*(dqm->success) = true;}
-               controllers_[controller_id]->irdb_entry_id_name_set(CTRLM_IRDB_DEV_TYPE_TV, "0");
-               controllers_[controller_id]->irdb_entry_id_name_set(CTRLM_IRDB_DEV_TYPE_AVR, "0");
             }
          } else {
             LOG_FATAL("%s: hal_api_clear_ir_codes_ is NULL!\n", __PRETTY_FUNCTION__);

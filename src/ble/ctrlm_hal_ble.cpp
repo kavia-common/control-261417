@@ -887,21 +887,23 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_IRSetCode(ctrlm_hal_ble_IRSetCode_pa
         LOG_INFO("%s: key = <0x%X>, it_key.second.size() = <%d>\n", __FUNCTION__, it_key.first, it_key.second.size());
         ctrlm_hal_ble_IrKeyCodes_t key_code;
         switch (it_key.first) {
-            case CTRLM_KEY_CODE_INPUT_SELECT:
+            case CTRLM_KEY_CODE_INPUT_SELECT:       //0x34
                 key_code = CTRLM_HAL_BLE_IR_KEY_INPUT;
                 break;
-            case CTRLM_KEY_CODE_TV_POWER:
-            case CTRLM_KEY_CODE_POWER_TOGGLE:
-            case CTRLM_KEY_CODE_AVR_POWER_TOGGLE:
-                key_code = CTRLM_HAL_BLE_IR_KEY_POWER;
+            case CTRLM_KEY_CODE_TV_POWER:           //0x40
+                key_code = CTRLM_HAL_BLE_IR_KEY_POWER_SECONDARY;
                 break;
-            case CTRLM_KEY_CODE_VOL_UP:
+            case CTRLM_KEY_CODE_POWER_TOGGLE:       //0x6B
+            case CTRLM_KEY_CODE_AVR_POWER_TOGGLE:   //0x68
+                key_code = CTRLM_HAL_BLE_IR_KEY_POWER_PRIMARY;
+                break;
+            case CTRLM_KEY_CODE_VOL_UP:             //0x41
                 key_code = CTRLM_HAL_BLE_IR_KEY_VOL_UP;
                 break;
-            case CTRLM_KEY_CODE_VOL_DOWN:
+            case CTRLM_KEY_CODE_VOL_DOWN:           //0x42
                 key_code = CTRLM_HAL_BLE_IR_KEY_VOL_DOWN;
                 break;
-            case CTRLM_KEY_CODE_MUTE:
+            case CTRLM_KEY_CODE_MUTE:               //0x43
                 key_code = CTRLM_HAL_BLE_IR_KEY_MUTE;
                 break;
             default:

@@ -50,11 +50,12 @@
 
 /// @brief BleRcuDaemon IR Key Code types (CDI format)
 typedef enum {
-   CTRLM_HAL_BLE_IR_KEY_POWER    = 0xE000,
-   CTRLM_HAL_BLE_IR_KEY_VOL_UP   = 0xE003,
-   CTRLM_HAL_BLE_IR_KEY_VOL_DOWN = 0xE004,
-   CTRLM_HAL_BLE_IR_KEY_MUTE     = 0xE005,
-   CTRLM_HAL_BLE_IR_KEY_INPUT    = 0xE010
+   CTRLM_HAL_BLE_IR_KEY_POWER_PRIMARY     = 0xE000,
+   CTRLM_HAL_BLE_IR_KEY_POWER_SECONDARY   = 0xE001,
+   CTRLM_HAL_BLE_IR_KEY_VOL_UP            = 0xE003,
+   CTRLM_HAL_BLE_IR_KEY_VOL_DOWN          = 0xE004,
+   CTRLM_HAL_BLE_IR_KEY_MUTE              = 0xE005,
+   CTRLM_HAL_BLE_IR_KEY_INPUT             = 0xE010
 } ctrlm_hal_ble_IrKeyCodes_t;
 
 /// @brief Supported voice data encoding types.
@@ -193,8 +194,8 @@ typedef struct {
 } ctrlm_hal_ble_GetAudioStats_params_t;
 
 typedef struct {
-   unsigned long long                              ieee_address;
-   std::map<ctrlm_key_code_t, std::vector<char> > *ir_codes;
+   unsigned long long                                 ieee_address;
+   std::map<ctrlm_key_code_t, std::vector<uint8_t> > *ir_codes;
 } ctrlm_hal_ble_IRSetCode_params_t;
 
 typedef struct {
