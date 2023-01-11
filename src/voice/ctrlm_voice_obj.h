@@ -30,6 +30,7 @@
 #include "ctrlm_xraudio_hal.h"
 #include "ctrlm_config_default.h"
 #include "jansson.h"
+#include "json_config.h"
 #include "xr_timestamp.h"
 #include "ctrlm_voice_types.h"
 #include "ctrlm_voice_ipc.h"
@@ -287,6 +288,7 @@ typedef struct {
    #ifdef CTRLM_LOCAL_MIC_TAP
    std::string                 server_url_src_mic_tap;
    #endif
+   std::vector<std::string>    server_hosts;
    std::string                 aspect_ratio;
    std::string                 guide_language;
    std::string                 app_id_http;
@@ -546,6 +548,8 @@ class ctrlm_voice_t {
     void                                  voice_rfc_retrieved_handler(const ctrlm_rfc_attr_t& attr);
     void                                  vsdk_rfc_retrieved_handler(const ctrlm_rfc_attr_t& attr);
     void                                  telemetry_report_handler();
+    void                                  url_hostname_patterns(std::vector<std::string> obj_server_hosts);
+    void                                  url_hostname_pattern_add(const char *pattern);
 
     // Helper semaphores for synchronization
     sem_t                    vsr_semaphore;

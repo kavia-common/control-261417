@@ -125,6 +125,18 @@ ctrlm_voice_t::ctrlm_voice_t() {
     #ifdef CTRLM_LOCAL_MIC_TAP
     this->prefs.server_url_src_mic_tap    = JSON_STR_VALUE_VOICE_URL_SRC_MIC_TAP;
     #endif
+    #ifdef JSON_ARRAY_VAL_STR_VOICE_SERVER_HOSTS_0
+    this->url_hostname_pattern_add(JSON_ARRAY_VAL_STR_VOICE_SERVER_HOSTS_0);
+    #endif
+    #ifdef JSON_ARRAY_VAL_STR_VOICE_SERVER_HOSTS_1
+    this->url_hostname_pattern_add(JSON_ARRAY_VAL_STR_VOICE_SERVER_HOSTS_1);
+    #endif
+    #ifdef JSON_ARRAY_VAL_STR_VOICE_SERVER_HOSTS_2
+    this->url_hostname_pattern_add(JSON_ARRAY_VAL_STR_VOICE_SERVER_HOSTS_2);
+    #endif
+    #ifdef JSON_ARRAY_VAL_STR_VOICE_SERVER_HOSTS_3
+    this->url_hostname_pattern_add(JSON_ARRAY_VAL_STR_VOICE_SERVER_HOSTS_3);
+    #endif
     this->prefs.aspect_ratio              = JSON_STR_VALUE_VOICE_ASPECT_RATIO;
     this->prefs.guide_language            = JSON_STR_VALUE_VOICE_LANGUAGE;
     this->prefs.app_id_http               = JSON_STR_VALUE_VOICE_APP_ID_HTTP;
@@ -379,6 +391,11 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
         #ifdef CTRLM_LOCAL_MIC_TAP
         conf.config_value_get(JSON_STR_NAME_VOICE_URL_SRC_MIC_TAP,              this->prefs.server_url_src_mic_tap);
         #endif
+
+        std::vector<std::string> obj_server_hosts;
+        if(conf.config_value_get(JSON_ARRAY_NAME_VOICE_SERVER_HOSTS, obj_server_hosts)) {
+           this->url_hostname_patterns(obj_server_hosts);
+        }
         conf.config_value_get(JSON_INT_NAME_VOICE_VREX_REQUEST_TIMEOUT,         this->prefs.timeout_vrex_connect,0);
         conf.config_value_get(JSON_INT_NAME_VOICE_VREX_RESPONSE_TIMEOUT,        this->prefs.timeout_vrex_session,0);
         conf.config_value_get(JSON_INT_NAME_VOICE_TIMEOUT_STATS,                this->prefs.timeout_stats);
@@ -3779,6 +3796,11 @@ void ctrlm_voice_t::voice_rfc_retrieved_handler(const ctrlm_rfc_attr_t& attr) {
 
     this->voice_params_opus_encoder_validate();
 
+    std::vector<std::string> obj_server_hosts;
+    if(attr.get_rfc_value(JSON_ARRAY_NAME_VOICE_SERVER_HOSTS, obj_server_hosts)) {
+        this->url_hostname_patterns(obj_server_hosts);
+    }
+
     attr.get_rfc_value(JSON_BOOL_NAME_VOICE_FORCE_VOICE_SETTINGS,        this->prefs.force_voice_settings);
     if(attr.get_rfc_value(JSON_BOOL_NAME_VOICE_FORCE_VOICE_SETTINGS, this->prefs.force_voice_settings) && this->prefs.force_voice_settings) {
         attr.get_rfc_value(JSON_BOOL_NAME_VOICE_ENABLE,                      enabled);
@@ -3820,4 +3842,48 @@ void ctrlm_voice_t::telemetry_report_handler() {
     sem_wait(&this->current_vsr_err_semaphore);
     this->vsr_errors.clear();
     sem_post(&this->current_vsr_err_semaphore);
+}
+
+void ctrlm_voice_t::url_hostname_pattern_add(const char *pattern) {
+    // Convert the input pattern to a regular expression
+    // input must match the entire string so start of line and end of line are added
+    std::string regex;
+    regex.append("^");
+    regex.append(pattern);
+    regex.append("$");
+
+    // Escape . characters
+    size_t pos = 0;
+    do {
+        pos = regex.find(".", pos);
+        if(pos != std::string::npos) {
+            regex.replace(pos, 1, "\\.");
+            pos += 2;
+        } else {
+            break;
+        }
+    } while(1);
+
+    // Replace * with .*
+    pos = 0;
+    do {
+        pos = regex.find("*", pos);
+        if(pos != std::string::npos) {
+            regex.replace(pos, 1, ".*");
+            pos += 2;
+        } else {
+            break;
+        }
+    } while(1);
+
+    this->prefs.server_hosts.push_back(regex);
+}
+
+void ctrlm_voice_t::url_hostname_patterns(std::vector<std::string> obj_server_hosts) {
+    this->prefs.server_hosts.clear();
+
+    for(std::vector<std::string>::iterator it = obj_server_hosts.begin(); it != obj_server_hosts.end(); it++) {
+        LOG_INFO("%s: Adding server host pattern <%s>\n", __FUNCTION__, it->c_str());
+        this->url_hostname_pattern_add(it->c_str());
+    }
 }

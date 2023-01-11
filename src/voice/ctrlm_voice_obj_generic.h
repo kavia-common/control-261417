@@ -38,6 +38,8 @@ class ctrlm_voice_generic_t : public ctrlm_voice_t {
     void                  voice_sdk_update_routes();
     void                  query_strings_updated();
     void                  mask_pii_updated(bool enable);
+    bool                  url_hostname_get(std::string *url, std::string &hostname);
+    void                  url_hostname_verify(std::string *url);
 
     private:
     ctrlm_voice_endpoint_t * obj_http;

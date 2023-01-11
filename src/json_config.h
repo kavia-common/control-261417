@@ -23,6 +23,7 @@
 
 #include <limits.h>
 #include <string>
+#include <vector>
 #include <jansson.h>
 
 class json_config {
@@ -46,6 +47,7 @@ class json_config {
          return false;
       }
       bool config_value_get(const char* key, std::string& val) const;
+      bool config_value_get(const char* key, std::vector<std::string> &val) const;
       bool config_object_get(const char* key, json_config& sub_object) const;
       json_t * current_object_get() const;
 

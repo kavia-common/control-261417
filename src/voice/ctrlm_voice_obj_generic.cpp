@@ -23,6 +23,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <vector>
+#include <regex>
 #include <semaphore.h>
 #include "ctrlm_voice_obj_generic.h"
 #include "ctrlm.h"
@@ -170,9 +171,12 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
         this->device_requires_stb_data[src_device] = true;
         sem_post(&this->device_status_semaphore);
 
-        if(url == NULL) {
+        if(url == NULL || url->empty()) {
             continue;
         }
+
+        // Check url against expected hostname list and emit a log if the hostname doesn't match
+        this->url_hostname_verify(url);
 
         xrsr_stream_from_t  stream_from   = XRSR_STREAM_FROM_BEGINNING;
         int32_t             stream_offset = 0;
@@ -348,3 +352,43 @@ void ctrlm_voice_generic_t::mask_pii_updated(bool enable) {
     #endif
 }
 
+bool ctrlm_voice_generic_t::url_hostname_get(std::string *url, std::string &hostname) {
+    std::size_t pos_begin = url->find("://");
+    if(pos_begin == std::string::npos) {
+        LOG_ERROR("%s: unable to find hostname begin <%s>\n", __FUNCTION__, url->c_str());
+        return(false);
+    }
+    pos_begin += 3;
+    std::size_t pos_end = url->find_first_of(":/", pos_begin);
+    if(pos_end == std::string::npos) {
+        LOG_ERROR("%s: unable to find hostname end <%s>\n", __FUNCTION__, url->c_str());
+        return(false);
+    }
+    hostname = url->substr(pos_begin, pos_end - pos_begin);
+    return(true);
+}
+
+void ctrlm_voice_generic_t::url_hostname_verify(std::string *url) {
+    bool verified = false;
+
+    std::string hostname;
+    if(this->url_hostname_get(url, hostname)) {
+        for(std::vector<std::string>::iterator it = this->prefs.server_hosts.begin(); it != this->prefs.server_hosts.end(); it++) {
+            std::regex pattern(it->c_str());
+
+            if(std::regex_match(hostname, pattern)) {
+                LOG_DEBUG("%s: regex <%s> matched <%s>\n", __FUNCTION__, it->c_str(), hostname.c_str());
+                verified = true;
+                break;
+            }
+        }
+    }
+
+    if(!verified) {
+        LOG_WARN("%s: server hostname match failed <%s>\n", __FUNCTION__, url->c_str());
+        LOG_INFO("%s: hostname <%s>\n", __FUNCTION__, hostname.c_str());
+        for(std::vector<std::string>::iterator it = this->prefs.server_hosts.begin(); it != this->prefs.server_hosts.end(); it++) {
+            LOG_INFO("%s: regex <%s>\n", __FUNCTION__, it->c_str());
+        }
+    }
+}

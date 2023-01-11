@@ -160,6 +160,30 @@ bool json_config::config_value_get(const char* key, std::string& val) const{
    return true;
 }
 
+bool json_config::config_value_get(const char* key, std::vector<std::string> &val) const {
+   json_t *json_obj = json_object_get(json_section_obj, key);
+   if(json_obj == NULL || !json_is_array(json_obj)) {
+      LOG_INFO("%s: %-25s - ABSENT\n", __FUNCTION__, key);
+      return(false);
+   }
+
+   LOG_INFO("%s: %-25s - PRESENT\n", __FUNCTION__, key);
+
+   size_t index  = 0;
+   json_t *value = NULL;
+
+   // add new contents
+   json_array_foreach(json_obj, index, value) {
+      if(json_is_string(value)) {
+          val.push_back(std::string(json_string_value(value)));
+      } else {
+          LOG_ERROR("%s: not a string, skipping..\n", __FUNCTION__);
+      }
+   }
+
+   return(true);
+}
+
 bool json_config::config_object_get(const char* key, json_config& config_object) const {
 
    json_t *json_obj = json_object_get(json_section_obj, key);
