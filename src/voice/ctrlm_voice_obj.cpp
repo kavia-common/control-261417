@@ -119,6 +119,7 @@ ctrlm_voice_t::ctrlm_voice_t() {
     this->software_version                = "N/A";
     this->mask_pii                        = ctrlm_is_production_build() ? JSON_ARRAY_VAL_BOOL_CTRLM_GLOBAL_MASK_PII_0 : JSON_ARRAY_VAL_BOOL_CTRLM_GLOBAL_MASK_PII_1;
     this->ocsp_verify                     = false;
+    this->capture_active                  = false;
     this->device_cert.type                = CTRLM_VOICE_CERT_TYPE_NONE;
     this->prefs.server_url_src_ptt        = JSON_STR_VALUE_VOICE_URL_SRC_PTT;
     this->prefs.server_url_src_ff         = JSON_STR_VALUE_VOICE_URL_SRC_FF;
@@ -3349,8 +3350,13 @@ const char *ctrlm_voice_cert_type_str(ctrlm_voice_cert_type_t cert_type) {
    return(ctrlm_invalid_return(cert_type));
 }
 
-void ctrlm_voice_xrsr_session_capture_start(ctrlm_main_queue_msg_audio_capture_start_t *capture_start) {
+void ctrlm_voice_t::ctrlm_voice_xrsr_session_capture_start(ctrlm_main_queue_msg_audio_capture_start_t *capture_start) {
    xrsr_audio_container_t xrsr_container;
+
+   if(this->voice_is_privacy_enabled()) {
+      LOG_WARN("%s: Privacy mode is enabled, audio capture is disabled\n", __FUNCTION__);
+      return;
+   }
 
    if(CTRLM_AUDIO_CONTAINER_WAV == capture_start->container) {
       xrsr_container = XRSR_AUDIO_CONTAINER_WAV;
@@ -3363,12 +3369,30 @@ void ctrlm_voice_xrsr_session_capture_start(ctrlm_main_queue_msg_audio_capture_s
 
    LOG_INFO("%s: container <%s> file path <%s> raw_mic_enable <%d>\n", __FUNCTION__, xrsr_audio_container_str(xrsr_container), capture_start->file_path, capture_start->raw_mic_enable);
 
-   xrsr_session_capture_start(xrsr_container, capture_start->file_path, capture_start->raw_mic_enable);
+   if(!xrsr_session_capture_start(xrsr_container, capture_start->file_path, capture_start->raw_mic_enable)) {
+      LOG_ERROR("%s: failed to start audio capture\n", __FUNCTION__);
+      return;
+   }
+
+   this->capture_active = true;
 }
 
-void ctrlm_voice_xrsr_session_capture_stop(void) {
+void ctrlm_voice_t::ctrlm_voice_xrsr_session_capture_stop(void) {
+
+   if(!this->capture_active) {
+      LOG_WARN("%s: audio capture is not active\n", __FUNCTION__);
+      return;
+   }
+
    LOG_INFO("%s: \n", __FUNCTION__);
-   xrsr_session_capture_stop();
+
+   if(!xrsr_session_capture_stop()) {
+      LOG_ERROR("%s: failed to stop audio capture\n", __FUNCTION__);
+      return;
+   }
+
+   this->capture_active = false;
+
 }
 
 void ctrlm_voice_t::audio_state_set(bool session) {

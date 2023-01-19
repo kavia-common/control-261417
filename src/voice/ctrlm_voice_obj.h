@@ -538,7 +538,7 @@ class ctrlm_voice_t {
     void                                  voice_params_par_get(voice_params_par_t *params);
     virtual void                          process_xconf(json_t **json_obj_vsdk, bool local_conf);
     virtual void                          query_strings_updated();
-    int                          packet_loss_threshold_get() const;
+    int                                   packet_loss_threshold_get() const;
 
     bool                                  voice_device_streaming(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id);
     void                                  voice_controller_command_status_read(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id);
@@ -550,6 +550,8 @@ class ctrlm_voice_t {
     void                                  telemetry_report_handler();
     void                                  url_hostname_patterns(std::vector<std::string> obj_server_hosts);
     void                                  url_hostname_pattern_add(const char *pattern);
+    void                                  ctrlm_voice_xrsr_session_capture_start(ctrlm_main_queue_msg_audio_capture_start_t *capture_start);
+    void                                  ctrlm_voice_xrsr_session_capture_stop(void);
 
     // Helper semaphores for synchronization
     sem_t                    vsr_semaphore;
@@ -651,6 +653,7 @@ public:
     bool                     secure_url_required;
     bool                     mask_pii;
     bool                     ocsp_verify;
+    bool                     capture_active;
     ctrlm_voice_cert_t       device_cert;
     voice_session_prefss_t   prefs;
     // End STB Data
@@ -780,8 +783,5 @@ __inline bool ctrlm_voice_xrsr_src_is_mic(xrsr_src_t src) {
     return(false);
     #endif
 }
-
-void ctrlm_voice_xrsr_session_capture_start(ctrlm_main_queue_msg_audio_capture_start_t *capture_start);
-void ctrlm_voice_xrsr_session_capture_stop(void);
 
 #endif

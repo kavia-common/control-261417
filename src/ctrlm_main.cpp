@@ -2967,12 +2967,12 @@ gpointer ctrlm_main_thread(gpointer param) {
          case CTRLM_MAIN_QUEUE_MSG_TYPE_AUDIO_CAPTURE_START: {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_AUDIO_CAPTURE_START\n", __FUNCTION__);
             ctrlm_main_queue_msg_audio_capture_start_t *start_msg = (ctrlm_main_queue_msg_audio_capture_start_t *)msg;
-            ctrlm_voice_xrsr_session_capture_start(start_msg);
+            g_ctrlm.voice_session->ctrlm_voice_xrsr_session_capture_start(start_msg);
             break;
          }
          case CTRLM_MAIN_QUEUE_MSG_TYPE_AUDIO_CAPTURE_STOP: {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_AUDIO_CAPTURE_STOP\n", __FUNCTION__);
-            ctrlm_voice_xrsr_session_capture_stop();
+            g_ctrlm.voice_session->ctrlm_voice_xrsr_session_capture_stop();
             break;
          }
          case CTRLM_MAIN_QUEUE_MSG_TYPE_ACCOUNT_ID_UPDATE: {
