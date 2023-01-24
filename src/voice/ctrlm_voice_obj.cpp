@@ -3712,10 +3712,6 @@ void ctrlm_voice_t::voice_rfc_retrieved_handler(const ctrlm_rfc_attr_t& attr) {
     if(attr.get_rfc_value(JSON_BOOL_NAME_VOICE_ENABLE_MTLS,              this->mtls_required)) {
         ctrlm_sm_voice_mtls_enable_write(this->mtls_required);
     }
-    attr.get_rfc_value(JSON_ARRAY_NAME_VOICE_SAVE_LAST_UTTERANCE,        this->prefs.utterance_save, ctrlm_is_production_build() ? CTRLM_JSON_ARRAY_INDEX_PRD : CTRLM_JSON_ARRAY_INDEX_DEV);
-    attr.get_rfc_value(JSON_INT_NAME_VOICE_UTTERANCE_FILE_QTY_MAX,       this->prefs.utterance_file_qty_max, 1, 100000);
-    attr.get_rfc_value(JSON_INT_NAME_VOICE_UTTERANCE_FILE_SIZE_MAX,      this->prefs.utterance_file_size_max, 4 * 1024);
-    attr.get_rfc_value(JSON_STR_NAME_VOICE_UTTERANCE_PATH,               this->prefs.utterance_path);
     attr.get_rfc_value(JSON_INT_NAME_VOICE_FFV_LEADING_SAMPLES,          this->prefs.ffv_leading_samples, 0);
     attr.get_rfc_value(JSON_STR_NAME_VOICE_APP_ID_HTTP,                  this->prefs.app_id_http);
     attr.get_rfc_value(JSON_STR_NAME_VOICE_APP_ID_WS,                    this->prefs.app_id_ws);
@@ -3735,6 +3731,31 @@ void ctrlm_voice_t::voice_rfc_retrieved_handler(const ctrlm_rfc_attr_t& attr) {
        attr.get_rfc_value(JSON_BOOL_NAME_VOICE_AUDIO_DUCKING_BEEP, this->audio_ducking_beep_enabled)) {
         ctrlm_voice_audio_settings_t audio_settings = {this->audio_mode, this->audio_timing, this->audio_confidence_threshold, this->audio_ducking_type, this->audio_ducking_level, this->audio_ducking_beep_enabled};
         this->set_audio_mode(&audio_settings);
+    }
+
+    // All attributes that need capture configuration to be set
+    if(attr.get_rfc_value(JSON_ARRAY_NAME_VOICE_SAVE_LAST_UTTERANCE,   this->prefs.utterance_save, ctrlm_is_production_build() ? CTRLM_JSON_ARRAY_INDEX_PRD : CTRLM_JSON_ARRAY_INDEX_DEV) |
+       attr.get_rfc_value(JSON_INT_NAME_VOICE_UTTERANCE_FILE_QTY_MAX,  this->prefs.utterance_file_qty_max, 1, 100000) |
+       attr.get_rfc_value(JSON_INT_NAME_VOICE_UTTERANCE_FILE_SIZE_MAX, this->prefs.utterance_file_size_max, 4 * 1024) |
+       attr.get_rfc_value(JSON_STR_NAME_VOICE_UTTERANCE_PATH,          this->prefs.utterance_path)) {
+        xrsr_capture_config_t capture_config = {
+           .delete_files  = !this->prefs.utterance_save,
+           .enable        = this->prefs.utterance_save,
+           .file_qty_max  = (uint32_t)this->prefs.utterance_file_qty_max,
+           .file_size_max = (uint32_t)this->prefs.utterance_file_size_max,
+           .dir_path      = this->prefs.utterance_path.c_str()
+        };
+
+        int ind = -1;
+        errno_t safec_rc = strcmp_s(JSON_STR_VALUE_VOICE_UTTERANCE_PATH, strlen(JSON_STR_VALUE_VOICE_UTTERANCE_PATH), capture_config.dir_path, &ind);
+        ERR_CHK(safec_rc);
+        if((safec_rc == EOK) && (!ind)) {
+           capture_config.dir_path = "/opt/logs"; // Default value specifies a file, but now it needs to be a directory
+        }
+
+        if(!xrsr_capture_config_set(&capture_config)) {
+            LOG_ERROR("%s: unable to set capture config\n", __FUNCTION__);
+        }
     }
 
     // All attributes that need a re-route to apply
