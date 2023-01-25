@@ -155,15 +155,15 @@ typedef struct {
 } ctrlm_device_update_rf4ce_session_t;
 
 typedef struct {
-   gboolean interactive;
-   gboolean background;
-   gboolean load_immediately;
+   bool     interactive;
+   bool     background;
+   bool     load_immediately;
    guint8   percent_increment;
    guint32  request_timeout;
 } ctrlm_device_update_prefs_download_t;
 
 typedef struct {
-   gboolean interactive;
+   bool     interactive;
    guint32  time_after_inactive;
    guint8   before_hour;
 } ctrlm_device_update_prefs_load_t;
@@ -627,12 +627,13 @@ gboolean ctrlm_device_update_load_config(json_t *json_obj_device_update) {
 #define NONINTERACTIVE_DOWNLOAD_PATH JSON_OBJ_NAME_DEVICE_UPDATE_NON_INTERACTIVE JSON_PATH_SEPERATOR JSON_OBJ_NAME_DEVICE_UPDATE_NON_INTERACTIVE_DOWNLOAD JSON_PATH_SEPERATOR
 #define NONINTERACTIVE_LOAD_PATH JSON_OBJ_NAME_DEVICE_UPDATE_NON_INTERACTIVE JSON_PATH_SEPERATOR JSON_OBJ_NAME_DEVICE_UPDATE_NON_INTERACTIVE_LOAD JSON_PATH_SEPERATOR
 void ctrlm_device_update_rfc_values_retrieved(const ctrlm_rfc_attr_t& attr) {
-   if(attr.get_rfc_value(JSON_STR_NAME_DEVICE_UPDATE_DIR_ROOT, g_ctrlm_device_update.prefs.server_update_path) ||
-      attr.get_rfc_value(JSON_INT_NAME_DEVICE_UPDATE_CHECK_LOCATIONS, g_ctrlm_device_update.prefs.update_locations_valid)) {
+   if(attr.get_rfc_value(JSON_STR_NAME_DEVICE_UPDATE_DIR_ROOT, g_ctrlm_device_update.prefs.server_update_path)){
+      if(attr.get_rfc_value(JSON_INT_NAME_DEVICE_UPDATE_CHECK_LOCATIONS, g_ctrlm_device_update.prefs.update_locations_valid)) {
          if(g_ctrlm_device_update.prefs.update_locations_valid == DEVICE_UPDATE_CHECK_FILESYSTEM ||
             g_ctrlm_device_update.prefs.update_locations_valid == DEVICE_UPDATE_CHECK_BOTH) {
                // TODO check location
          }
+      }
    }
    attr.get_rfc_value(JSON_STR_NAME_DEVICE_UPDATE_DIR_TEMP, g_ctrlm_device_update.prefs.temp_file_path);
    if(attr.get_rfc_value(JSON_STR_NAME_DEVICE_UPDATE_XCONF_JSON_FILE_PATH, g_ctrlm_device_update.prefs.xconf_json_file_path)) {
