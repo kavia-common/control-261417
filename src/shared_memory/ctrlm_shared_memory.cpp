@@ -47,6 +47,7 @@ typedef struct {
    uint32_t invalid_hal_nvm;
    bool     sat_enabled;
    bool     mtls_enabled;
+   bool     secure_url_required;
 } ctrlm_shared_memory_t;
 
 typedef struct {
@@ -231,4 +232,20 @@ void ctrlm_sm_voice_mtls_enable_write(bool value) {
       return;
    }
    g_ctrlm_sm.mmap->mtls_enabled = value;
+}
+
+void ctrlm_sm_voice_secure_url_required_read(bool &value) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   value = g_ctrlm_sm.mmap->secure_url_required;
+}
+
+void ctrlm_sm_voice_secure_url_required_write(bool value) {
+   if(g_ctrlm_sm.mmap == NULL) {
+      LOG_ERROR("%s: mmap is invalid\n", __FUNCTION__);
+      return;
+   }
+   g_ctrlm_sm.mmap->secure_url_required = value;
 }

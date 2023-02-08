@@ -233,6 +233,7 @@
       "vrex_request_timeout"             :        30,
       "enable_sat"                       :      true,
       "enable_mtls"                      :     false,
+      "require_secure_url"               :     false,
       "sat_request_timeout"              :         5,
       "minimum_duration"                 :       300,
       "ffv_leading_samples"              :      1600,

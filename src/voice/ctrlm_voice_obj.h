@@ -648,6 +648,7 @@ public:
     char                     sat_token[XRSR_SAT_TOKEN_LEN_MAX];
     bool                     sat_token_required;
     bool                     mtls_required;
+    bool                     secure_url_required;
     bool                     mask_pii;
     bool                     ocsp_verify;
     ctrlm_voice_cert_t       device_cert;

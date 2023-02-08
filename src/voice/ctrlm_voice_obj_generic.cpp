@@ -189,6 +189,15 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
         }
 
         if(url->rfind("http", 0) == 0) {
+            if(url->rfind("https", 0) != 0) {
+                if(this->secure_url_required) {
+                    LOG_WARN("%s: deny insecure url <%s>\n", __FUNCTION__, url->c_str());
+                    continue;
+                } else {
+                    LOG_WARN("%s: accept insecure url <%s>\n", __FUNCTION__, url->c_str());
+                }
+            }
+
             xrsr_handlers_t handlers_xrsr = {0};
 
             if(!this->obj_http->get_handlers(&handlers_xrsr)) {
@@ -197,7 +206,6 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
                 if(std::string::npos == url->find("speech?")) {
                     url->append("speech?");
                 }
-
 
                 routes[i].src                     = src;
                 routes[i].dst_qty                 = 1;
@@ -220,6 +228,14 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
                 i++;
             }
         } else if(url->rfind("vrng", 0) == 0) {
+            if(url->rfind("vrngs", 0) != 0) {
+                if(this->secure_url_required) {
+                    LOG_WARN("%s: deny insecure url <%s>\n", __FUNCTION__, url->c_str());
+                    continue;
+                } else {
+                    LOG_WARN("%s: accept insecure url <%s>\n", __FUNCTION__, url->c_str());
+                }
+            }
             xrsr_handlers_t    handlers_xrsr = {0};
             int                translated_index = urls_translated.size();
 
@@ -246,6 +262,14 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
                 LOG_INFO("%s: url translation from %s to %s\n", __FUNCTION__, url->c_str(), urls_translated[translated_index].c_str());
             }
         } else if(url->rfind("aows", 0) == 0) { // Audio only with no server protocol layer over websocket
+            if(url->rfind("aowss", 0) != 0) {
+                if(this->secure_url_required) {
+                    LOG_WARN("%s: deny insecure url <%s>\n", __FUNCTION__, url->c_str());
+                    continue;
+                } else {
+                    LOG_WARN("%s: accept insecure url <%s>\n", __FUNCTION__, url->c_str());
+                }
+            }
             xrsr_handlers_t    handlers_xrsr = {0};
             int                translated_index = urls_translated.size();
 

@@ -44,6 +44,9 @@ void ctrlm_sm_voice_sat_enable_write(bool value);
 void ctrlm_sm_voice_mtls_enable_read(bool &value);
 void ctrlm_sm_voice_mtls_enable_write(bool value);
 
+void ctrlm_sm_voice_secure_url_required_read(bool &value);
+void ctrlm_sm_voice_secure_url_required_write(bool value);
+
 #ifdef __cplusplus
 }
 #endif

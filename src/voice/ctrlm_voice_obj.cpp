@@ -217,6 +217,7 @@ ctrlm_voice_t::ctrlm_voice_t() {
     this->confidence                = .0;
     this->sat_token_required        = JSON_BOOL_VALUE_VOICE_ENABLE_SAT;
     this->mtls_required             = JSON_BOOL_VALUE_VOICE_ENABLE_MTLS;
+    this->secure_url_required       = JSON_BOOL_VALUE_VOICE_REQUIRE_SECURE_URL;
 
     safec_rc = memset_s(this->sat_token, sizeof(this->sat_token), 0, sizeof(this->sat_token));
     ERR_CHK(safec_rc);
@@ -405,6 +406,7 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
         conf.config_value_get(JSON_INT_NAME_VOICE_TIME_THRESHOLD,               this->prefs.time_threshold);
         conf.config_value_get(JSON_BOOL_NAME_VOICE_ENABLE_SAT,                  this->sat_token_required);
         conf.config_value_get(JSON_BOOL_NAME_VOICE_ENABLE_MTLS,                 this->mtls_required);
+        conf.config_value_get(JSON_BOOL_NAME_VOICE_REQUIRE_SECURE_URL,          this->secure_url_required);
         conf.config_value_get(JSON_ARRAY_NAME_VOICE_SAVE_LAST_UTTERANCE,        this->prefs.utterance_save, ctrlm_is_production_build() ? CTRLM_JSON_ARRAY_INDEX_PRD : CTRLM_JSON_ARRAY_INDEX_DEV);
         conf.config_value_get(JSON_INT_NAME_VOICE_UTTERANCE_FILE_QTY_MAX,       this->prefs.utterance_file_qty_max, 1, 100000);
         conf.config_value_get(JSON_INT_NAME_VOICE_UTTERANCE_FILE_SIZE_MAX,      this->prefs.utterance_file_size_max, 4 * 1024);
@@ -486,6 +488,7 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
             #endif
             ctrlm_sm_voice_sat_enable_read(this->sat_token_required);
             ctrlm_sm_voice_mtls_enable_read(this->mtls_required);
+            ctrlm_sm_voice_secure_url_required_read(this->secure_url_required);
             ctrlm_db_voice_read_guide_language(this->prefs.guide_language);
             ctrlm_db_voice_read_aspect_ratio(this->prefs.aspect_ratio);
             ctrlm_db_voice_read_utterance_duration_min(this->prefs.utterance_duration_min);
@@ -3728,6 +3731,9 @@ void ctrlm_voice_t::voice_rfc_retrieved_handler(const ctrlm_rfc_attr_t& attr) {
     }
     if(attr.get_rfc_value(JSON_BOOL_NAME_VOICE_ENABLE_MTLS,              this->mtls_required)) {
         ctrlm_sm_voice_mtls_enable_write(this->mtls_required);
+    }
+    if(attr.get_rfc_value(JSON_BOOL_NAME_VOICE_REQUIRE_SECURE_URL,       this->secure_url_required)) {
+        ctrlm_sm_voice_secure_url_required_write(this->secure_url_required);
     }
     attr.get_rfc_value(JSON_INT_NAME_VOICE_FFV_LEADING_SAMPLES,          this->prefs.ffv_leading_samples, 0);
     attr.get_rfc_value(JSON_STR_NAME_VOICE_APP_ID_HTTP,                  this->prefs.app_id_http);
