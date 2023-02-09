@@ -5606,13 +5606,8 @@ void ctrlm_crash_recovery_check() {
 
 #ifdef CTRLM_NETWORK_HAS_HAL_NVM
    ctrlm_recovery_property_get(CTRLM_RECOVERY_INVALID_HAL_NVM, &invalid_hal_nvm);
-   // Clear invalid NVM flag
-   if(invalid_hal_nvm) {
-      invalid_hal_nvm = 0;
-      ctrlm_recovery_property_set(CTRLM_RECOVERY_INVALID_HAL_NVM, &invalid_hal_nvm);
-      invalid_hal_nvm = 1;
-   }
 #endif
+
    ctrlm_recovery_property_get(CTRLM_RECOVERY_INVALID_CTRLM_DB, &invalid_ctrlm_db);
    // Clear invalid DB flag
    if(invalid_ctrlm_db) {
@@ -5638,6 +5633,11 @@ void ctrlm_crash_recovery_check() {
                itr.second->recovery_set(CTRLM_RECOVERY_TYPE_RESET);
             }
          }
+#ifdef CTRLM_NETWORK_HAS_HAL_NVM
+         //Clear invalid NVM flag 
+         invalid_hal_nvm = 0;
+         ctrlm_recovery_property_set(CTRLM_RECOVERY_INVALID_HAL_NVM, &invalid_hal_nvm);
+#endif
       }
       // Set crash back to 0
       crash_count = 0;
