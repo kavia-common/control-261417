@@ -224,6 +224,11 @@
       "command_blackout_time"            :        30,
       "wss_logging"                      :     false
    },
+   "ir" : {
+      "enable_key_monitor_thread"        :     false,
+      "input_device_path"                : "",
+      "input_device_name"                : ""
+   },
    "voice" : {
       "enable"                           :      true,
       "url_vrex"                         : "",

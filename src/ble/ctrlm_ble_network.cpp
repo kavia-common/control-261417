@@ -60,6 +60,8 @@ typedef struct {
    guint upgrade_pause_timer_tag;
 } ctrlm_ble_network_t;
 
+static ctrlm_ble_network_t g_ctrlm_ble_network;
+
 static const vector<ctrlm_key_code_t> ctrlm_ble_ir_key_names {
    CTRLM_KEY_CODE_POWER_TOGGLE, 
    CTRLM_KEY_CODE_VOL_UP, 
@@ -67,8 +69,6 @@ static const vector<ctrlm_key_code_t> ctrlm_ble_ir_key_names {
    CTRLM_KEY_CODE_MUTE, 
    CTRLM_KEY_CODE_INPUT_SELECT
 };
-
-static ctrlm_ble_network_t g_ctrlm_ble_network;
 
 
 static gboolean ctrlm_ble_upgrade_controllers(gpointer user_data);
@@ -162,7 +162,6 @@ static class ctrlm_ble_network_factory_obj_t {
 ctrlm_obj_network_ble_t::ctrlm_obj_network_ble_t(ctrlm_network_type_t type, ctrlm_network_id_t id, const char *name, gboolean mask_key_codes, json_t *json_obj_net, GThread *original_thread) :
    ctrlm_obj_network_t(type, id, name, mask_key_codes, original_thread),
    last_rcu_unpair_metrics_(*this),
-   ir_controller_(*this),
    ir_rf_database_(false) // remotes with both TV & AVR codes, AVR code is favored in the power toggle spot
 {
    LOG_INFO("ctrlm_obj_network_ble_t constructor - Type (%u) Id (%u) Name (%s)\n", type_, id_, name_.c_str());
@@ -357,10 +356,6 @@ void ctrlm_obj_network_ble_t::hal_init_complete()
    // Get the controllers from DB
    controllers_load();
 
-   LOG_INFO("%s: Creating database for IR controller 0x%X in case it doesn't already exist.\n", __FUNCTION__, ir_controller_.controller_id_get());
-   ctrlm_db_ble_controller_create(network_id_get(), ir_controller_.controller_id_get());
-   ir_controller_.db_store();
-   
    // The controller list reported by the HAL is the source of truth
    if (hal_api_get_devices_) {
       vector<unsigned long long> hal_devices;
@@ -383,7 +378,6 @@ void ctrlm_obj_network_ble_t::hal_init_complete()
    LOG_INFO("%s: ====================================================================\n", __FUNCTION__);
    LOG_INFO("%s:                         %u Bound Controllers\n",    __FUNCTION__, controllers_.size());
    LOG_INFO("%s: ====================================================================\n", __FUNCTION__);
-   ir_controller_.print_status();
    for(auto it = controllers_.begin(); it != controllers_.end(); it++) {
       it->second->print_status();
    }
@@ -1081,13 +1075,15 @@ void ctrlm_obj_network_ble_t::req_process_get_last_keypress(void *data, int size
             lastKeypressControllerID = controller.first;
          }
       }
-      if (ir_controller_.last_key_time_get() > lastKeypressTime) {
+      ctrlm_ir_last_keypress_t ir_last_keypress;
+      ctrlm_main_ir_last_keypress_get(&ir_last_keypress);
+      if (ir_last_keypress.last_key_time > lastKeypressTime) {
          // last keypress is from the IR controller
          dqm->params->controller_id    = -1;
-         dqm->params->source_key_code  = ir_controller_.last_key_code_get();
-         dqm->params->timestamp        = ir_controller_.last_key_time_get() * 1000LL; //Not sure why its converted to long long, but I'm staying consistent with rf4ce
+         dqm->params->source_key_code  = ir_last_keypress.last_key_code;
+         dqm->params->timestamp        = ir_last_keypress.last_key_time * 1000LL; //Not sure why its converted to long long, but I'm staying consistent with rf4ce
          
-         errno_t safec_rc = strncpy_s(dqm->params->source_name, sizeof(dqm->params->source_name), ir_controller_.controller_type_str_get().c_str(), CTRLM_MAIN_SOURCE_NAME_MAX_LENGTH - 1);
+         errno_t safec_rc = strncpy_s(dqm->params->source_name, sizeof(dqm->params->source_name), ctrlm_main_ir_controller_name_get().c_str(), CTRLM_MAIN_SOURCE_NAME_MAX_LENGTH - 1);
          ERR_CHK(safec_rc);
          dqm->params->source_name[CTRLM_MAIN_SOURCE_NAME_MAX_LENGTH - 1] = '\0';
          dqm->params->source_type = IARM_BUS_IRMGR_KEYSRC_IR;
@@ -1844,14 +1840,7 @@ void ctrlm_obj_network_ble_t::ind_process_keypress(void *data, int size) {
 
    ctrlm_controller_id_t controller_id;
 
-   if (dqm->ieee_address == 0) {
-      //keypress coming from IR remote
-      LOG_INFO("%s: %s - code = <%d> (%s key), status = <%s>\n", __FUNCTION__, ir_controller_.controller_type_str_get().c_str(),
-            mask_key_codes_get() ? -1 : dqm->event.code, ctrlm_ble_key_code_str(dqm->event.code, mask_key_codes_get()), ctrlm_key_status_str(key_status));
-
-      ir_controller_.process_event_key(key_status, dqm->event.code);
-
-   } else if (true == getControllerId(dqm->ieee_address, &controller_id)) {
+   if (true == getControllerId(dqm->ieee_address, &controller_id)) {
       ctrlm_obj_controller_ble_t *controller = controllers_[controller_id];
 
       LOG_INFO("%s: %s - MAC Address <%s>, code = <%d> (%s key), status = <%s>\n", __FUNCTION__, controller->controller_type_str_get().c_str(), 
@@ -2162,22 +2151,15 @@ void ctrlm_obj_network_ble_t::controllers_load() {
    ctrlm_db_ble_controllers_list(network_id, &controller_ids);
 
    for (auto &id : controller_ids) {
-      if (id == ir_controller_.controller_id_get()) {
-         LOG_INFO("%s: loading IR controller from database, ID = 0x%X\n", __PRETTY_FUNCTION__, id);
-         ir_controller_.db_load();
-      } else  {
-         ctrlm_obj_controller_ble_t *add_controller = new ctrlm_obj_controller_ble_t(id, *this, 0, CTRLM_BLE_RESULT_VALIDATION_SUCCESS);
-         add_controller->db_load();
-         if (add_controller->getName().find("IR Device") != std::string::npos && add_controller->controller_id_get() != CTRLM_MAIN_CONTROLLER_ID_IR) {
-            ir_controller_.last_key_code_set((uint16_t)add_controller->last_key_code_get());
-            ir_controller_.last_key_time_set((time_t)add_controller->last_key_time_get());
-            LOG_WARN("%s: deleting legacy IR controller object\n", __PRETTY_FUNCTION__);
-            add_controller->db_destroy();
-            delete add_controller;
-         } else {
-            LOG_INFO("%s: adding BLE controller with ID = 0x%X\n", __PRETTY_FUNCTION__, id);
-            controllers_[id] = add_controller;
-         }
+      ctrlm_obj_controller_ble_t *add_controller = new ctrlm_obj_controller_ble_t(id, *this, 0, CTRLM_BLE_RESULT_VALIDATION_SUCCESS);
+      add_controller->db_load();
+      if (add_controller->getName().find("IR Device") != std::string::npos) {
+         LOG_WARN("%s: deleting legacy IR controller object\n", __PRETTY_FUNCTION__);
+         add_controller->db_destroy();
+         delete add_controller;
+      } else {
+         LOG_INFO("%s: adding BLE controller with ID = 0x%X\n", __PRETTY_FUNCTION__, id);
+         controllers_[id] = add_controller;
       }
    }
 }

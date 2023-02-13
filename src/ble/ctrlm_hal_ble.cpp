@@ -35,7 +35,6 @@
 #include <dirent.h>
 
 #include <gio/gunixfdlist.h>
-#include <glib/gstdio.h>
 #include <libevdev-1.0/libevdev/libevdev.h>
 #include "ctrlm_ble_utils.h"
 #include "ctrlm_hal_ble.h"
@@ -44,6 +43,7 @@
 #include "../ctrlm_utils.h"
 #include "../json_config.h"
 #include "ctrlm_ble_network.h"
+#include <xr_mq.h>
 
 using namespace std;
 
@@ -64,7 +64,6 @@ using namespace std;
 #define CTRLM_HAL_BLE_SKY_RCU_DBUS_GET_PROPERTIES           "org.freedesktop.DBus.Properties.Get"
 
 #define CODE_VOICE_KEY      66
-#define KEY_INPUT_DEVICE_FILE_IR     "/dev/input/event0"
 #define KEY_INPUT_DEVICE_BASE_DIR    "/dev/input/"
 #define KEY_INPUT_DEVICE_BASE_FILE   "event"
 
@@ -143,14 +142,9 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_HandleDeepsleep(ctrlm_hal_ble_Handle
 
 static ctrlm_hal_result_t ctrlm_hal_ble_req_Terminate(void);
 
-
 // -----------------------------------
 // Utility functions
 // -----------------------------------
-static void ctrlm_hal_ble_UnitTestSkyIarm() __attribute__((unused));
-
-static void ctrlm_hal_ble_queue_msg_destroy(gpointer msg);
-
 static ctrlm_hal_result_t ctrlm_hal_ble_dbusSendMethodCall (GDBusProxy         *gdbus_proxy,
                                                             const char*         apcMethod,
                                                             GVariant           *params,
@@ -173,6 +167,24 @@ static ctrlm_hal_result_t ctrlm_hal_ble_SetDbusProperty(GDBusProxy   *gdbus_prox
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Structs and Globals
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+typedef enum {
+    CTRLM_BLE_KEY_QUEUE_MSG_TYPE_DEVICE_ADDED,
+    CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TICKLE,
+    CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TERMINATE
+} ctrlm_ble_key_queue_msg_type_t;
+
+typedef struct {
+   ctrlm_ble_key_queue_msg_type_t type;
+} ctrlm_ble_key_queue_msg_header_t;
+typedef struct {
+    ctrlm_ble_key_queue_msg_header_t    header;
+    ctrlm_hal_thread_monitor_response_t *response;
+} ctrlm_ble_key_thread_monitor_msg_t;
+
+#define CTRLM_BLE_KEY_MSG_QUEUE_MSG_MAX         (10)
+#define CTRLM_BLE_KEY_MSG_QUEUE_MSG_SIZE_MAX    (sizeof(ctrlm_ble_key_thread_monitor_msg_t))
+
 
 /// @brief keymapping for USB Keyboard usage page 0x07.  Index is the keyboard
 /// code sent from the remote, and the value is the linux code
@@ -210,7 +222,6 @@ class rcu_metadata_t {
 
         GDBusProxy *gdbus_proxy_device_ifce;
         GDBusProxy *gdbus_proxy_upgrade_ifce;
-        string      input_device_filename;
         int         input_device_fd;
         int         device_minor_id;
 };
@@ -223,11 +234,8 @@ class ctrlm_hal_ble_global_t{
             gdbus_proxy_controller_ifce     = NULL;
             gdbus_proxy_controller_props    = NULL;
 
-            key_thread_id       = NULL;
-            key_thread_queue    = NULL;
-
-            g_atomic_int_set(&running, 0);
-            g_mutex_init(&mutex_metadata);
+            key_thread.running  = false;
+            key_thread_msgq     = XR_MQ_INVALID;
         }
         ~ctrlm_hal_ble_global_t() {
             if (NULL != gdbus_proxy_controller_ifce) {
@@ -239,11 +247,14 @@ class ctrlm_hal_ble_global_t{
                 gdbus_proxy_controller_props = NULL;
             }
             LOG_INFO ("%s: waiting for HAL threads to exit...\n", __FUNCTION__);
-            g_atomic_int_set(&running, 0);
-            if (NULL != key_thread_id) {
-                g_thread_join(key_thread_id);
-                key_thread_id = NULL;
+
+            if (key_thread.running) {
+                ctrlm_ble_key_queue_msg_header_t msg;
+                msg.type = CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TERMINATE;
+                ctrlm_utils_queue_msg_push(key_thread_msgq, (const char *)&msg, sizeof(msg));
+                ctrlm_utils_thread_join(&key_thread, 2);
             }
+            ctrlm_utils_message_queue_close(&key_thread_msgq);
 
             for (auto it = rcu_metadata.begin(); it != rcu_metadata.end(); it++) {
                 if (it->second.input_device_fd >= 0) {
@@ -258,7 +269,7 @@ class ctrlm_hal_ble_global_t{
             }
             rcu_metadata.clear();
 
-            g_mutex_clear(&mutex_metadata);
+            pthread_mutex_destroy(&rcu_metadata_mutex);
         }
 
         GDBusProxy* getDbusDeviceIfceProxy (unsigned long long ieee_address) {
@@ -278,24 +289,16 @@ class ctrlm_hal_ble_global_t{
             }
         }
 
-
-        bool is_running() {
-            return (g_atomic_int_get(&running) == 1) ? true : false;
-        }
-        void set_running(bool r) {
-            g_atomic_int_set(&running, r ? 1 : 0);
-        }
-
         ctrlm_hal_ble_main_init_t main_init;
 
-        volatile int    running;
-        GDBusProxy     *gdbus_proxy_controller_ifce;
-        GDBusProxy     *gdbus_proxy_controller_props;
+        GDBusProxy *    gdbus_proxy_controller_ifce;
+        GDBusProxy *    gdbus_proxy_controller_props;
 
-        GThread        *key_thread_id;
-        GAsyncQueue    *key_thread_queue;
+        ctrlm_thread_t  key_thread;
+        xr_mq_t         key_thread_msgq;
+        sem_t           key_thread_sem;
 
-        GMutex          mutex_metadata;
+        pthread_mutex_t rcu_metadata_mutex;
 
         std::map <unsigned long long, rcu_metadata_t> rcu_metadata;    // indexed with ieee_address of the RCU
 };
@@ -307,19 +310,6 @@ typedef struct {
    int                        fd;
    sem_t                      semaphore;
 } ctrlm_hal_ble_ReadVoiceSocket_params_t;
-
-typedef enum {
-    CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TICKLE
-} ctrlm_ble_key_queue_msg_type_t;
-
-typedef struct {
-   ctrlm_ble_key_queue_msg_type_t type;
-} ctrlm_ble_key_queue_msg_header_t;
-
-typedef struct {
-    ctrlm_ble_key_queue_msg_header_t    header;
-    ctrlm_hal_thread_monitor_response_t *response;
-} ctrlm_ble_key_thread_monitor_msg_t;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Function Definitions
@@ -437,10 +427,6 @@ void *ctrlm_hal_ble_main(ctrlm_hal_ble_main_init_t *main_init_)
     g_ctrlm_hal_ble = new ctrlm_hal_ble_global_t();
 
     ctrlm_hal_ble_DaemonInit();
-    g_ctrlm_hal_ble->set_running(true);
-
-    // initialize the IR input device
-    g_ctrlm_hal_ble->rcu_metadata[0].input_device_filename = KEY_INPUT_DEVICE_FILE_IR;
 
     safec_rc = memcpy_s(&g_ctrlm_hal_ble->main_init, sizeof(ctrlm_hal_ble_main_init_t), main_init_, sizeof(ctrlm_hal_ble_main_init_t));
     ERR_CHK(safec_rc);
@@ -490,7 +476,7 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_HandleDeepsleep(ctrlm_hal_ble_Handle
     ctrlm_hal_result_t ret = CTRLM_HAL_RESULT_SUCCESS;
 
     if (params.waking_up) {
-        g_mutex_lock(&g_ctrlm_hal_ble->mutex_metadata);
+        pthread_mutex_lock(&g_ctrlm_hal_ble->rcu_metadata_mutex);
         for (auto it = g_ctrlm_hal_ble->rcu_metadata.begin(); it != g_ctrlm_hal_ble->rcu_metadata.end(); it++) {
             if (it->second.input_device_fd >= 0) {
                 LOG_INFO ("%s: Closing key input device for RCU <0x%llX> so key monitor thread can reopen...\n", __FUNCTION__, it->first);
@@ -498,7 +484,7 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_HandleDeepsleep(ctrlm_hal_ble_Handle
                 it->second.input_device_fd = -1;
             }
         }
-        g_mutex_unlock(&g_ctrlm_hal_ble->mutex_metadata);
+        pthread_mutex_unlock(&g_ctrlm_hal_ble->rcu_metadata_mutex);
     }
     return ret;
 }
@@ -534,7 +520,7 @@ static void ctrlm_hal_ble_DBusOnPropertyChangedCB ( GDBusProxy *proxy,
             ctrlm_hal_ble_ParseVariantToRcuProperty(prop, value, rcu_status);
 
             if (CTRLM_HAL_BLE_PROPERTY_CONNECTED == rcu_status.property_updated && true == rcu_status.rcu_data.connected) {
-                g_mutex_lock(&g_ctrlm_hal_ble->mutex_metadata);
+                pthread_mutex_lock(&g_ctrlm_hal_ble->rcu_metadata_mutex);
                 if (g_ctrlm_hal_ble->rcu_metadata.end() != g_ctrlm_hal_ble->rcu_metadata.find(rcu_status.rcu_data.ieee_address)) {
                     if (g_ctrlm_hal_ble->rcu_metadata[rcu_status.rcu_data.ieee_address].input_device_fd >= 0) {
                         LOG_INFO ("%s: RCU <0x%llX> RE-CONNECTED, closing key input device so key monitor thread can reopen...\n", __FUNCTION__, rcu_status.rcu_data.ieee_address);
@@ -542,7 +528,13 @@ static void ctrlm_hal_ble_DBusOnPropertyChangedCB ( GDBusProxy *proxy,
                         g_ctrlm_hal_ble->rcu_metadata[rcu_status.rcu_data.ieee_address].input_device_fd = -1;
                     }
                 }
-                g_mutex_unlock(&g_ctrlm_hal_ble->mutex_metadata);
+                pthread_mutex_unlock(&g_ctrlm_hal_ble->rcu_metadata_mutex);
+
+                if (g_ctrlm_hal_ble->key_thread.running) {
+                    ctrlm_ble_key_queue_msg_header_t msg;
+                    msg.type = CTRLM_BLE_KEY_QUEUE_MSG_TYPE_DEVICE_ADDED;
+                    ctrlm_utils_queue_msg_push(g_ctrlm_hal_ble->key_thread_msgq, (const char *)&msg, sizeof(msg));
+                }
             }
 
             if (NULL != g_ctrlm_hal_ble->main_init.ind_status && CTRLM_HAL_BLE_PROPERTY_UNKNOWN != rcu_status.property_updated) {
@@ -597,6 +589,12 @@ static void ctrlm_hal_ble_DBusOnSignalReceivedCB (  GDBusProxy *proxy,
                     if (CTRLM_HAL_RESULT_SUCCESS != g_ctrlm_hal_ble->main_init.ind_paired(g_ctrlm_hal_ble->main_init.network_id, &params)) {
                         LOG_ERROR("%s: RCU paired indication failed\n", __FUNCTION__);
                     }
+                }
+
+                if (g_ctrlm_hal_ble->key_thread.running) {
+                    ctrlm_ble_key_queue_msg_header_t msg;
+                    msg.type = CTRLM_BLE_KEY_QUEUE_MSG_TYPE_DEVICE_ADDED;
+                    ctrlm_utils_queue_msg_push(g_ctrlm_hal_ble->key_thread_msgq, (const char *)&msg, sizeof(msg));
                 }
             } else {
                 LOG_ERROR("%s: Failed to setup HAL metadata for device: 0x%llX, not sending indication up to network\n", __FUNCTION__,ieee_address);
@@ -653,11 +651,29 @@ static void ctrlm_hal_ble_DBusOnSignalReceivedCB (  GDBusProxy *proxy,
 ctrlm_hal_result_t ctrlm_hal_ble_req_StartThreads()
 {
     // Create an asynchronous queue to receive incoming messages
-    g_ctrlm_hal_ble->key_thread_queue = g_async_queue_new_full(ctrlm_hal_ble_queue_msg_destroy);
+    if (false == ctrlm_utils_message_queue_open(&g_ctrlm_hal_ble->key_thread_msgq, CTRLM_BLE_KEY_MSG_QUEUE_MSG_MAX, CTRLM_BLE_KEY_MSG_QUEUE_MSG_SIZE_MAX)) {
+        LOG_ERROR("%s: failed to create message queue to key monitor thread\n", __FUNCTION__);
+        return CTRLM_HAL_RESULT_ERROR;
+    }
+   
+    if (pthread_mutex_init(&g_ctrlm_hal_ble->rcu_metadata_mutex, NULL)) {
+        LOG_ERROR("%s: failed to init mutex for rcu metadata\n", __FUNCTION__);
+        return CTRLM_HAL_RESULT_ERROR;
+    }
 
     // Start key monitor thread.  This has to occur after the network as already added all the controllers
     // because this thread will indicate up the device node ID when it finds it.
-    g_ctrlm_hal_ble->key_thread_id = g_thread_new("CTRLM_HAL_BLE_KeyMonitor", (void* (*)(void*))ctrlm_hal_ble_KeyMonitorThread, g_ctrlm_hal_ble);
+    g_ctrlm_hal_ble->key_thread.name = "ctrlm_ble_key_mon";
+    sem_init(&g_ctrlm_hal_ble->key_thread_sem, 0, 0);
+    if (false == ctrlm_utils_thread_create(&g_ctrlm_hal_ble->key_thread, ctrlm_hal_ble_KeyMonitorThread, g_ctrlm_hal_ble)) {
+        sem_destroy(&g_ctrlm_hal_ble->key_thread_sem);
+        return CTRLM_HAL_RESULT_ERROR;
+    }
+    // Block until initialization is complete or a timeout occurs
+    LOG_INFO("%s: Waiting for %s thread initialization...\n", __FUNCTION__, g_ctrlm_hal_ble->key_thread.name);
+    sem_wait(&g_ctrlm_hal_ble->key_thread_sem);
+    sem_destroy(&g_ctrlm_hal_ble->key_thread_sem);
+
     return CTRLM_HAL_RESULT_SUCCESS;
 }
 
@@ -677,20 +693,13 @@ ctrlm_hal_result_t ctrlm_hal_ble_req_PropertySet(ctrlm_hal_network_property_t pr
     if (property == CTRLM_HAL_NETWORK_PROPERTY_THREAD_MONITOR) {
         LOG_DEBUG("%s: ctrlm checks whether we are still alive\n", __FUNCTION__);
 
-        if (g_ctrlm_hal_ble->key_thread_queue != NULL) {
-            ctrlm_ble_key_thread_monitor_msg_t *msg = (ctrlm_ble_key_thread_monitor_msg_t *)g_malloc(sizeof(ctrlm_ble_key_thread_monitor_msg_t));
-            if(NULL == msg) {
-                LOG_FATAL("%s: Out of memory\n", __FUNCTION__);
-                return CTRLM_HAL_RESULT_ERROR_OUT_OF_MEMORY;
-            }
-            msg->header.type = CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TICKLE;
-            msg->response = ((ctrlm_hal_network_property_thread_monitor_t *)value)->response;
-            g_async_queue_push(g_ctrlm_hal_ble->key_thread_queue, msg);
-            return CTRLM_HAL_RESULT_SUCCESS;
-        } else {
-            LOG_WARN("%s: key_thread_queue is not yet created\n", __FUNCTION__);
+        ctrlm_ble_key_thread_monitor_msg_t msg;
+        msg.header.type = CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TICKLE;
+        msg.response = ((ctrlm_hal_network_property_thread_monitor_t *)value)->response;
+        if (false == ctrlm_utils_queue_msg_push(g_ctrlm_hal_ble->key_thread_msgq, (const char *)&msg, sizeof(msg))) {
             return CTRLM_HAL_RESULT_ERROR;
         }
+        return CTRLM_HAL_RESULT_SUCCESS;
     }
     return CTRLM_HAL_RESULT_ERROR_INVALID_PARAMS;
 }
@@ -1128,7 +1137,8 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_FwUpgrade(ctrlm_hal_ble_FwUpgrade_pa
     ctrlm_hal_result_t ret = CTRLM_HAL_RESULT_SUCCESS;
 
     int fd = -1;
-    fd = g_open (params.file_path.c_str(), O_CLOEXEC | O_RDONLY, 0);
+
+    fd = open(params.file_path.c_str(), O_CLOEXEC|O_RDONLY);
     if (fd < 0) {
         LOG_ERROR("%s: Error opening %s\n", __FUNCTION__, params.file_path.c_str());
         ret = CTRLM_HAL_RESULT_ERROR_INVALID_PARAMS;
@@ -1424,43 +1434,6 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_WriteAdvertisingConfig(ctrlm_hal_ble
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // BEGIN - Utility Function Definitions
 // -------------------------------------------------------------------------------------------------------------
-
-void ctrlm_hal_ble_queue_msg_destroy(gpointer msg) {
-   if(msg) {
-      LOG_DEBUG("%s: Free %p\n", __FUNCTION__, msg);
-      g_free(msg);
-   }
-}
-
-void ctrlm_hal_ble_UnitTestSkyIarm()
-{
-    unsigned long long rcuMacAddr = 0xE80FC80F5258;
-    // ctrlm_hal_ble_req_StartDiscovery(5000);
-    // {
-    //     ctrlm_hal_ble_IRClear_params_t params;
-    //     params.ieee_address = rcuMacAddr;
-    //     ctrlm_hal_ble_req_IRClear(params);
-    // }
-    // {
-    //     ctrlm_hal_ble_IRSetCode_params_t params;
-    //     params.ieee_address = rcuMacAddr;
-    //     params.type = CTRLM_IR_DEVICE_TV;
-    //     params.code = 10647;
-    //     ctrlm_hal_ble_req_IRSetCode(params);
-    // }
-    {
-        ctrlm_hal_ble_StartAudioStream_params_t params;
-        params.ieee_address = rcuMacAddr;
-        params.encoding = CTRLM_HAL_BLE_ENCODING_PCM;
-        ctrlm_hal_ble_req_StartAudioStream(&params);
-    }
-    g_usleep(5 * 1000000);
-    {
-        ctrlm_hal_ble_StopAudioStream_params_t params;
-        params.ieee_address = rcuMacAddr;
-        ctrlm_hal_ble_req_StopAudioStream(params);
-    }
-}
 
 static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *value, ctrlm_hal_ble_RcuStatusData_t &rcu_status)
 {
@@ -1829,10 +1802,10 @@ static bool ctrlm_hal_ble_HandleAddedDevice(unsigned long long ieee_address) {
     if (true == ctrlm_hal_ble_SetupDeviceDbusProxy(ieee_address, &gdbus_proxy_device)) {
         if (true == ctrlm_hal_ble_SetupUpgradeDbusProxy(ieee_address, &gdbus_proxy_upgrade)) {
             LOG_DEBUG ("%s: creating metadata for RCU 0x%llX\n", __FUNCTION__, ieee_address);
-            g_mutex_lock(&g_ctrlm_hal_ble->mutex_metadata);
+            pthread_mutex_lock(&g_ctrlm_hal_ble->rcu_metadata_mutex);
             g_ctrlm_hal_ble->rcu_metadata[ieee_address].gdbus_proxy_device_ifce = gdbus_proxy_device;
             g_ctrlm_hal_ble->rcu_metadata[ieee_address].gdbus_proxy_upgrade_ifce = gdbus_proxy_upgrade;
-            g_mutex_unlock(&g_ctrlm_hal_ble->mutex_metadata);
+            pthread_mutex_unlock(&g_ctrlm_hal_ble->rcu_metadata_mutex);
             result = true;
         }
     } 
@@ -1849,7 +1822,7 @@ static bool ctrlm_hal_ble_HandleAddedDevice(unsigned long long ieee_address) {
 }
 static void ctrlm_hal_ble_HandleRemovedDevice(unsigned long long ieee_address) {
     if (g_ctrlm_hal_ble->rcu_metadata.end() != g_ctrlm_hal_ble->rcu_metadata.find(ieee_address)) {
-        g_mutex_lock(&g_ctrlm_hal_ble->mutex_metadata);
+        pthread_mutex_lock(&g_ctrlm_hal_ble->rcu_metadata_mutex);
         LOG_DEBUG ("%s: erasing metadata for RCU 0x%llX\n", __FUNCTION__, ieee_address);
 
         if (g_ctrlm_hal_ble->rcu_metadata[ieee_address].input_device_fd >= 0) {
@@ -1862,7 +1835,7 @@ static void ctrlm_hal_ble_HandleRemovedDevice(unsigned long long ieee_address) {
             g_object_unref(g_ctrlm_hal_ble->rcu_metadata[ieee_address].gdbus_proxy_upgrade_ifce);
         }
         g_ctrlm_hal_ble->rcu_metadata.erase(ieee_address);
-        g_mutex_unlock(&g_ctrlm_hal_ble->mutex_metadata);
+        pthread_mutex_unlock(&g_ctrlm_hal_ble->rcu_metadata_mutex);
     }
 }
 
@@ -1954,7 +1927,8 @@ static int ctrlm_hal_ble_OpenKeyInputDevice(unsigned long long ieee_address)
                     if (rc < 0) {
                         LOG_ERROR("%s: Failed to init libevdev (%s)\n", __FUNCTION__, strerror(-rc));   //on failure, rc is negative errno
                     } else {
-                        LOG_DEBUG("%s: Input device <%s> name: <%s> ID: bus %#x vendor %#x product %#x, phys = <%s>, unique = <%s>\n", __FUNCTION__,keyInputFilename.c_str(),libevdev_get_name(evdev),libevdev_get_id_bustype(evdev),libevdev_get_id_vendor(evdev),libevdev_get_id_product(evdev),libevdev_get_phys(evdev),libevdev_get_uniq(evdev));
+                        LOG_DEBUG("%s: Input device <%s> name: <%s> ID: bus %#x vendor %#x product %#x, phys = <%s>, unique = <%s>\n", __FUNCTION__,keyInputFilename.c_str(),
+                            libevdev_get_name(evdev),libevdev_get_id_bustype(evdev),libevdev_get_id_vendor(evdev),libevdev_get_id_product(evdev),libevdev_get_phys(evdev),libevdev_get_uniq(evdev));
                         unsigned long long evdev_macaddr = ctrlm_convert_mac_string_to_long(libevdev_get_uniq(evdev));
                         if (evdev_macaddr == ieee_address) {
                             LOG_INFO("%s, %d: Input Dev Node (%s) for device (0x%llX) FOUND, returning file descriptor: <%d>\n", 
@@ -1997,48 +1971,45 @@ static int ctrlm_hal_ble_HandleKeypress(struct input_event *event, unsigned long
     if (event->code == 0) {
         return 0;
     }
-    // if macAddr == 0, that means this keypress is coming from the IR input device, so don't try to trigger a voice session
-    if (macAddr != 0) {
-        switch (event->code) {
-            case CODE_VOICE_KEY:
-                if (1 == event->value) {
-                    LOG_INFO("%s: ------------------------------------------------------------------------\n", __FUNCTION__);
-                    LOG_INFO("%s: CODE_VOICE_KEY button PRESSED event for device: 0x%llX\n", __FUNCTION__, macAddr);
-                    LOG_INFO("%s: ------------------------------------------------------------------------\n", __FUNCTION__);
+    switch (event->code) {
+        case CODE_VOICE_KEY:
+            if (1 == event->value) {
+                LOG_INFO("%s: ------------------------------------------------------------------------\n", __FUNCTION__);
+                LOG_INFO("%s: CODE_VOICE_KEY button PRESSED event for device: 0x%llX\n", __FUNCTION__, macAddr);
+                LOG_INFO("%s: ------------------------------------------------------------------------\n", __FUNCTION__);
 
-                    if (NULL == g_ctrlm_hal_ble->main_init.req_voice_session_begin) {
-                        LOG_WARN("%s: req_voice_session_begin is NULL!!\n", __FUNCTION__);
-                    } else {
-                        ctrlm_hal_ble_ReqVoiceSession_params_t req_params;
-                        req_params.ieee_address = macAddr;
-                        // Send voice session begin request up to the BLE network
-                        if (CTRLM_HAL_RESULT_SUCCESS != g_ctrlm_hal_ble->main_init.req_voice_session_begin(g_ctrlm_hal_ble->main_init.network_id, &req_params)) {
-                            LOG_ERROR("%s: voice session begin request FAILED\n", __FUNCTION__);
-                        }
+                if (NULL == g_ctrlm_hal_ble->main_init.req_voice_session_begin) {
+                    LOG_WARN("%s: req_voice_session_begin is NULL!!\n", __FUNCTION__);
+                } else {
+                    ctrlm_hal_ble_ReqVoiceSession_params_t req_params;
+                    req_params.ieee_address = macAddr;
+                    // Send voice session begin request up to the BLE network
+                    if (CTRLM_HAL_RESULT_SUCCESS != g_ctrlm_hal_ble->main_init.req_voice_session_begin(g_ctrlm_hal_ble->main_init.network_id, &req_params)) {
+                        LOG_ERROR("%s: voice session begin request FAILED\n", __FUNCTION__);
                     }
                 }
-                else if (0 == event->value) {
-                    LOG_INFO("%s: ------------------------------------------------------------------------\n", __FUNCTION__);
-                    LOG_INFO("%s: CODE_VOICE_KEY button RELEASED event for device: 0x%llX\n", __FUNCTION__, macAddr);
-                    LOG_INFO("%s: ------------------------------------------------------------------------\n", __FUNCTION__);
+            }
+            else if (0 == event->value) {
+                LOG_INFO("%s: ------------------------------------------------------------------------\n", __FUNCTION__);
+                LOG_INFO("%s: CODE_VOICE_KEY button RELEASED event for device: 0x%llX\n", __FUNCTION__, macAddr);
+                LOG_INFO("%s: ------------------------------------------------------------------------\n", __FUNCTION__);
 
-                    if (NULL == g_ctrlm_hal_ble->main_init.req_voice_session_end) {
-                        LOG_WARN("%s: req_voice_session_end is NULL!!\n", __FUNCTION__);
-                    } else {
-                        ctrlm_hal_ble_ReqVoiceSession_params_t req_params;
-                        req_params.ieee_address = macAddr;
-                        // Send voice session begin request up to the BLE network
-                        if (CTRLM_HAL_RESULT_SUCCESS != g_ctrlm_hal_ble->main_init.req_voice_session_end(g_ctrlm_hal_ble->main_init.network_id, &req_params)) {
-                            LOG_ERROR("%s: voice session end request FAILED\n", __FUNCTION__);
-                        }
+                if (NULL == g_ctrlm_hal_ble->main_init.req_voice_session_end) {
+                    LOG_WARN("%s: req_voice_session_end is NULL!!\n", __FUNCTION__);
+                } else {
+                    ctrlm_hal_ble_ReqVoiceSession_params_t req_params;
+                    req_params.ieee_address = macAddr;
+                    // Send voice session begin request up to the BLE network
+                    if (CTRLM_HAL_RESULT_SUCCESS != g_ctrlm_hal_ble->main_init.req_voice_session_end(g_ctrlm_hal_ble->main_init.network_id, &req_params)) {
+                        LOG_ERROR("%s: voice session end request FAILED\n", __FUNCTION__);
                     }
                 }
-                else if (2 == event->value) {
-                    // This is the key repeat event sent while holding down the button
-                }
-                break;
-            default: break;
-        }
+            }
+            else if (2 == event->value) {
+                // This is the key repeat event sent while holding down the button
+            }
+            break;
+        default: break;
     }
 
     if (event->value >= 0 && event->value < 3) {
@@ -2053,44 +2024,18 @@ static int ctrlm_hal_ble_HandleKeypress(struct input_event *event, unsigned long
     return 0;
 }
 
-void keyMonitorThread_ReadMessageQueue()
-{
-    gpointer msg = g_async_queue_try_pop(g_ctrlm_hal_ble->key_thread_queue);
-    if (NULL != msg) {
-        ctrlm_ble_key_queue_msg_header_t *hdr = (ctrlm_ble_key_queue_msg_header_t *) msg;
-        switch(hdr->type) {
-            case CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TICKLE: {
-                LOG_DEBUG("%s: message type CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TICKLE\n", __FUNCTION__);
-                ctrlm_ble_key_thread_monitor_msg_t *thread_monitor_msg = (ctrlm_ble_key_thread_monitor_msg_t *) msg;
-                *thread_monitor_msg->response = CTRLM_HAL_THREAD_MONITOR_RESPONSE_ALIVE;
-                break;
-            }
-            default: {
-                LOG_DEBUG("%s: Unknown message type %u\n", __FUNCTION__, hdr->type);
-                break;
-            }
-        }
-        ctrlm_hal_ble_queue_msg_destroy(msg);
-    }
-}
-
-void keyMonitorThread_FindRcuInputDevices(ctrlm_hal_ble_global_t *metadata, std::map <unsigned long long, rcu_metadata_t> &rcu_metadata, fd_set &rfds, int &nfds)
+static void keyMonitorThread_FindRcuInputDevices(ctrlm_hal_ble_global_t *metadata, std::map <unsigned long long, rcu_metadata_t> &rcu_metadata, fd_set &rfds, int &nfds)
 {   
     // Since the metadata map can be updated outside this thread, we need to lock with a mutex and then make a copy.
     // But only after getting the fd and device minor ID which need to be written to the metadata.
     // Otherwise, removing/adding an entry to the map while iterating will invalidate the iterator
-    g_mutex_lock(&metadata->mutex_metadata);
+    pthread_mutex_lock(&metadata->rcu_metadata_mutex);
     for (auto it = metadata->rcu_metadata.begin(); it != metadata->rcu_metadata.end(); it++) {
         if (it->second.input_device_fd < 0) {
             // We have an rcu in the metadata without an input device opened.
             int input_device_fd = -1;
-            if (it->first == 0) {
-                //this is a special case for the IR input device
-                input_device_fd = open(it->second.input_device_filename.c_str(), O_RDONLY|O_NONBLOCK);
-            } else {
-                // Loop through the linux input device nodes to find the one corresponding to this ieee_address
-                input_device_fd = ctrlm_hal_ble_OpenKeyInputDevice(it->first);
-            }
+            // Loop through the linux input device nodes to find the one corresponding to this ieee_address
+            input_device_fd = ctrlm_hal_ble_OpenKeyInputDevice(it->first);
             if (input_device_fd < 0) {
                 // LOG_DEBUG("%s: Did not find input device for RCU 0x%llX\n", __FUNCTION__, it->first);
             } else {
@@ -2106,8 +2051,7 @@ void keyMonitorThread_FindRcuInputDevices(ctrlm_hal_ble_global_t *metadata, std:
                     LOG_ERROR("%s: fstat() failed: error = <%d>, <%s>", __FUNCTION__, errsv, strerror(errsv));
                 } else {
                     it->second.device_minor_id = minor(sb.st_rdev);
-                    // if it->first == 0, then this is the IR input device, so don't indicate up remote status
-                    if (it->first != 0 && NULL != metadata->main_init.ind_status) {
+                    if (NULL != metadata->main_init.ind_status) {
                         LOG_INFO("%s: it->second.device_minor_id = <%d>, reporting status change up to the network\n", __FUNCTION__, it->second.device_minor_id);
                         // send deviceid up to the network
                         ctrlm_hal_ble_RcuStatusData_t rcu_status;
@@ -2127,48 +2071,71 @@ void keyMonitorThread_FindRcuInputDevices(ctrlm_hal_ble_global_t *metadata, std:
         }
     }
     rcu_metadata = metadata->rcu_metadata;
-    g_mutex_unlock(&metadata->mutex_metadata);
+    pthread_mutex_unlock(&metadata->rcu_metadata_mutex);
 }
 
 void *ctrlm_hal_ble_KeyMonitorThread(void *data)
 {
-    LOG_INFO("%s: Enter...\n", __FUNCTION__);
-
     ctrlm_hal_ble_global_t *metadata = (ctrlm_hal_ble_global_t *)data;
     std::map <unsigned long long, rcu_metadata_t> rcu_metadata;
 
     struct input_event event;
-    struct timeval tv;
+    fd_set rfds;
+    int nfds = -1;
     errno_t safec_rc = -1;
+    bool running = true;
+    char msg[CTRLM_BLE_KEY_MSG_QUEUE_MSG_SIZE_MAX];
 
+    // Unblock the caller that launched this thread
+    sem_post(&metadata->key_thread_sem);
+
+    LOG_INFO("%s: Enter main loop\n", __FUNCTION__);
     do {
-        fd_set rfds;
+        // Needs to be reinitialized before each call to select() because select() will modify these variables
         FD_ZERO(&rfds);
-        int nfds = -1;
-
-        keyMonitorThread_ReadMessageQueue();
+        FD_SET(metadata->key_thread_msgq,  &rfds);
+        nfds = metadata->key_thread_msgq;
         keyMonitorThread_FindRcuInputDevices(metadata, rcu_metadata, rfds, nfds);
-
-        //nfds is the highest-numbered file descriptor in the set, plus 1.
         nfds++;
-        if (nfds <= 0) {
-            // This means no file descriptors were added, sleep and start loop over
-            g_usleep (G_USEC_PER_SEC * 0.5);
-            continue;
-        }
 
-        // Needs to be reinitialized before each call to select() because select() will update the timeout argument to indicate how much time was left
-        tv.tv_usec = 200 * (1000);
-        tv.tv_sec = 0;
-
-        int ret = select(nfds, &rfds, NULL, NULL, &tv);
+        int ret = select(nfds, &rfds, NULL, NULL, NULL);
         if (ret < 0) {
             int errsv = errno;
             LOG_DEBUG("%s: select() failed: error = <%d>, <%s>\n", __FUNCTION__, errsv, strerror(errsv));
-            g_usleep (G_USEC_PER_SEC * 0.5);
             continue;
         }
-        // Need to loop again to find which fd has data to read
+
+        if(FD_ISSET(metadata->key_thread_msgq, &rfds)) {
+            ssize_t bytes_read = xr_mq_pop(metadata->key_thread_msgq, msg, sizeof(msg));
+            if(bytes_read <= 0) {
+                LOG_ERROR("%s: mq_receive failed, rc <%d>\n", __FUNCTION__, bytes_read);
+            } else {
+                ctrlm_ble_key_queue_msg_header_t *hdr = (ctrlm_ble_key_queue_msg_header_t *) msg;
+                switch(hdr->type) {
+                    case CTRLM_BLE_KEY_QUEUE_MSG_TYPE_DEVICE_ADDED: {
+                        LOG_DEBUG("%s: message type CTRLM_BLE_KEY_QUEUE_MSG_TYPE_DEVICE_ADDED, looping to find the input device.\n", __FUNCTION__);
+                        break;
+                    }
+                    case CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TICKLE: {
+                        LOG_DEBUG("%s: message type CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TICKLE\n", __FUNCTION__);
+                        ctrlm_ble_key_thread_monitor_msg_t *thread_monitor_msg = (ctrlm_ble_key_thread_monitor_msg_t *) msg;
+                        *thread_monitor_msg->response = CTRLM_HAL_THREAD_MONITOR_RESPONSE_ALIVE;
+                        break;
+                    }
+                    case CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TERMINATE: {
+                        LOG_DEBUG("%s: message type CTRLM_BLE_KEY_QUEUE_MSG_TYPE_TERMINATE\n", __FUNCTION__);
+                        running = false;
+                        break;
+                    }
+                    default: {
+                        LOG_DEBUG("%s: Unknown message type %u\n", __FUNCTION__, hdr->type);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // loop the rcu fds to see if any has data to read
         for (auto it = rcu_metadata.begin(); it != rcu_metadata.end(); it++) {
             if (it->second.input_device_fd >= 0) {
                 if (FD_ISSET(it->second.input_device_fd, &rfds)) {
@@ -2184,16 +2151,14 @@ void *ctrlm_hal_ble_KeyMonitorThread(void *data)
                 }
             }
         }
-    } while ( metadata->is_running() );
+    } while (running);
 
-    if (metadata->is_running()) {
-        // If the thread should still be running and we broke out of the loop, then an error occurred.
+    if (running) {
         LOG_ERROR("%s: key monitor thread broke out of loop without being told, an error occurred...\n", __FUNCTION__);
     } else {
         LOG_INFO("%s: thread told to exit...\n", __FUNCTION__);
     }
 
-    LOG_INFO("%s: Exit...\n", __FUNCTION__);
     return NULL;
 }
 

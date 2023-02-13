@@ -268,6 +268,10 @@ if IRDB_MODE_ONLINE
 AM_CPPFLAGS += -DIRDB_MODE_ONLINE
 endif
 
+if IR_INPUT_DEVICE_BY_NAME
+AM_CPPFLAGS += -DIR_INPUT_DEVICE_BY_NAME
+endif
+
 if VOICE_NEXTGEN_MAC
 AM_CPPFLAGS += -DVOICE_NEXTGEN_MAC
 endif
@@ -328,4 +332,4 @@ $(CTRLM_CONFIG_JSON_TMPL): $(CTRLM_CONFIG_JSON)
 	cp $< $@
 
 $(CTRLM_CONFIG_H): $(CTRLM_CONFIG_JSON_TMPL)
-	python3 "${CTRLM_UTILS_JSON_TO_HEADER}" -i $< -o $@ -v "ctrlm_global,network_rf4ce,network_ip,network_ble,voice,device_update"
+	python3 "${CTRLM_UTILS_JSON_TO_HEADER}" -i $< -o $@ -v "ctrlm_global,network_rf4ce,network_ip,network_ble,ir,voice,device_update"

@@ -18,7 +18,7 @@ ctrlm_telemetry_t* ctrlm_telemetry_t::get_instance() {
 }
 
 void ctrlm_telemetry_t::destroy_instance() {
-    if(_instance == NULL) {
+    if(_instance != NULL) {
         delete _instance;
         _instance = NULL;
     }

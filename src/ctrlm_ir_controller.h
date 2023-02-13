@@ -19,49 +19,91 @@
 #ifndef _CTRLM_IR_CONTROLLER_H_
 #define _CTRLM_IR_CONTROLLER_H_
 
-//////////////////////////////////////////
-// Includes
-//////////////////////////////////////////
 
 #include <string>
-#include "../ctrlm_controller.h"
-
-//////////////////////////////////////////
-// defines
-//////////////////////////////////////////
-
-#define PRODUCT_NAME_IR_DEVICE      ("IR Device")     // This needs to remain unchanged for backwards compatibility
-
-//////////////////////////////////////////
-// Enumerations
-//////////////////////////////////////////
+#include <xr_mq.h>
+#include <ctrlm_utils.h>
+#include <ctrlm_attr_general.h>
+#include <ctrlm_controller.h>
 
 
-
-//////////////////////////////////////////
-// Class ctrlm_obj_controller_ir_t
-//////////////////////////////////////////
-
-class ctrlm_obj_controller_ir_t;
-
-class ctrlm_obj_controller_ir_t : public ctrlm_obj_controller_t {
-
+/**
+ * @brief ControlMgr IR Controller Class
+ * 
+ * This class is a singleton that manages the IR controller
+ */
+class ctrlm_ir_controller_t {
 public:
-   ctrlm_obj_controller_ir_t(ctrlm_obj_network_t &network);
-   ctrlm_obj_controller_ir_t();
-    virtual ~ctrlm_obj_controller_ir_t();
+
+   /**
+    * This function is used to get the IR Controller instance, as it is a Singleton.
+    * @return The instance of the IR Controller, or NULL on error.
+    */
+   static ctrlm_ir_controller_t *get_instance();
+   /**
+    * This function is used to destroy the sole instance of the IR Controller object. 
+    */
+   static void destroy_instance();
+
+   virtual ~ctrlm_ir_controller_t();
+   
+   /**
+    * This function is used to read the IR section of the ctrlm config. 
+    */
+   bool read_config();
 
    void print_status();
 
-   std::string controller_type_str_get(void);
+   std::string name_get(void);
+   bool enable_key_thread_get(void);
 
+   /**
+    * These functions are used to mask key codes in log messages. 
+    * Key codes are masked in production builds to avoid printing PII
+    * like usernames and passwords
+    */
+   void mask_key_codes_set(bool mask_key_codes);
+   bool mask_key_codes_get() const;
+
+
+   time_t last_key_time_get();
+   void last_key_time_set(time_t val);
+   uint16_t last_key_code_get();
+   void last_key_code_set(uint16_t val);
+   void last_key_time_update();
+
+   void process_event_key(uint16_t key_code);
+
+   std::string input_device_path_get(void);
+   std::string input_device_name_get(void);
+   xr_mq_t key_thread_msgq_get() const;
+   void thread_poll(void *data);
+   /**
+    * This function is used to set the database table name where params will be stored. 
+    */
+   void db_table_set(std::string table);
    void db_load();
    void db_store();
 
 private:
-   ctrlm_string_db_attr_t     product_name_;
+   /**
+    * Thunder Controller Default Constructor (Private due to it being a Singleton)
+    */
+   ctrlm_ir_controller_t();
+
+   ctrlm_uint64_db_attr_t     last_key_time_;
+   ctrlm_uint64_db_attr_t     last_key_code_;
+   time_t                     last_key_time_flush_;
+
+   bool                       mask_key_codes_;
+
+   bool                       enable_key_thread_;
+   std::string                input_device_path_;
+   std::string                input_device_name_;
+   ctrlm_thread_t             key_thread_;
+   xr_mq_t                    key_thread_msgq_;
 };
 
-// End Class ctrlm_obj_controller_ir_t
+// End Class ctrlm_ir_controller_t
 
 #endif

@@ -70,6 +70,11 @@ protected:
 class ctrlm_string_db_attr_t : public ctrlm_string_attr_t, public ctrlm_db_attr_t {
 public:
     /**
+     * Constructor for a global attribute
+     * @param value The value stored as a string for this attribute
+     */
+    ctrlm_string_db_attr_t(std::string _name, std::string _value, std::string db_table, std::string db_key);
+    /**
      * Constructor for a global attribute associated with a network
      * @param value The value stored as a string for this attribute
      */
@@ -170,6 +175,11 @@ inline bool operator!= (const uint64_t& v1, const ctrlm_uint64_attr_t& v2) {
  */
 class ctrlm_uint64_db_attr_t : public ctrlm_uint64_attr_t, public ctrlm_db_attr_t {
 public:
+    /**
+     * Constructor for a global attribute
+     * @param value The value stored as a uint64_t for this attribute
+     */
+    ctrlm_uint64_db_attr_t(std::string _name, uint64_t _value, std::string db_table, std::string db_key);
     /**
      * Constructor for a global attribute associated with a network
      * @param value The value stored as a uint64_t for this attribute

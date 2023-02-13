@@ -394,6 +394,11 @@ typedef struct {
    gboolean                      system;
 } ctrlm_main_queue_power_state_change_t;
 
+typedef struct {
+   time_t last_key_time;
+   uint16_t last_key_code;
+} ctrlm_ir_last_keypress_t;
+
 gboolean                           ctrlm_main_iarm_init(void);
 void                               ctrlm_main_iarm_terminate(void);
 gboolean                           ctrlm_is_production_build(void);
@@ -482,6 +487,10 @@ ctrlm_controller_id_t ctrlm_last_used_controller_get(ctrlm_network_type_t networ
 
 ctrlm_voice_t *ctrlm_get_voice_obj();
 ctrlm_telemetry_t *ctrlm_get_telemetry_obj();
+
+void ctrlm_main_ir_last_keypress_get(ctrlm_ir_last_keypress_t *last_key_info);
+std::string ctrlm_main_ir_controller_name_get();
+
 
 template <typename T>
 void ctrlm_main_queue_handler_push(ctrlm_handler_type_t type, T handler, void *data, int size, void *obj = NULL, ctrlm_network_id_t network_id = CTRLM_MAIN_NETWORK_ID_INVALID) {

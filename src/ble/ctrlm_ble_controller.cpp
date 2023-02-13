@@ -624,8 +624,10 @@ void ctrlm_obj_controller_ble_t::print_status() {
    LOG_INFO("%s: Serial Number                : %s\n", __FUNCTION__, serial_number_.to_string().c_str());
    LOG_INFO("%s:\n", __FUNCTION__);
    LOG_INFO("%s: Bound Time                   : %s\n", __FUNCTION__, time_binding_str);
+   LOG_INFO("%s:\n", __FUNCTION__);
    LOG_INFO("%s: Last Key Code                : %u (%s key)\n", __FUNCTION__, this->last_key_code_get(), ctrlm_ble_key_code_str(this->last_key_code_get(), false));
    LOG_INFO("%s: Last Key Time                : %s\n", __FUNCTION__, time_last_key_str);
+   LOG_INFO("%s:\n", __FUNCTION__);
    LOG_INFO("%s: Last Wakeup Key              : %u (%s key)\n", __FUNCTION__, last_wakeup_key_code_, ctrlm_ble_key_code_str(last_wakeup_key_code_, false));
    LOG_INFO("%s: Wakeup Config                : %s\n", __FUNCTION__, ctrlm_rcu_wakeup_config_str(wakeup_config_));
    if (wakeup_config_ == CTRLM_RCU_WAKEUP_CONFIG_CUSTOM) {

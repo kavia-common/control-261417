@@ -44,6 +44,7 @@ using namespace std;
 #define CTRLM_DB_CTRLMGR_KEY_VERSION              "version"
 #define CTRLM_DB_DEVICE_UPDATE_KEY_SESSION_ID     "device_update_session_id"
 #define CTRLM_DB_VOICE_KEY_SETTINGS               "voice_settings"
+#define CTRLM_DB_TABLE_IR_CONTROLLER              "ir_controller"
 #define CTRLM_DB_TABLE_NET_RF4CE_GLOBAL           "rf4ce_%02X_global"           // Global table for an RF4CE network, one per RF4CE network
 #define CTRLM_DB_TABLE_NET_RF4CE_CONTROLLER_LIST  "rf4ce_%02X_controller_list"  // Controller list for an RF4CE network, one per RF4CE network
 #define CTRLM_DB_TABLE_NET_RF4CE_CONTROLLER_ENTRY "rf4ce_%02X_controller_%02X"  // RF4CE Controller table, one per controller
@@ -1269,6 +1270,24 @@ bool ctrlm_db_is_initialized() {
 
 gboolean ctrlm_db_created_default(void) {
    return(g_ctrlm_db.created_default_db);
+}
+
+void ctrlm_db_ir_controller_create(std::string &table) {
+   char *err_msg = NULL;
+
+   table = string(CTRLM_DB_TABLE_IR_CONTROLLER);
+
+   // Create the IR controller table
+   stringstream sql_global;
+   sql_global << "CREATE TABLE IF NOT EXISTS " << CTRLM_DB_TABLE_IR_CONTROLLER << "(key TEXT PRIMARY KEY, value TEXT);";
+   int rc = sqlite3_exec(g_ctrlm_db.handle, sql_global.str().c_str(), NULL, NULL, &err_msg);
+   if(rc != SQLITE_OK) {
+      LOG_INFO("%s: SQL error: errmsg <%s> rc <%d> <%s>\n", __FUNCTION__, (err_msg ? err_msg : ""), rc, ctrlm_db_errmsg(rc));
+      if(err_msg) {
+         sqlite3_free(err_msg);
+      }
+      return;
+   }
 }
 
 void ctrlm_db_voice_create() {

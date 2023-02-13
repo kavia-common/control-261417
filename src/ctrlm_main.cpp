@@ -49,6 +49,7 @@
 #include "ctrlm_rcu.h"
 #include "ctrlm_validation.h"
 #include "ctrlm_recovery.h"
+#include "ctrlm_ir_controller.h"
 #ifdef AUTH_ENABLED
 #include "ctrlm_auth.h"
 #ifdef AUTH_THUNDER
@@ -93,6 +94,7 @@ using namespace std;
 #define CTRLM_THREAD_NAME_DATABASE      "Ctrlm Database"
 #define CTRLM_THREAD_NAME_DEVICE_UPDATE "Ctrlm Device Update"
 #define CTRLM_THREAD_NAME_VOICE_SDK     "Voice SDK"
+#define CTRLM_THREAD_NAME_IR_CONTROLLER "IR Controller"
 #define CTRLM_THREAD_NAME_RF4CE         "RF4CE"
 #define CTRLM_THREAD_NAME_BLE           "BLE"
 
@@ -267,6 +269,7 @@ typedef struct {
    gboolean                           auto_ack;
    gboolean                           local_conf;
    guint                              telemetry_report_interval;
+   ctrlm_ir_controller_t             *ir_controller;
 } ctrlm_global_t;
 
 static ctrlm_global_t g_ctrlm;
@@ -389,6 +392,7 @@ static void ctrlm_crash_recovery_check();
 static void ctrlm_backup_data();
 #endif
 
+static void ctrlm_ir_controller_thread_poll(void *data);
 static void ctrlm_vsdk_thread_poll(void *data);
 static void ctrlm_vsdk_thread_response(void *data);
 
@@ -756,6 +760,14 @@ int main(int argc, char *argv[]) {
    LOG_INFO("ctrlm_main: Waiting for ctrlm main thread initialization...\n");
    sem_wait(&g_ctrlm.semaphore);
 
+   LOG_INFO("ctrlm_main: init IR controller object\n");
+   g_ctrlm.ir_controller = ctrlm_ir_controller_t::get_instance();
+   g_ctrlm.ir_controller->mask_key_codes_set(g_ctrlm.mask_pii);
+   string ir_db_table;
+   ctrlm_db_ir_controller_create(ir_db_table);
+   g_ctrlm.ir_controller->db_table_set(ir_db_table);
+   g_ctrlm.ir_controller->db_load();
+   g_ctrlm.ir_controller->print_status();
 
    LOG_INFO("ctrlm_main: init networks\n");
    if(!ctrlm_networks_init()) {
@@ -852,9 +864,26 @@ int main(int argc, char *argv[]) {
    ctrlm_config_t::destroy_instance();
    ctrlm_rfc_t::destroy_instance();
    ctrlm_telemetry_t::destroy_instance();
+   ctrlm_ir_controller_t::destroy_instance();
 
    LOG_INFO("ctrlm_main: exit program\n");
    return (g_ctrlm.return_code);
+}
+
+std::string ctrlm_main_ir_controller_name_get() {
+   return g_ctrlm.ir_controller->name_get();
+}
+
+void ctrlm_main_ir_last_keypress_get(ctrlm_ir_last_keypress_t *last_key_info) {
+   if (g_ctrlm.main_thread != g_thread_self ()) {
+      LOG_ERROR("%s: not called from ctrlm_main_thread!!!!!\n", __FUNCTION__);
+      if(!ctrlm_is_production_build()) {
+         g_assert(0);
+      }
+   } else {
+      last_key_info->last_key_time = g_ctrlm.ir_controller->last_key_time_get();
+      last_key_info->last_key_code = g_ctrlm.ir_controller->last_key_code_get();
+   }
 }
 
 void ctrlm_utils_sem_wait(){
@@ -897,6 +926,15 @@ void ctrlm_thread_monitor_init(void) {
    thread_monitor.function    = ctrlm_vsdk_thread_poll;
    thread_monitor.response    = CTRLM_THREAD_MONITOR_RESPONSE_ALIVE;
    g_ctrlm.monitor_threads.push_back(thread_monitor);
+
+   if (g_ctrlm.ir_controller->enable_key_thread_get()) {
+      thread_monitor.name        = CTRLM_THREAD_NAME_IR_CONTROLLER;
+      thread_monitor.queue_push  = NULL;
+      thread_monitor.obj_network = NULL;
+      thread_monitor.function    = ctrlm_ir_controller_thread_poll;
+      thread_monitor.response    = CTRLM_THREAD_MONITOR_RESPONSE_ALIVE;
+      g_ctrlm.monitor_threads.push_back(thread_monitor);
+   }
 
    for(auto const &itr : g_ctrlm.networks) {
       if(CTRLM_HAL_RESULT_SUCCESS == itr.second->init_result_) {
@@ -1051,6 +1089,10 @@ void ctrlm_vsdk_thread_response(void *data) {
 
 void ctrlm_vsdk_thread_poll(void *data) {
    vsdk_thread_poll(ctrlm_vsdk_thread_response, data);
+}
+
+void ctrlm_ir_controller_thread_poll(void *data) {
+   g_ctrlm.ir_controller->thread_poll(data);
 }
 
 #ifdef AUTH_ENABLED

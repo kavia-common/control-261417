@@ -46,6 +46,12 @@ std::string ctrlm_string_attr_t::to_string() const {
 //-----------------------------------------------------
 
 // ctrlm_string_db_attr_t
+ctrlm_string_db_attr_t::ctrlm_string_db_attr_t(std::string _name, std::string _value, std::string table, std::string db_key) : 
+    ctrlm_string_attr_t(_name, _value),
+    ctrlm_db_attr_t(table, db_key)
+{
+}
+
 ctrlm_string_db_attr_t::ctrlm_string_db_attr_t(std::string _name, std::string _value, ctrlm_obj_network_t *net, std::string db_key) : 
     ctrlm_string_attr_t(_name, _value),
     ctrlm_db_attr_t(net, db_key)
@@ -124,6 +130,11 @@ std::string ctrlm_uint64_attr_t::to_string() const {
 //-----------------------------------------------------
 
 // ctrlm_uint64_db_attr_t
+ctrlm_uint64_db_attr_t::ctrlm_uint64_db_attr_t(std::string _name, uint64_t _value, std::string table, std::string db_key) : 
+    ctrlm_uint64_attr_t(_value, _name),
+    ctrlm_db_attr_t(table, db_key)
+{
+}
 ctrlm_uint64_db_attr_t::ctrlm_uint64_db_attr_t(std::string _name, uint64_t _value, ctrlm_obj_network_t *net, std::string db_key) : 
     ctrlm_uint64_attr_t(_value, _name),
     ctrlm_db_attr_t(net, db_key)

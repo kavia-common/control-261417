@@ -239,11 +239,8 @@ private:
    bool                                      unpair_on_remote_request_;
    ctrlm_ble_unpair_metrics_t                last_rcu_unpair_metrics_;
 
-   std::map <std::string, ctrlm_ble_upgrade_image_info_t>         upgrade_images_;
-
-   ctrlm_obj_controller_ir_t                                      ir_controller_;
    std::map <ctrlm_controller_id_t, ctrlm_obj_controller_ble_t *> controllers_;
-
+   std::map <std::string, ctrlm_ble_upgrade_image_info_t>         upgrade_images_;
    ctrlm_ir_rf_db_t                                               ir_rf_database_;
 };
 

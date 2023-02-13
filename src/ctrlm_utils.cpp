@@ -25,6 +25,7 @@
 #include <archive.h>
 #include "ctrlm.h"
 #include "ctrlm_utils.h"
+#include <xr_mq.h>
 // dsMgr includes
 #include "host.hpp"
 #include "exception.hpp"
@@ -2175,4 +2176,77 @@ std::string ctrlm_utils_json_string_from_path(json_t *root, std::string path) {
         LOG_ERROR("%s: config json object is NULL\n", __FUNCTION__);
     }
     return(ret);
+}
+
+
+bool ctrlm_utils_thread_create(ctrlm_thread_t *thread, void *(*start_routine) (void *), void *arg, pthread_attr_t *attr) {
+   thread->running = false;
+   if(0 != pthread_create(&thread->id, attr, start_routine, arg)) {
+      LOG_ERROR("%s: unable to launch thread <%s>\n", __FUNCTION__, thread->name==NULL ? "" : thread->name);
+      return(false);
+   }
+
+   if(thread->name != NULL) {
+      char name_max[16];
+      snprintf(name_max, sizeof(name_max), "%s", thread->name);
+      LOG_DEBUG("%s: setting name of thread to <%s>\n", __FUNCTION__, name_max);
+      if(pthread_setname_np(thread->id, name_max) != 0) {
+         LOG_WARN("%s: pthread_setname_np() failed to set name of thread to <%s>\n", __FUNCTION__, name_max);
+      }
+   }
+
+   thread->running = true;
+   return(true);
+}
+
+bool ctrlm_utils_thread_join(ctrlm_thread_t *thread, uint32_t timeout_secs) {
+   if(!thread->running) {
+      LOG_WARN("%s: Thread <%s> not running.\n", __FUNCTION__, thread->name);
+      return(true);
+   }
+
+   LOG_INFO("%s: Waiting for thread <%s> to exit\n", __FUNCTION__, thread->name);
+
+   struct timespec end_time;
+   clock_gettime(CLOCK_REALTIME, &end_time);
+   end_time.tv_sec += timeout_secs;
+
+   if (0 != pthread_timedjoin_np(thread->id, NULL, &end_time)) {
+      LOG_ERROR("%s: Thread <%s> join timed-out, not waiting any longer for it to exit.\n", __FUNCTION__, thread->name);
+      return false;
+   }
+
+   LOG_INFO("%s: Thread <%s> join successful.\n", __FUNCTION__, thread->name);
+   thread->running = false;
+   return(true);
+}
+
+bool ctrlm_utils_message_queue_open(int *msgq, uint8_t max_msg, size_t msgsize) {
+   xr_mq_attr_t attr = {.max_msg = max_msg, .max_msg_size = msgsize};
+
+   *msgq = xr_mq_create(&attr);
+   if(*msgq < 0) {
+      return(false);
+   }
+   return(true);
+}
+
+void ctrlm_utils_message_queue_close(int *msgq) {
+   if(*msgq >= 0) {
+      xr_mq_destroy(*msgq);
+   }
+}
+
+bool ctrlm_utils_queue_msg_push(int msgq, const char *msg, size_t msg_len) {
+   LOG_DEBUG("%s: msgq %d size %d msg %p\n", __FUNCTION__, msgq, msg_len, msg);
+   if(msgq < 0) {
+      LOG_WARN("%s: message queue invalid\n", __FUNCTION__);
+      return(false);
+   }
+
+   if(!xr_mq_push(msgq, msg, msg_len)) {
+      LOG_ERROR("%s: failed to push msg\n", __FUNCTION__);
+      return(false);
+   }
+   return(true);
 }

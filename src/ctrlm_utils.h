@@ -70,6 +70,12 @@ typedef enum
    CTRLM_IR_REMOTE_TYPE_UNDEFINED
 } ctrlm_ir_remote_type;
 
+typedef struct {
+   const char *   name;
+   pthread_t      id;
+   bool           running;
+} ctrlm_thread_t;
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -188,6 +194,13 @@ bool ctrlm_utils_move_file_to_secure_nvm(const char *path);
 
 json_t *ctrlm_utils_json_from_path(json_t *root, std::string path, bool add_ref);
 std::string ctrlm_utils_json_string_from_path(json_t *root, std::string path);
+
+bool ctrlm_utils_thread_create(ctrlm_thread_t *thread, void *(*start_routine) (void *), void *arg, pthread_attr_t *attr = NULL);
+bool ctrlm_utils_thread_join(ctrlm_thread_t *thread, uint32_t timeout_secs);
+
+bool ctrlm_utils_message_queue_open(int *msgq, uint8_t max_msg, size_t msgsize);
+void ctrlm_utils_message_queue_close(int *msgq);
+bool ctrlm_utils_queue_msg_push(int msgq, const char *msg, size_t msg_len);
 
 #ifdef __cplusplus
 }
