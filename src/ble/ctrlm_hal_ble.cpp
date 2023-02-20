@@ -757,15 +757,14 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_StartAudioStream(ctrlm_hal_ble_Start
 
     ctrlm_hal_result_t ret = CTRLM_HAL_RESULT_SUCCESS;
     GVariant  *reply = NULL;
+    GUnixFDList *fd_list = NULL;
 
-    // encoding options, currently VSDK doesn't support 100 byte ADPCM, so we'll let the sky daemon decode to PCM for us.
+    // encoding options from BleRcuDaemon StartAudioStreaming API:
     // enum class StreamAudioRequestType
     // {
     //     ADPCM = 1,
     //     PCM = 2
     // };
-    GUnixFDList *fd_list;
-    
     ret = ctrlm_hal_ble_dbusSendMethodCall (g_ctrlm_hal_ble->getDbusDeviceIfceProxy(params->ieee_address),
                                             "StartAudioStreaming",
                                             g_variant_new ("(u)",
@@ -789,6 +788,7 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_StartAudioStream(ctrlm_hal_ble_Start
         LOG_ERROR("%s: FAILED!!!\n", __FUNCTION__);
     }
     if (NULL != reply) { g_variant_unref(reply); }
+    if (NULL != fd_list) { g_object_unref(fd_list); }
     return ret;
 }
 
@@ -798,10 +798,6 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_StopAudioStream(ctrlm_hal_ble_StopAu
 
     ctrlm_hal_result_t ret = CTRLM_HAL_RESULT_SUCCESS;
     GVariant  *reply = NULL;
-
-    // dbus API for sky daemon prefers that StopAudioStreaming not be called, and instead simply close the fd.
-    // It will detect the close and send stop message to RCU.
-    // In practice however, this takes too long, so I'm doing both here (close fd done in VSDK and send StopAudioStreaming here).
 
     ret = ctrlm_hal_ble_dbusSendMethodCall (g_ctrlm_hal_ble->getDbusDeviceIfceProxy(params.ieee_address),
                                             "StopAudioStreaming",
