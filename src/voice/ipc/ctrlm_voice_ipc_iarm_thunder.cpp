@@ -622,6 +622,7 @@ IARM_Result_t ctrlm_voice_ipc_iarm_thunder_t::voice_session_request(void *data) 
             } else {
                 ctrlm_voice_ipc_request_config_t request_config;
                 request_config.low_latency            = false;
+                request_config.low_cpu_util           = false;
                 request_config.requires_transcription = false;
                 request_config.format                 = CTRLM_VOICE_FORMAT_ADPCM;
                 request_config.device                 = CTRLM_VOICE_DEVICE_PTT;
@@ -666,7 +667,7 @@ IARM_Result_t ctrlm_voice_ipc_iarm_thunder_t::voice_session_request(void *data) 
                     ctrlm_voice_session_response_status_t voice_status = voice_obj->voice_session_req(
                             CTRLM_MAIN_NETWORK_ID_INVALID, CTRLM_MAIN_CONTROLLER_ID_INVALID, 
                             request_config.device, request_config.format, NULL, "APPLICATION", "0.0.0.0", "0.0.0.0", 0.0,
-                            false, NULL, NULL, NULL, false, str_transcription.empty() ? NULL : str_transcription.c_str(), request_config.low_latency);
+                            false, NULL, NULL, NULL, false, str_transcription.empty() ? NULL : str_transcription.c_str(), request_config.low_latency, request_config.low_cpu_util);
                     if (voice_status != VOICE_SESSION_RESPONSE_AVAILABLE && 
                         voice_status != VOICE_SESSION_RESPONSE_AVAILABLE_PAR_VOICE) {
                         LOG_ERROR("%s: Failed opening voice session <%s>\n", __FUNCTION__, ctrlm_voice_session_response_status_str(voice_status));
@@ -816,6 +817,7 @@ bool ctrlm_voice_ipc_request_supported_ptt_transcription(ctrlm_voice_ipc_request
    config->device                 = CTRLM_VOICE_DEVICE_PTT;
    config->format                 = CTRLM_VOICE_FORMAT_INVALID;
    config->low_latency            = false;
+   config->low_cpu_util           = false;
    return(true);
 }
 
@@ -827,6 +829,7 @@ bool ctrlm_voice_ipc_request_supported_mic_transcription(ctrlm_voice_ipc_request
    config->device                 = CTRLM_VOICE_DEVICE_MICROPHONE;
    config->format                 = CTRLM_VOICE_FORMAT_INVALID;
    config->low_latency            = false;
+   config->low_cpu_util           = false;
    return(true);
    #endif
 }
@@ -839,6 +842,7 @@ bool ctrlm_voice_ipc_request_supported_mic_stream_default(ctrlm_voice_ipc_reques
    config->device                 = CTRLM_VOICE_DEVICE_MICROPHONE;
    config->format                 = CTRLM_VOICE_FORMAT_PCM;
    config->low_latency            = false;
+   config->low_cpu_util           = false;
    return(true);
    #endif
 }
@@ -851,6 +855,7 @@ bool ctrlm_voice_ipc_request_supported_mic_stream_single(ctrlm_voice_ipc_request
    config->device                 = CTRLM_VOICE_DEVICE_MICROPHONE;
    config->format                 = CTRLM_VOICE_FORMAT_PCM_32_BIT;
    config->low_latency            = true;
+   config->low_cpu_util           = false;
    return(true);
    #endif
 }
@@ -863,6 +868,7 @@ bool ctrlm_voice_ipc_request_supported_mic_stream_multi(ctrlm_voice_ipc_request_
    config->device                 = CTRLM_VOICE_DEVICE_MICROPHONE;
    config->format                 = CTRLM_VOICE_FORMAT_PCM_32_BIT_MULTI;
    config->low_latency            = true;
+   config->low_cpu_util           = false;
    return(true);
    #endif
 }
@@ -875,6 +881,7 @@ bool ctrlm_voice_ipc_request_supported_mic_tap_stream_single(ctrlm_voice_ipc_req
    config->device                 = CTRLM_VOICE_DEVICE_MICROPHONE_TAP;
    config->format                 = CTRLM_VOICE_FORMAT_PCM_32_BIT;
    config->low_latency            = true;
+   config->low_cpu_util           = true;
    return(true);
    #endif
 }
@@ -887,6 +894,7 @@ bool ctrlm_voice_ipc_request_supported_mic_tap_stream_multi(ctrlm_voice_ipc_requ
    config->device                 = CTRLM_VOICE_DEVICE_MICROPHONE_TAP;
    config->format                 = CTRLM_VOICE_FORMAT_PCM_32_BIT_MULTI;
    config->low_latency            = true;
+   config->low_cpu_util           = true;
    return(true);
    #endif
 }
@@ -897,12 +905,14 @@ bool ctrlm_voice_ipc_request_supported_mic_factory_test(ctrlm_voice_ipc_request_
    config->device                 = CTRLM_VOICE_DEVICE_MICROPHONE_TAP;
    config->format                 = CTRLM_VOICE_FORMAT_PCM_RAW;
    config->low_latency            = true;
+   config->low_cpu_util           = true;
    return(true);
    #elif defined(CTRLM_LOCAL_MIC)
    config->requires_transcription = false;
    config->device                 = CTRLM_VOICE_DEVICE_MICROPHONE;
    config->format                 = CTRLM_VOICE_FORMAT_PCM_RAW;
    config->low_latency            = true;
+   config->low_cpu_util           = false;
    return(true);
    #else
    return(false);

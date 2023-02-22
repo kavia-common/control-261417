@@ -29,6 +29,7 @@ typedef struct {
    ctrlm_voice_device_t device;
    ctrlm_voice_format_t format;
    bool                 low_latency;
+   bool                 low_cpu_util;
 } ctrlm_voice_ipc_request_config_t;
 
 #ifdef __cplusplus

@@ -150,6 +150,7 @@ ctrlm_voice_t::ctrlm_voice_t() {
     this->prefs.bitrate_minimum           = JSON_INT_VALUE_VOICE_BITRATE_MINIMUM;
     this->prefs.time_threshold            = JSON_INT_VALUE_VOICE_TIME_THRESHOLD;
     this->prefs.utterance_save            = ctrlm_is_production_build() ? JSON_ARRAY_VAL_BOOL_VOICE_SAVE_LAST_UTTERANCE_0 : JSON_ARRAY_VAL_BOOL_VOICE_SAVE_LAST_UTTERANCE_1;
+    this->prefs.utterance_use_curtail     = JSON_BOOL_VALUE_VOICE_UTTERANCE_USE_CURTAIL;
     this->prefs.utterance_file_qty_max    = JSON_INT_VALUE_VOICE_UTTERANCE_FILE_QTY_MAX;
     this->prefs.utterance_file_size_max   = JSON_INT_VALUE_VOICE_UTTERANCE_FILE_SIZE_MAX;
     this->prefs.utterance_path            = JSON_STR_VALUE_VOICE_UTTERANCE_PATH;
@@ -323,6 +324,7 @@ void ctrlm_voice_t::voice_sdk_open(json_t *json_obj_vsdk) {
    xrsr_capture_config_t capture_config = {
          .delete_files  = !this->prefs.utterance_save,
          .enable        = this->prefs.utterance_save,
+         .use_curtail   = this->prefs.utterance_use_curtail,
          .file_qty_max  = (uint32_t)this->prefs.utterance_file_qty_max,
          .file_size_max = (uint32_t)this->prefs.utterance_file_size_max,
          .dir_path      = this->prefs.utterance_path.c_str()
@@ -409,6 +411,7 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
         conf.config_value_get(JSON_BOOL_NAME_VOICE_ENABLE_MTLS,                 this->mtls_required);
         conf.config_value_get(JSON_BOOL_NAME_VOICE_REQUIRE_SECURE_URL,          this->secure_url_required);
         conf.config_value_get(JSON_ARRAY_NAME_VOICE_SAVE_LAST_UTTERANCE,        this->prefs.utterance_save, ctrlm_is_production_build() ? CTRLM_JSON_ARRAY_INDEX_PRD : CTRLM_JSON_ARRAY_INDEX_DEV);
+        conf.config_value_get(JSON_BOOL_NAME_VOICE_UTTERANCE_USE_CURTAIL,       this->prefs.utterance_use_curtail);
         conf.config_value_get(JSON_INT_NAME_VOICE_UTTERANCE_FILE_QTY_MAX,       this->prefs.utterance_file_qty_max, 1, 100000);
         conf.config_value_get(JSON_INT_NAME_VOICE_UTTERANCE_FILE_SIZE_MAX,      this->prefs.utterance_file_size_max, 4 * 1024);
         conf.config_value_get(JSON_STR_NAME_VOICE_UTTERANCE_PATH,               this->prefs.utterance_path);
@@ -1262,7 +1265,7 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
                                                                        ctrlm_voice_device_t device_type, ctrlm_voice_format_t format,
                                                                        voice_session_req_stream_params *stream_params,
                                                                        const char *controller_name, const char *sw_version, const char *hw_version, double voltage, bool command_status,
-                                                                       ctrlm_timestamp_t *timestamp, ctrlm_voice_session_rsp_confirm_t *cb_confirm, void **cb_confirm_param, bool use_external_data_pipe, const char *l_transcription_in, bool low_latency) {
+                                                                       ctrlm_timestamp_t *timestamp, ctrlm_voice_session_rsp_confirm_t *cb_confirm, void **cb_confirm_param, bool use_external_data_pipe, const char *l_transcription_in, bool low_latency, bool low_cpu_util) {
 
     ctrlm_voice_session_t *session = &this->voice_session[voice_device_to_session_group(device_type)];
 
@@ -1314,12 +1317,12 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
             LOG_ERROR("%s: unable to accept a text-only session due to current session - state src <%s> dst <%s>.\n", __FUNCTION__, ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
             return VOICE_SESSION_RESPONSE_BUSY;
         }
-        if (false == xrsr_session_request(voice_device_to_xrsr(device_type), XRSR_AUDIO_FORMAT_NONE, l_transcription_in, false)) {
+        if (false == xrsr_session_request(voice_device_to_xrsr(device_type), XRSR_AUDIO_FORMAT_NONE, l_transcription_in, false, false)) {
             LOG_ERROR("%s: Failed to acquire the text-only session from the speech router.\n", __FUNCTION__);
             return VOICE_SESSION_RESPONSE_BUSY;
         }
     } else if(is_mic && stream_params == NULL && !is_nsm) {
-       LOG_INFO("%s: Requesting the speech router start a session with device <%s> format <%s> low latency <%s>\n", __FUNCTION__, ctrlm_voice_device_str(device_type), ctrlm_voice_format_str(format), low_latency ? "YES" : "NO");
+       LOG_INFO("%s: Requesting the speech router start a session with device <%s> format <%s> low latency <%s> low cpu <%s>\n", __FUNCTION__, ctrlm_voice_device_str(device_type), ctrlm_voice_format_str(format), low_latency ? "YES" : "NO", low_cpu_util ? "YES" : "NO");
        xrsr_audio_format_t xrsr_format = XRSR_AUDIO_FORMAT_PCM;
        if(format == CTRLM_VOICE_FORMAT_PCM_RAW) {
           xrsr_format = XRSR_AUDIO_FORMAT_PCM_RAW;
@@ -1328,7 +1331,7 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
        } else if(format == CTRLM_VOICE_FORMAT_PCM_32_BIT_MULTI) {
           xrsr_format = XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI;
        }
-       if (false == xrsr_session_request(voice_device_to_xrsr(device_type), xrsr_format, NULL, low_latency)) {
+       if (false == xrsr_session_request(voice_device_to_xrsr(device_type), xrsr_format, NULL, low_latency, low_cpu_util)) {
            LOG_ERROR("%s: Failed to acquire the microphone session from the speech router.\n", __FUNCTION__);
            return VOICE_SESSION_RESPONSE_BUSY;
        }
@@ -3782,12 +3785,14 @@ void ctrlm_voice_t::voice_rfc_retrieved_handler(const ctrlm_rfc_attr_t& attr) {
 
     // All attributes that need capture configuration to be set
     if(attr.get_rfc_value(JSON_ARRAY_NAME_VOICE_SAVE_LAST_UTTERANCE,   this->prefs.utterance_save, ctrlm_is_production_build() ? CTRLM_JSON_ARRAY_INDEX_PRD : CTRLM_JSON_ARRAY_INDEX_DEV) |
+       attr.get_rfc_value(JSON_BOOL_NAME_VOICE_UTTERANCE_USE_CURTAIL,  this->prefs.utterance_use_curtail) |
        attr.get_rfc_value(JSON_INT_NAME_VOICE_UTTERANCE_FILE_QTY_MAX,  this->prefs.utterance_file_qty_max, 1, 100000) |
        attr.get_rfc_value(JSON_INT_NAME_VOICE_UTTERANCE_FILE_SIZE_MAX, this->prefs.utterance_file_size_max, 4 * 1024) |
        attr.get_rfc_value(JSON_STR_NAME_VOICE_UTTERANCE_PATH,          this->prefs.utterance_path)) {
         xrsr_capture_config_t capture_config = {
            .delete_files  = !this->prefs.utterance_save,
            .enable        = this->prefs.utterance_save,
+           .use_curtail   = this->prefs.utterance_use_curtail,
            .file_qty_max  = (uint32_t)this->prefs.utterance_file_qty_max,
            .file_size_max = (uint32_t)this->prefs.utterance_file_size_max,
            .dir_path      = this->prefs.utterance_path.c_str()
