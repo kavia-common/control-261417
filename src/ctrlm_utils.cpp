@@ -24,6 +24,7 @@
 #include <sstream>
 #include <archive.h>
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #include <xr_mq.h>
 // dsMgr includes

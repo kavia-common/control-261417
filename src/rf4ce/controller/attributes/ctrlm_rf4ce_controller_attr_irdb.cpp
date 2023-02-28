@@ -18,6 +18,7 @@
 */
 #include "rf4ce/ctrlm_rf4ce_network.h"
 #include "ctrlm_device_update.h"
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_db_types.h"
 #include "ctrlm_database.h"

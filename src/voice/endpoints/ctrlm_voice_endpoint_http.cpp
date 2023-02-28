@@ -20,6 +20,7 @@
 #include <iostream>
 #include <sstream>
 #include <iomanip>
+#include "ctrlm_log.h"
 
 // Structures
 typedef struct {
@@ -212,7 +213,7 @@ void ctrlm_voice_endpoint_http_t::voice_session_begin_callback_http(void *data, 
 
         while(*query_strs != NULL) {
             if(i >= XRSR_QUERY_STRING_QTY_MAX) {
-               XLOGD_WARN("maximum query string elements reached");
+               LOG_WARN("%s: maximum query string elements reached\n", __FUNCTION__);
                break;
             }
             config_in.http.query_strs[i++] = *query_strs;

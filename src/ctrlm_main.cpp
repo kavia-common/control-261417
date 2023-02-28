@@ -44,6 +44,7 @@
 #include "ctrlm_hal_ble.h"
 #include "ctrlm_hal_ip.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_database.h"
 #include "ctrlm_rcu.h"
@@ -52,15 +53,11 @@
 #include "ctrlm_ir_controller.h"
 #ifdef AUTH_ENABLED
 #include "ctrlm_auth.h"
-#ifdef AUTH_THUNDER
-#include "ctrlm_auth_thunder.h"
-#else
-#include "ctrlm_auth_legacy.h"
-#endif
 #endif
 #include "ctrlm_rfc.h"
 #include "ctrlm_telemetry.h"
 #include "ctrlm_config.h"
+#include "ctrlm_config_default.h"
 #include "ctrlm_tr181.h"
 #include "rf4ce/ctrlm_rf4ce_network.h"
 #include "ctrlm_device_update.h"
@@ -259,7 +256,9 @@ typedef struct {
    vector<ctrlm_thread_monitor_t>     monitor_threads;
    int                                return_code;
    ctrlm_voice_t                     *voice_session;
+#ifdef IRDB_ENABLED
    ctrlm_irdb_t                      *irdb;
+#endif
    ctrlm_telemetry_t                 *telemetry;
    ctrlm_cs_values_t                  cs_values;
 #ifdef AUTH_ENABLED
@@ -325,7 +324,9 @@ static gboolean ctrlm_was_cpu_halted(void);
 static gboolean ctrlm_start_iarm(gpointer user_data);
 #ifdef AUTH_ENABLED
 static gboolean ctrlm_authservice_poll(gpointer user_data);
+#ifdef AUTH_SAT_TOKEN
 static gboolean ctrlm_authservice_expired(gpointer user_data);
+#endif
 #endif
 static gboolean ctrlm_keycode_logging_poll(gpointer user_data);
 static gboolean ctrlm_ntp_check(gpointer user_data);
@@ -420,9 +421,6 @@ int main(int argc, char *argv[]) {
    setvbuf(stdout, NULL, _IOLBF, 0);
 
    LOG_INFO("ctrlm_main: name <%-24s> version <%-7s> branch <%-20s> commit <%s>\n", "ctrlm-main", CTRLM_MAIN_VERSION, CTRLM_MAIN_BRANCH, CTRLM_MAIN_COMMIT_ID);
-   #ifdef CPC_ENABLED
-   LOG_INFO("ctrlm_main: name <%-24s> version <%-7s> branch <%-20s> commit <%s>\n", "ctrlm-cpc", CTRLM_CPC_VERSION, CTRLM_CPC_BRANCH, CTRLM_CPC_COMMIT_ID);
-   #endif
 
 #ifdef MEMORY_LOCK
    clnl_init();
@@ -653,16 +651,14 @@ int main(int argc, char *argv[]) {
       // Do not crash the program here
    }
 
+   #ifdef IRDB_ENABLED
    LOG_INFO("ctrlm_main: create IRDB object\n");
    g_ctrlm.irdb = ctrlm_irdb_create();
+   #endif
 
 #ifdef AUTH_ENABLED
    LOG_INFO("ctrlm_main: ctrlm_auth init\n");
-#ifdef AUTH_THUNDER
-   g_ctrlm.authservice = new ctrlm_auth_thunder_t();
-#else
-   g_ctrlm.authservice = new ctrlm_auth_legacy_t(g_ctrlm.server_url_authservice);
-#endif
+   g_ctrlm.authservice = ctrlm_auth_service_create(g_ctrlm.server_url_authservice);
 
    ctrlm_voice_cert_t device_cert;
    bool ocsp_verify = false;
@@ -836,10 +832,12 @@ int main(int argc, char *argv[]) {
 
    vsdk_term();
 
+   #ifdef IRDB_ENABLED
    if(g_ctrlm.irdb != NULL) {
       delete g_ctrlm.irdb;
       g_ctrlm.irdb = NULL;
    }
+   #endif
 
    sem_destroy(&g_ctrlm.service_access_token_semaphore);
 
@@ -1096,11 +1094,13 @@ void ctrlm_ir_controller_thread_poll(void *data) {
 }
 
 #ifdef AUTH_ENABLED
+#ifdef AUTH_SAT_TOKEN
 static gboolean ctrlm_authservice_expired(gpointer user_data) {
    LOG_WARN("%s: SAT Token is expired...\n", __FUNCTION__);
    ctrlm_main_invalidate_service_access_token();
    return(FALSE);
 }
+#endif
 
 gboolean ctrlm_authservice_poll(gpointer user_data) {
    ctrlm_main_queue_msg_authservice_poll_t *msg = (ctrlm_main_queue_msg_authservice_poll_t *)g_malloc(sizeof(ctrlm_main_queue_msg_authservice_poll_t));
@@ -2156,12 +2156,15 @@ gboolean ctrlm_networks_pre_init(json_t *json_obj_net_rf4ce, json_t *json_config
    g_ctrlm.network_type[network_id]       = g_ctrlm.networks[network_id]->type_get();
    #endif
 
-   unsigned long ignore_mask = 0;
-//   if (!g_ctrlm.ip_network_enabled) {
-//      ignore_mask |= 1 << CTRLM_NETWORK_TYPE_IP;
-//   }
+   #ifdef CTRLM_NETWORK_IP
+   ctrlm_ip_network_create();
+   #endif
+   vendor_network_opts_t vendor_network_opts;
+   vendor_network_opts.ignore_mask    = 0;
+   vendor_network_opts.mask_key_codes = g_ctrlm.mask_key_codes_json;
+
    networks_map_t networks_map;
-   ctrlm_vendor_network_factory(ignore_mask, json_config_root, networks_map);
+   ctrlm_vendor_network_factory(&vendor_network_opts, json_config_root, networks_map);
 
 
    auto networks_map_end = networks_map.end();
@@ -4774,7 +4777,11 @@ gboolean ctrlm_main_successful_init_get(void) {
 }
 
 ctrlm_irdb_t* ctrlm_main_irdb_get() {
+#ifdef IRDB_ENABLED
    return(g_ctrlm.irdb);
+#else
+   return(NULL);
+#endif
 }
 
 ctrlm_auth_t* ctrlm_main_auth_get() {

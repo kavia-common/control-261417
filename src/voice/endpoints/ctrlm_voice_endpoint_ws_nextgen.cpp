@@ -17,6 +17,7 @@
  * limitations under the License.
 */
 #include "ctrlm_voice_endpoint_ws_nextgen.h"
+#include "ctrlm_log.h"
 
 #define NEXTGEN_AUDIO_MODEL_PTT  "ptt"
 #define NEXTGEN_AUDIO_MODEL_HF   "hf"

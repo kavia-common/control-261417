@@ -20,6 +20,7 @@
 #include "ctrlm_irdb.h"
 #include "ctrlm_network.h"
 #include <algorithm>
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #if defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
 #include "ctrlm_thunder_controller.h"
@@ -53,7 +54,7 @@ public:
                 }
                 // Sanity log
                 if(code != this->tv_code) {
-                    IRDB_LOG_WARN("%s: Multiple TV codes!\n", __FUNCTION__);
+                    LOG_WARN("%s: Multiple TV codes!\n", __FUNCTION__);
                 }
                 break;
             }
@@ -65,7 +66,7 @@ public:
                 }
                 // Sanity log
                 if(code != this->avr_code) {
-                    IRDB_LOG_WARN("%s: Multiple AVR codes!\n", __FUNCTION__);
+                    LOG_WARN("%s: Multiple AVR codes!\n", __FUNCTION__);
                 }
                 break;
             }
@@ -103,7 +104,7 @@ static int _on_thunder_ready_thread(void *data) {
     if(irdb) {
         irdb->on_thunder_ready();
     } else {
-        IRDB_LOG_ERROR("%s: irdb is null\n", __FUNCTION__);
+        LOG_ERROR("%s: irdb is null\n", __FUNCTION__);
     }
     return(0);
 } 
@@ -126,7 +127,7 @@ ctrlm_irdb_t::ctrlm_irdb_t(ctrlm_irdb_mode_t mode) {
             controller->add_ready_handler(_on_thunder_ready, (void *)this);
         }
     } else {
-        IRDB_LOG_ERROR("%s: Thunder controller is NULL\n", __FUNCTION__);
+        LOG_ERROR("%s: Thunder controller is NULL\n", __FUNCTION__);
     }
 #endif
     #if defined(IRDB_HDMI_DISCOVERY)
@@ -148,7 +149,7 @@ ctrlm_irdb_t::~ctrlm_irdb_t() {
 ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup() {
     ctrlm_irdb_autolookup_entry_by_type_t ret; // std::map initialization handled by default constructor
     ctrlm_irdb_code_rank_t final_codes;
-    LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s: \n", __FUNCTION__);
 
 #if defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
 #if defined(IRDB_HDMI_DISCOVERY)
@@ -164,13 +165,13 @@ ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup()
                     final_codes.update(type, itr.first.man, itr.first.id, itr.second);
                 }
             } else {
-                IRDB_LOG_WARN("%s: 0 codes for edid data\n", __FUNCTION__);
+                LOG_WARN("%s: 0 codes for edid data\n", __FUNCTION__);
             }
         } else {
-            IRDB_LOG_ERROR("%s: edid dev type invalid\n", __FUNCTION__);
+            LOG_ERROR("%s: edid dev type invalid\n", __FUNCTION__);
         }
     } else {
-        IRDB_LOG_INFO("%s: No EDID data\n", __FUNCTION__);
+        LOG_INFO("%s: No EDID data\n", __FUNCTION__);
     }
 #endif
 #if defined(IRDB_CEC_DISCOVERY)
@@ -187,14 +188,14 @@ ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup()
                         final_codes.update(type, itr.first.man, itr.first.id, itr.second);
                     }
                 } else {
-                    IRDB_LOG_WARN("%s: no code for cec device\n", __FUNCTION__);
+                    LOG_WARN("%s: no code for cec device\n", __FUNCTION__);
                 }
             } else {
-                IRDB_LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
+                LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
             }
         }
     } else {
-        IRDB_LOG_INFO("%s: No CEC device data\n", __FUNCTION__);
+        LOG_INFO("%s: No CEC device data\n", __FUNCTION__);
     }
 #endif
 #elif defined(PLATFORM_TV) && defined(CTRLM_THUNDER)
@@ -212,13 +213,13 @@ ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup()
                         final_codes.update(type, itr.first.man, itr.first.id, itr.second);
                     }
                 } else {
-                    IRDB_LOG_WARN("%s: no code for port %d infoframe\n", __FUNCTION__, itr.first);
+                    LOG_WARN("%s: no code for port %d infoframe\n", __FUNCTION__, itr.first);
                 }
             } else {
-                IRDB_LOG_WARN("%s: port %d infoframe dev type invalid\n", __FUNCTION__, itr.first);
+                LOG_WARN("%s: port %d infoframe dev type invalid\n", __FUNCTION__, itr.first);
             }
         } else {
-            IRDB_LOG_INFO("%s: no infoframe for port %d\n", __FUNCTION__, itr.first);
+            LOG_INFO("%s: no infoframe for port %d\n", __FUNCTION__, itr.first);
         }
     }
 #endif
@@ -236,14 +237,14 @@ ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup()
                         final_codes.update(type, itr.first.man, itr.first.id, itr.second);
                     }
                 } else {
-                    IRDB_LOG_WARN("%s: no code for cec device\n", __FUNCTION__);
+                    LOG_WARN("%s: no code for cec device\n", __FUNCTION__);
                 }
             } else {
-                IRDB_LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
+                LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
             }
         }
     } else {
-        IRDB_LOG_INFO("%s: No CEC device data\n", __FUNCTION__);
+        LOG_INFO("%s: No CEC device data\n", __FUNCTION__);
     }
 #endif
 #endif
@@ -279,15 +280,15 @@ bool ctrlm_irdb_t::get_initialized() {
 void ctrlm_irdb_t::on_thunder_ready() {
     #if defined(PLATFORM_STB) && defined(IRDB_CEC_DISCOVERY)
     if(!this->cec.is_activated()) {
-        IRDB_LOG_INFO("%s: CEC Thunder Plugin not activated.. Activating..\n", __FUNCTION__);
+        LOG_INFO("%s: CEC Thunder Plugin not activated.. Activating..\n", __FUNCTION__);
         if(this->cec.activate()) {
             if(this->cec.enable(true)) {
-                IRDB_LOG_INFO("%s: CEC enabled\n", __FUNCTION__);
+                LOG_INFO("%s: CEC enabled\n", __FUNCTION__);
             } else {
-                IRDB_LOG_WARN("%s: CEC failed to enable\n", __FUNCTION__);
+                LOG_WARN("%s: CEC failed to enable\n", __FUNCTION__);
             }
         } else {
-            IRDB_LOG_ERROR("%s: failed to activate CEC Plugin\n", __FUNCTION__);
+            LOG_ERROR("%s: failed to activate CEC Plugin\n", __FUNCTION__);
         }
     }
     #endif
@@ -298,7 +299,7 @@ bool ctrlm_irdb_t::_set_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller
     bool ret = false;
     sem_t semaphore;
 
-    IRDB_LOG_INFO("%s: Setting IR codes for (%u, %u)\n", __FUNCTION__, network_id, controller_id);
+    LOG_INFO("%s: Setting IR codes for (%u, %u)\n", __FUNCTION__, network_id, controller_id);
 
     ctrlm_main_queue_msg_ir_set_code_t msg = {0};
 
@@ -322,7 +323,7 @@ bool ctrlm_irdb_t::_clear_ir_codes(ctrlm_network_id_t network_id, ctrlm_controll
     bool ret = false;
     sem_t semaphore;
 
-    IRDB_LOG_INFO("%s: Clearing IR codes for (%u, %u)\n", __FUNCTION__, network_id, controller_id);
+    LOG_INFO("%s: Clearing IR codes for (%u, %u)\n", __FUNCTION__, network_id, controller_id);
 
     ctrlm_main_queue_msg_ir_clear_t msg = {0};
 

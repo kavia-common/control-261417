@@ -21,9 +21,10 @@
 #include <string.h>
 #include <glib.h>
 #include "libIBus.h"
-#include "../ctrlm.h"
-#include "../ctrlm_utils.h"
-#include "../ctrlm_rcu.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_utils.h"
+#include "ctrlm_rcu.h"
 #include "ctrlm_rf4ce_network.h"
 
 void ctrlm_obj_network_rf4ce_t::bind_validation_begin(ctrlm_main_queue_msg_bind_validation_begin_t *dqm) {

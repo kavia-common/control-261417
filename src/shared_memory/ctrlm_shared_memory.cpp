@@ -29,6 +29,7 @@
 #include <errno.h>
 #include <secure_wrapper.h>
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_ipc_voice.h"
 #include "ctrlm_shared_memory.h"
 

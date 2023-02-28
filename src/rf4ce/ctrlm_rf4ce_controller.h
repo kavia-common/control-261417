@@ -32,7 +32,7 @@
 #include "rf4ce/controller/attributes/ctrlm_rf4ce_controller_attr_voice.h"
 #include "rf4ce/controller/attributes/ctrlm_rf4ce_controller_attr_irdb.h"
 #ifdef ASB
-#include "../cpc/asb/advanced_secure_binding.h"
+#include "ctrlm_asb.h"
 #endif
 #include "ctrlm_voice_obj.h"
 

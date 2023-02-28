@@ -25,12 +25,13 @@
 #include <map>
 #include <algorithm>
 #include "libIBus.h"
-#include "../ctrlm.h"
-#include "../ctrlm_rcu.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_rcu.h"
 #include "ctrlm_rf4ce_network.h"
-#include "../ctrlm_utils.h"
-#include "../ctrlm_validation.h"
-#include "../ctrlm_device_update.h"
+#include "ctrlm_utils.h"
+#include "ctrlm_validation.h"
+#include "ctrlm_device_update.h"
 #include "ctrlm_rf4ce_utils.h"
 
 using namespace std;

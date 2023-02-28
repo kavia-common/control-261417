@@ -19,6 +19,7 @@
 
 #include "ctrlm_ble_controller_attr_version.h"
 #include "ctrlm_db_types.h"
+#include "ctrlm_log.h"
 #include <sstream>
 
 // ctrlm_ble_sw_version_t

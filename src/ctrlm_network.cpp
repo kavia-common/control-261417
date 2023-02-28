@@ -21,6 +21,7 @@
 #include <glib.h>
 #include <string.h>
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_network.h"
 #include "ctrlm_recovery.h"
 #include "ctrlm_rcu.h"

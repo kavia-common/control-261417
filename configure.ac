@@ -40,13 +40,22 @@ esac],[rdkxlogger=false])
 AM_CONDITIONAL([RDKX_LOGGER_ENABLED], [test x$rdkxlogger = xtrue])
 
 AC_ARG_ENABLE([rf4ce],
-[  --enable-rf4ce    Turn on RDKX logger support],
+[  --enable-rf4ce    Turn on RF4CE support],
 [case "${enableval}" in
   yes) rf4ce=true ;;
   no)  rf4ce=false ;;
   *) AC_MSG_ERROR([bad value ${enableval} for --enable-rf4ce]) ;;
 esac],[rf4ce=false])
 AM_CONDITIONAL([RF4CE_ENABLED], [test x$rf4ce = xtrue])
+
+AC_ARG_ENABLE([cpc],
+[  --enable-cpc    Turn on CPC support],
+[case "${enableval}" in
+  yes) cpc=true ;;
+  no)  cpc=false ;;
+  *) AC_MSG_ERROR([bad value ${enableval} for --enable-cpc]) ;;
+esac],[cpc=false])
+AM_CONDITIONAL([CPC_ENABLED], [test x$cpc = xtrue])
 
 AC_ARG_ENABLE([xrsr_sdt],
 [  --enable-xrsr_sdt    Turn on Support Voice Destination ALSA],
@@ -75,15 +84,6 @@ AC_ARG_ENABLE([ip],
 esac],[ip=false])
 AM_CONDITIONAL([IP_ENABLED], [test x$ip = xtrue])
 
-AC_ARG_ENABLE([cpc],
-[  --enable-cpc    Turn on comcast private component support],
-[case "${enableval}" in
-  yes) cpc=true ;;
-  no)  cpc=false ;;
-  *) AC_MSG_ERROR([bad value ${enableval} for --enable-cpc]) ;;
-esac],[cpc=false])
-AM_CONDITIONAL([CPC_ENABLED], [test x$cpc = xtrue])
-
 AC_ARG_ENABLE([asb],
 [  --enable-asb    Turn on advanced secure binding support],
 [case "${enableval}" in
@@ -92,6 +92,18 @@ AC_ARG_ENABLE([asb],
   *) AC_MSG_ERROR([bad value ${enableval} for --enable-asb]) ;;
 esac],[asb=false])
 AM_CONDITIONAL([ASB_ENABLED], [test x$asb = xtrue])
+
+AC_ARG_ENABLE([irdb],
+[  --enable-irdb    Enable IRDB support],
+[irdb=true],
+[irdb=false])
+AM_CONDITIONAL([IRDB_ENABLED], [test x$irdb = xtrue])
+
+AC_ARG_ENABLE([rf4ce-packet-analysis],
+[  --enable-rf4ce-packet-analysis    Enable RF4CE packet analysis support],
+[rf4ce_packet_analysis=true],
+[rf4ce_packet_analysis=false])
+AM_CONDITIONAL([RF4CE_PACKET_ANALYSIS_ENABLED], [test x$rf4ce_packet_analysis = xtrue])
 
 AC_ARG_ENABLE([thunder],
 [  --enable-thunder    Enable thunder support],
@@ -113,15 +125,6 @@ AC_ARG_ENABLE([auth],
   *) AC_MSG_ERROR([bad value ${enableval} for --enable-auth]) ;;
 esac],[auth=false])
 AM_CONDITIONAL([AUTH_ENABLED], [test x$auth = xtrue])
-
-AC_ARG_ENABLE([auththunder],
-[  --enable-auththunder    Enable thunder auth support],
-[case "${enableval}" in
-  yes) auththunder=true ;;
-  no)  auththunder=false ;;
-  *) AC_MSG_ERROR([bad value ${enableval} for --enable-auththunder]) ;;
-esac],[auththunder=false])
-AM_CONDITIONAL([AUTH_THUNDER], [test x$auththunder = xtrue])
 
 AC_ARG_ENABLE([auth-receiver-id],
 [  --enable-auth-receiver-id    Enable auth receiver id support],
@@ -183,28 +186,6 @@ AC_ARG_ENABLE([rf4ce-hal-qorvo],
 [rf4ce_hal_qorvo=false])
 AM_CONDITIONAL([RF4CE_HAL_QORVO], [test x$rf4ce_hal_qorvo = xtrue])
 
-AC_ARG_ENABLE([irdb],
-[  --enable-irdb    Turn on IRDB support],
-[case "${enableval}" in
-  uei)     irdb=uei ;;
-  ruwido)  irdb=ruwido ;;
-  *) AC_MSG_ERROR([bad value ${enableval} for --enable-irdb]) ;;
-esac],[irdb=false])
-AM_CONDITIONAL([IRDB_UEI_ENABLED],    [test x$irdb = xuei])
-AM_CONDITIONAL([IRDB_RUWIDO_ENABLED], [test x$irdb = xruwido])
-
-AC_ARG_ENABLE([irdb-mode],
-[  --enable-irdb-mode    Configure IRDB mode],
-[case "${enableval}" in
-  hybrid)     irdb_mode=hybrid ;;
-  offline)    irdb_mode=offline ;;
-  online)     irdb_mode=online ;;
-  *) AC_MSG_ERROR([bad value ${enableval} for --enable-irdb-mode]) ;;
-esac],[irdb_mode=false])
-AM_CONDITIONAL([IRDB_MODE_HYBRID],  [test x$irdb_mode = xhybrid])
-AM_CONDITIONAL([IRDB_MODE_OFFLINE], [test x$irdb_mode = xoffline])
-AM_CONDITIONAL([IRDB_MODE_ONLINE],  [test x$irdb_mode = xonline])
-
 AC_ARG_ENABLE([telemetry-support],
 [  --enable-telemetry-support    Enable telemetry support],
 [telemetry_support=true],
@@ -252,6 +233,7 @@ AC_ARG_VAR(VSDK_UTILS_JSON_TO_HEADER, script to create header from json object)
 AC_ARG_VAR(VSDK_UTILS_JSON_COMBINE,   script to combine multiple json files)
 
 AC_ARG_VAR(CTRLM_CONFIG_JSON_VSDK, vsdk json configuration file)
+AC_ARG_VAR(CTRLM_CONFIG_JSON_CPC, cpc json configuration file)
 AC_ARG_VAR(CTRLM_CONFIG_JSON_OEM_SUB, oem sub json configuration file)
 AC_ARG_VAR(CTRLM_CONFIG_JSON_OEM_ADD, oem add json configuration file)
 AC_ARG_VAR(CTRLM_CONFIG_JSON_CPC_SUB, cpc sub json configuration file)
@@ -260,5 +242,6 @@ AC_ARG_VAR(CTRLM_CONFIG_JSON_CPC_ADD, cpc add json configuration file)
 AC_ARG_VAR(GIT_BRANCH, git branch name)
 
 AC_ARG_VAR(CTRLM_HAL_RF4CE_LIBRARY, RF4CE HAL library)
+AC_ARG_VAR(CTRLM_CPC_LIBRARY, Private component library)
 
 AC_OUTPUT

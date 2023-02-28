@@ -27,6 +27,8 @@
 #include <sys/stat.h>
 #include "libIBus.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_config_default.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_rcu.h"
 #include "rf4ce/ctrlm_rf4ce_network.h"

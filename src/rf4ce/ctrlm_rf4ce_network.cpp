@@ -36,21 +36,23 @@
 #include <regex>
 #include <limits.h>
 #include <sys/sysinfo.h>
-#include "../ctrlm.h"
-#include "../ctrlm_utils.h"
-#include "../ctrlm_rcu.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_utils.h"
+#include "ctrlm_rcu.h"
 #include "ctrlm_rf4ce_network.h"
 #include "ctrlm_database.h"
-#include "../ctrlm_recovery.h"
-#include "../json_config.h"
+#include "ctrlm_recovery.h"
+#include "json_config.h"
 #include "ctrlm_config.h"
-#include "../ctrlm_tr181.h"
-#include "../ctrlm_rcu.h"
+#include "ctrlm_config_default.h"
+#include "ctrlm_tr181.h"
+#include "ctrlm_rcu.h"
 #ifdef ASB
-#include "../cpc/asb/advanced_secure_binding.h"
+#include "ctrlm_asb.h"
 #endif
 #include <zlib.h>
-#include "../ctrlm_voice_obj.h"
+#include "ctrlm_voice_obj.h"
 #include "comcastIrKeyCodes.h"
 #include "irMgr.h"
 

@@ -21,9 +21,11 @@
 #include <glib.h>
 #include "libIBus.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_rcu.h"
 #include "ctrlm_validation.h"
+#include "ctrlm_config_default.h"
 
 #define CTRLM_VALIDATION_NUMBER_QTY (10)
 #define CTRLM_VALIDATION_LETTER_QTY ( 4)

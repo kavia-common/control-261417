@@ -19,6 +19,7 @@
 
 #ifndef __CTRLM_IRDB_IPC_IARM_THUNDER_H__
 #define __CTRLM_IRDB_IPC_IARM_THUNDER_H__
+#include "ctrlm_ipc.h"
 #include "ctrlm_irdb_ipc.h"
 #include "ctrlm_irdb.h"
 #include "libIBus.h"

@@ -19,9 +19,10 @@
 
 #include "ctrlm_ble_utils.h"
 
-#include "../ctrlm.h"
-#include "../ctrlm_hal.h"
-#include "../ctrlm_utils.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_hal.h"
+#include "ctrlm_utils.h"
 
 using namespace std;
 

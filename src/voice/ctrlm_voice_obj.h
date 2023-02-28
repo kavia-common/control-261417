@@ -24,11 +24,11 @@
 #include <map>
 #include <uuid/uuid.h>
 #include <openssl/ssl.h>
-#include "include/ctrlm_ipc.h"
-#include "include/ctrlm_ipc_voice.h"
+#include "ctrlm_ipc.h"
+#include "ctrlm_ipc_voice.h"
 #include "ctrlm.h"
+#include "ctrlm_auth.h"
 #include "ctrlm_xraudio_hal.h"
-#include "ctrlm_config_default.h"
 #include "jansson.h"
 #include "json_config.h"
 #include "xr_timestamp.h"
@@ -36,7 +36,7 @@
 #include "ctrlm_voice_ipc.h"
 #include "ctrlm_rfc.h"
 #include "xrsr.h"
-#include "telemetry/ctrlm_voice_telemetry_events.h"
+#include "ctrlm_voice_telemetry_events.h"
 
 #ifdef BEEP_ON_KWD_ENABLED
 #include "ctrlm_thunder_plugin_system_audio_player.h"
@@ -171,13 +171,6 @@ typedef enum {
    CTRLM_VOICE_TV_AVR_CMD_VOLUME_MUTE = 4,
 } ctrlm_voice_tv_avr_cmd_t;
 
-typedef enum {
-   CTRLM_VOICE_CERT_TYPE_NONE    = 0,
-   CTRLM_VOICE_CERT_TYPE_P12     = 1,
-   CTRLM_VOICE_CERT_TYPE_PEM     = 2,
-   CTRLM_VOICE_CERT_TYPE_X509    = 3,
-   CTRLM_VOICE_CERT_TYPE_INVALID = 4
-} ctrlm_voice_cert_type_t;
 
 #define CTRLM_FAR_FIELD_BEAMS_MAX (4)
 
@@ -444,33 +437,6 @@ typedef struct {
    ctrlm_voice_stats_reboot_t       stats_reboot;
    ctrlm_voice_stats_session_t      stats_session;
 } ctrlm_voice_session_t;
-
-typedef struct {
-   const char *certificate;
-   const char *passphrase;
-} ctrlm_voice_cert_p12_t;
-
-typedef struct {
-   const char *filename_cert;
-   const char *filename_pkey;
-   const char *filename_chain;
-   const char *passphrase;
-} ctrlm_voice_cert_pem_t;
-
-typedef struct {
-   X509 *          cert_x509;
-   EVP_PKEY *      cert_pkey;
-   STACK_OF(X509) *cert_chain;
-} ctrlm_voice_cert_x509_t;
-
-typedef struct {
-   ctrlm_voice_cert_type_t type;
-   union {
-   ctrlm_voice_cert_p12_t  p12;
-   ctrlm_voice_cert_pem_t  pem;
-   ctrlm_voice_cert_x509_t x509;
-   } cert;
-} ctrlm_voice_cert_t;
 
 class ctrlm_voice_t {
     public:

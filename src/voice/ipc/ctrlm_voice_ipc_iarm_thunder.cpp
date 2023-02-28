@@ -21,6 +21,7 @@
 #include "ctrlm_ipc_voice.h"
 #include <functional>
 #include "jansson.h"
+#include "ctrlm_log.h"
 #include "ctrlm_voice_obj.h"
 #include "ctrlm_voice_ipc_request_type.h"
 #include <string>

@@ -21,6 +21,7 @@
 #include "ctrlm_config_default.h"
 #include "ctrlm_tr181.h" // TODO: remove once generic RFC is approved for use
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include <functional>
 #include <sstream>
 

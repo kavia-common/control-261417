@@ -30,6 +30,7 @@
 #include "ctrlm_validation.h"
 #include "ctrlm_irdb.h"
 #include "ctrlm_ipc_device_update.h"
+#include "ctrlm_voice_types.h"
 #include "ctrlm_voice_obj.h"
 
 #define THREAD_ID_VALIDATE() thread_id_validate(__FUNCTION__)

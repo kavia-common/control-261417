@@ -20,6 +20,7 @@
 #define _CTRLM_HAL_H_
 
 #include <time.h>
+#include <stdint.h>
 
 /// @file ctrlm_hal.h
 ///

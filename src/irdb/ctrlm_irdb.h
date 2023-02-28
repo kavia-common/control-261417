@@ -24,10 +24,11 @@
 #include <vector>
 #include <map>
 #include <utility>
-#include "ctrlm.h"
+#include <semaphore.h>
+#include <glib.h>
+#include "ctrlm_hal.h"
 #include "ctrlm_ipc_key_codes.h"
 #include "ctrlm_irdb_ipc.h"
-#include "ctrlm_irdb_log.h"
 #if   defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
 #include "ctrlm_thunder_plugin_display_settings.h"
 #include "ctrlm_thunder_plugin_cec.h"

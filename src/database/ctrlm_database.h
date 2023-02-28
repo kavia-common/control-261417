@@ -21,6 +21,10 @@
 
 #include <vector>
 #include <string>
+#include <glib.h>
+#include <ctrlm.h>
+#include <ctrlm_ipc.h>
+#include <ctrlm_ipc_rcu.h>
 #include "ctrlm_db_attr.h"
 
 #ifdef __cplusplus

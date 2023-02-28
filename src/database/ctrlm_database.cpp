@@ -31,6 +31,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_ipc.h"
 #include "ctrlm_ipc_rcu.h"

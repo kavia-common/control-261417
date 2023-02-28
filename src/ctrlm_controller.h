@@ -21,8 +21,8 @@
 
 #include <sstream>
 #include <vector>
-#include "irdb/ctrlm_irdb.h"
-#include "ctrlm_version.h"
+#include "ctrlm_ipc_rcu.h"
+#include "ctrlm_irdb.h"
 #include "ctrlm_attr_general.h"
 #include "ctrlm_attr_voice.h"
 

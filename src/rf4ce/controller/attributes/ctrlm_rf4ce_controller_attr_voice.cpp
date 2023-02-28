@@ -20,6 +20,7 @@
 #include "rf4ce/ctrlm_rf4ce_controller.h"
 #include "ctrlm_db_types.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #include <algorithm>
 #include <sstream>

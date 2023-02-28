@@ -22,6 +22,7 @@
 #include "ctrlm_network.h"
 #include "rf4ce/ctrlm_rf4ce_controller.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include <iostream>
 #include <sstream>
 

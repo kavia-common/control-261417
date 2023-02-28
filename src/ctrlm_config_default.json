@@ -218,11 +218,6 @@
    "network_ble" : {
    },
    "network_ip" : {
-      "hal_target_url"                   : "/iptarget",
-      "hal_port"                         :      8091,
-      "command_blackout_threshold"       :       500,
-      "command_blackout_time"            :        30,
-      "wss_logging"                      :     false
    },
    "ir" : {
       "enable_key_monitor_thread"        :     false,

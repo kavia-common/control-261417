@@ -21,6 +21,7 @@
 #include "libIBusDaemon.h"
 #include "ctrlm_ble_iarm.h"
 #include "ctrlm_ble_network.h"
+#include "ctrlm_log.h"
 
 static IARM_Result_t ctrlm_main_iarm_call_get_ble_log_levels(void *arg);
 static IARM_Result_t ctrlm_main_iarm_call_set_ble_log_levels(void *arg);

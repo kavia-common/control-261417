@@ -19,7 +19,7 @@
 #ifndef CTRLM_VOICE_PACKET_ANALYSIS_H_
 #define CTRLM_VOICE_PACKET_ANALYSIS_H_
 
-#include <glib.h>
+#include <stdint.h>
 
 enum ctrlm_voice_packet_analysis_result_t {
    CTRLM_VOICE_PACKET_ANALYSIS_GOOD,
@@ -30,11 +30,11 @@ enum ctrlm_voice_packet_analysis_result_t {
 };
 
 struct ctrlm_voice_packet_analysis_stats_t {
-   guint32 total_packets;
-   guint32 bad_packets;
-   guint32 duplicated_packets;
-   guint32 lost_packets;
-   guint32 sequence_error_count;
+   uint32_t total_packets;
+   uint32_t bad_packets;
+   uint32_t duplicated_packets;
+   uint32_t lost_packets;
+   uint32_t sequence_error_count;
 };
 
 class ctrlm_voice_packet_analysis {

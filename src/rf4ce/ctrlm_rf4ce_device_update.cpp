@@ -21,10 +21,11 @@
 #include <string.h>
 #include <glib.h>
 #include "libIBus.h"
-#include "../ctrlm.h"
-#include "../ctrlm_rcu.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_rcu.h"
 #include "ctrlm_rf4ce_network.h"
-#include "../ctrlm_device_update.h"
+#include "ctrlm_device_update.h"
 #include "ctrlm_database.h"
 
 #define RF4CE_DEVICE_UPDATE_CMD_LEN_IMAGE_CHECK_REQUEST     (2)

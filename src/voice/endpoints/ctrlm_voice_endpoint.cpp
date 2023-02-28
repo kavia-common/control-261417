@@ -17,6 +17,7 @@
  * limitations under the License.
 */
 #include "ctrlm_voice_endpoint.h"
+#include "ctrlm_log.h"
 
 ctrlm_voice_endpoint_t::ctrlm_voice_endpoint_t(ctrlm_voice_t *voice_obj) {
     this->voice_obj     = voice_obj;

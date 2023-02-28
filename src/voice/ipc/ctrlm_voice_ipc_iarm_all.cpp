@@ -20,6 +20,7 @@
 #include "ctrlm_voice_ipc_iarm_thunder.h"
 #include "ctrlm_voice_ipc_iarm_legacy.h"
 #include "ctrlm_utils.h"
+#include "ctrlm_log.h"
 #include "jansson.h"
 
 ctrlm_voice_ipc_iarm_all_t::ctrlm_voice_ipc_iarm_all_t(ctrlm_voice_t *obj_voice): ctrlm_voice_ipc_t(obj_voice) {

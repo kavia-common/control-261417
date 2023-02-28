@@ -20,10 +20,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <glib.h>
-#include "../ctrlm.h"
-#include "../ctrlm_rcu.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_rcu.h"
 #include "ctrlm_rf4ce_network.h"
-#include "../ctrlm_voice_obj.h"
+#include "ctrlm_voice_obj.h"
 
 typedef enum {
    CRTLM_VOICE_REMOTE_VOICE_END_MIC_KEY_RELEASE      =  1,

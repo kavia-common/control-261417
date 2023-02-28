@@ -38,10 +38,11 @@
 #include <libevdev-1.0/libevdev/libevdev.h>
 #include "ctrlm_ble_utils.h"
 #include "ctrlm_hal_ble.h"
-#include "../ctrlm.h"
-#include "../ctrlm_hal.h"
-#include "../ctrlm_utils.h"
-#include "../json_config.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_hal.h"
+#include "ctrlm_utils.h"
+#include "json_config.h"
 #include "ctrlm_ble_network.h"
 #include <xr_mq.h>
 

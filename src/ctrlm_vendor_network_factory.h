@@ -21,15 +21,24 @@
 
 #include <map>
 #include <jansson.h>
+#include <stdint.h>
+#include <glib.h>
 #include "ctrlm_hal.h"
 #include "ctrlm_network.h"
 
+typedef struct {
+   uint32_t ignore_mask;
+   gboolean mask_key_codes;
+} vendor_network_opts_t;
+
+void ctrlm_ip_network_create(void);
+
 // ctrlm_vendor_network_factory() is called by ctrlm to initialize networks
 typedef std::map<ctrlm_network_id_t, ctrlm_obj_network_t *> networks_map_t;
-int ctrlm_vendor_network_factory(unsigned long ignore_mask, json_t *json_config_root, networks_map_t& networks);
+int ctrlm_vendor_network_factory(vendor_network_opts_t *opts, json_t *json_config_root, networks_map_t& networks);
 
 // vendors should add to chain network factory function their with this call
-typedef int (ctrlm_vendor_network_factory_func_t)(unsigned long ignore_mask, json_t *json_config_root, networks_map_t& networks);
+typedef int (ctrlm_vendor_network_factory_func_t)(vendor_network_opts_t *opts, json_t *json_config_root, networks_map_t& networks);
 void ctrlm_vendor_network_factory_func_add(ctrlm_vendor_network_factory_func_t* func);
 
 #endif /* CTRLM_VENDOR_NETWORK_FACTORY_H_ */

@@ -4,6 +4,7 @@
 #include "ctrlm_tr181.h"
 #include "ctrlm.h"
 #include "ctrlm_utils.h"
+#include "ctrlm_config_default.h"
 #include <glib.h>
 #include <sstream>
 #include <uuid/uuid.h>

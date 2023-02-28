@@ -27,6 +27,8 @@
 #include "include/ctrlm_ipc_voice.h"
 #include "ctrlm_voice_obj.h"
 #include "ctrlm.h"
+#include "ctrlm_config_default.h"
+#include "ctrlm_log.h"
 #include "ctrlm_tr181.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_database.h"

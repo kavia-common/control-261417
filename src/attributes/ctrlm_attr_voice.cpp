@@ -21,6 +21,8 @@
 #include "ctrlm_config_types.h"
 #include "ctrlm_rfc.h"
 #include "ctrlm_database.h"
+#include "ctrlm_log.h"
+#include "ctrlm_config_default.h"
 
 #include <sstream>
 

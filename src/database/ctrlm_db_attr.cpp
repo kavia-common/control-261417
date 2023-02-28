@@ -19,6 +19,7 @@
 #include "ctrlm_db_attr.h"
 #include "ctrlm_network.h"
 #include "ctrlm_attr.h"
+#include "ctrlm_log.h"
 #include <sstream>
 
 // ctrlm_db_attr_t

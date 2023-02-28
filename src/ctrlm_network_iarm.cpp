@@ -24,6 +24,7 @@
 #include "ctrlm.h"
 #include "ctrlm_rcu.h"
 #include "ctrlm_utils.h"
+#include "ctrlm_log.h"
 
 void ctrlm_network_iarm_event_controller_unbind(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_unbind_reason_t reason) {
    ctrlm_main_iarm_event_controller_unbind_t event;

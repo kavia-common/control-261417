@@ -19,6 +19,7 @@
 #include "ctrlm_voice_ipc_iarm_legacy.h"
 #include "include/ctrlm_ipc_voice.h"
 #include "ctrlm_utils.h"
+#include "ctrlm_log.h"
 #include "ctrlm_voice_obj.h"
 
 static IARM_Result_t update_settings(void *arg);

@@ -2,6 +2,7 @@
 #include <iostream>
 #include <sstream>
 #include <iomanip>
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_database.h"
 

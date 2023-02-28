@@ -21,14 +21,14 @@
 
 #include <string>
 #include <string.h>
-#include "../ctrlm.h"
-#include "../ctrlm_utils.h"
-#include "../ctrlm_log.h"
+#include "ctrlm.h"
+#include "ctrlm_utils.h"
+#include "ctrlm_log.h"
 #include "ctrlm_database.h"
 #include "ctrlm_ble_network.h"
 #include "ctrlm_ble_controller.h"
 #include "ctrlm_ble_utils.h"
-#include "../ctrlm_controller.h"
+#include "ctrlm_controller.h"
 #include "ctrlm_hal_ip.h"
 
 #include <sstream>

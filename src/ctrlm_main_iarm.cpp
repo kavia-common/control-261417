@@ -30,6 +30,7 @@
 #endif
 #include "comcastIrKeyCodes.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_ipc.h"
 #include "ctrlm_network.h"
 #include "ctrlm_tr181.h"

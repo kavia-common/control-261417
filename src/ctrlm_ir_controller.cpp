@@ -21,10 +21,12 @@
 // Includes
 
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_ir_controller.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_database.h"
 #include "ctrlm_config_types.h"
+#include "ctrlm_config_default.h"
 
 #include <fcntl.h>
 

@@ -20,10 +20,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <glib.h>
-#include "../ctrlm.h"
-#include "../ctrlm_rcu.h"
-#include "../ctrlm_validation.h"
-#include "../ctrlm_utils.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_rcu.h"
+#include "ctrlm_validation.h"
+#include "ctrlm_utils.h"
 #include "ctrlm_rf4ce_network.h"
 
 static void ctrlm_network_queue_deliver_result_pair(ctrlm_main_queue_msg_rf4ce_ind_pair_t *dqm, ctrlm_hal_rf4ce_rsp_pair_params_t params);

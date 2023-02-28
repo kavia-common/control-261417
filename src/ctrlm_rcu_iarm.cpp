@@ -24,6 +24,7 @@
 #include <memory>
 #include "libIBus.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_rcu.h"
 #include "ctrlm_utils.h"
 

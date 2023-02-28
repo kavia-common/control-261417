@@ -20,7 +20,9 @@
 AM_CPPFLAGS = -I$(top_srcdir)/                     \
               -I$(top_srcdir)/include/             \
               -I$(top_srcdir)/src/                 \
+              -I$(top_srcdir)/src/asb/             \
               -I$(top_srcdir)/src/attributes       \
+              -I$(top_srcdir)/src/auth/            \
               -I$(top_srcdir)/src/config           \
               -I$(top_srcdir)/src/shared_memory    \
               -I$(top_srcdir)/src/database         \
@@ -31,12 +33,17 @@ AM_CPPFLAGS = -I$(top_srcdir)/                     \
               -I$(top_srcdir)/src/voice/           \
               -I$(top_srcdir)/src/voice/endpoints/ \
               -I$(top_srcdir)/src/voice/ipc/       \
+              -I$(top_srcdir)/src/voice/telemetry/ \
               -I$(top_srcdir)/src/thunder/         \
               -I$(top_srcdir)/src/thunder/helpers  \
               -I$(top_srcdir)/src/thunder/plugins  \
               -I$(top_srcdir)/src/telemetry
 
 AM_LDFLAGS = -larchive
+
+if ASB_ENABLED
+AM_CPPFLAGS += -DASB
+endif
 
 bin_PROGRAMS       = controlMgr
 controlMgr_SOURCES = ctrlm_main.cpp                           \
@@ -104,6 +111,10 @@ if SUPPORT_VOICE_DEST_ALSA
 controlMgr_SOURCES  += voice/endpoints/ctrlm_voice_endpoint_sdt.cpp
 endif
 
+if CPC_ENABLED
+AM_LDFLAGS  += $(CTRLM_CPC_LIBRARY)
+endif
+
 if RF4CE_ENABLED
 AM_CPPFLAGS += -DCTRLM_NETWORK_RF4CE
 AM_CPPFLAGS += -DCTRLM_NETWORK_HAS_HAL_NVM
@@ -151,68 +162,8 @@ if IP_ENABLED
 AM_CPPFLAGS += -DCTRLM_NETWORK_IP -DCTRLM_IP_HAL_LOG_ENABLED
 endif
 
-if THUNDER_ENABLED
-AM_CPPFLAGS += -DCTRLM_THUNDER
-if THUNDER_SECURITY
-AM_CPPFLAGS += -DTHUNDER_SECURITY
-endif
-controlMgr_SOURCES +=  thunder/ctrlm_thunder_plugin.cpp    \
-                       thunder/ctrlm_thunder_controller.cpp \
-                       thunder/helpers/ctrlm_thunder_helpers.cpp \
-                       thunder/plugins/ctrlm_thunder_plugin_system.cpp \
-                       thunder/plugins/ctrlm_thunder_plugin_display_settings.cpp \
-                       thunder/plugins/ctrlm_thunder_plugin_hdmi_input.cpp \
-                       thunder/plugins/ctrlm_thunder_plugin_cec_sink.cpp \
-                       thunder/plugins/ctrlm_thunder_plugin_cec_source.cpp \
-                       thunder/plugins/ctrlm_thunder_plugin_cec.cpp
-endif
-
-if VOICE_KEYWORD_BEEP
-controlMgr_SOURCES +=  thunder/ctrlm_thunder_plugin_system_audio_player.cpp
-AM_CPPFLAGS += -DBEEP_ON_KWD_ENABLED
-endif
-
-if CPC_ENABLED
-AM_CPPFLAGS += -DCPC_ENABLED
-AM_CPPFLAGS += -I$(top_srcdir)/cpc/plugins
-AM_LDFLAGS += -lsecure_wrapper
-
-controlMgr_SOURCES += ../cpc/ctrlm_rf4ce_voice_packet_analysis.cpp \
-                      ../cpc/ctrlm_vendor_network_factory.cpp      \
-                      ../cpc/irdb/ctrlm_irdb_factory.cpp
-
-if IP_ENABLED
-controlMgr_SOURCES += ../cpc/ip/ctrlm_hal_ip.cpp                   \
-                      ../cpc/ip/ctrlm_ip_json.cpp                  \
-                      ../cpc/ip/ctrlm_hal_ip_log.cpp               \
-                      ../cpc/ip/ctrlm_ip_network.cpp               \
-                      ../cpc/ip/ctrlm_ip_controller.cpp            \
-                      ../cpc/ip/ctrlm_ip_util.cpp
-endif
-
-if THUNDER_ENABLED
-controlMgr_SOURCES +=  ../cpc/plugins/ctrlm_thunder_plugin_authservice.cpp \
-                       ../cpc/plugins/ctrlm_thunder_plugin_rams.cpp \
-                       ../cpc/plugins/ctrlm_thunder_plugin_remote_control.cpp
-endif
-
-if ASB_ENABLED
-AM_CPPFLAGS += -DASB
-
-controlMgr_SOURCES += ../cpc/asb/advanced_secure_binding.cpp
-endif
-
 if AUTH_ENABLED
-AM_CPPFLAGS += -DAUTH_ENABLED -I$(top_srcdir)/cpc/auth/
-
-controlMgr_SOURCES += ../cpc/auth/ctrlm_auth.cpp
-
-if AUTH_THUNDER
-AM_CPPFLAGS += -DAUTH_THUNDER
-controlMgr_SOURCES += ../cpc/auth/ctrlm_auth_thunder.cpp
-else
-controlMgr_SOURCES += ../cpc/auth/ctrlm_auth_legacy.cpp
-endif
+AM_CPPFLAGS += -DAUTH_ENABLED
 
 if AUTH_RECEIVER_ID
 AM_CPPFLAGS += -DAUTH_RECEIVER_ID
@@ -239,34 +190,39 @@ AM_CPPFLAGS += -DAUTH_SAT_TOKEN
 endif
 endif
 
-if IRDB_UEI_ENABLED
-AM_CPPFLAGS += -DIRDB_UEI
-controlMgr_SOURCES += ../cpc/irdb/ctrlm_irdb_uei.cpp
-endif
-
-if IRDB_RUWIDO_ENABLED
-AM_CPPFLAGS += -DIRDB_RUWIDO
-controlMgr_SOURCES += ../cpc/irdb/ctrlm_irdb_ruwido.cpp
-endif
-
+if IRDB_ENABLED
+AM_CPPFLAGS += -DIRDB_ENABLED
 else
-
-controlMgr_SOURCES += irdb/ctrlm_irdb_factory.cpp           \
-                      stubs/stubs_voice_packet_analysis.cpp
-
+controlMgr_SOURCES  += irdb/ctrlm_irdb_factory.cpp
 endif
 
-if IRDB_MODE_HYBRID
-AM_CPPFLAGS += -DIRDB_MODE_HYBRID
+if !RF4CE_PACKET_ANALYSIS_ENABLED
+controlMgr_SOURCES  += stubs/stubs_voice_packet_analysis.cpp
 endif
 
-if IRDB_MODE_OFFLINE
-AM_CPPFLAGS += -DIRDB_MODE_OFFLINE
+if THUNDER_ENABLED
+AM_CPPFLAGS += -DCTRLM_THUNDER
+if THUNDER_SECURITY
+AM_CPPFLAGS += -DTHUNDER_SECURITY
+endif
+controlMgr_SOURCES +=  thunder/ctrlm_thunder_plugin.cpp    \
+                       thunder/ctrlm_thunder_controller.cpp \
+                       thunder/helpers/ctrlm_thunder_helpers.cpp \
+                       thunder/plugins/ctrlm_thunder_plugin_system.cpp \
+                       thunder/plugins/ctrlm_thunder_plugin_display_settings.cpp \
+                       thunder/plugins/ctrlm_thunder_plugin_hdmi_input.cpp \
+                       thunder/plugins/ctrlm_thunder_plugin_cec_sink.cpp \
+                       thunder/plugins/ctrlm_thunder_plugin_cec_source.cpp \
+                       thunder/plugins/ctrlm_thunder_plugin_cec.cpp
 endif
 
-if IRDB_MODE_ONLINE
-AM_CPPFLAGS += -DIRDB_MODE_ONLINE
+if VOICE_KEYWORD_BEEP
+controlMgr_SOURCES +=  thunder/ctrlm_thunder_plugin_system_audio_player.cpp
+AM_CPPFLAGS += -DBEEP_ON_KWD_ENABLED
 endif
+
+controlMgr_SOURCES += ctrlm_rf4ce_voice_packet_analysis.cpp \
+                      ctrlm_vendor_network_factory.cpp
 
 if IR_INPUT_DEVICE_BY_NAME
 AM_CPPFLAGS += -DIR_INPUT_DEVICE_BY_NAME
@@ -317,16 +273,9 @@ $(CTRLM_VERSION_H):
 	echo "#define CTRLM_MAIN_BRANCH    \"${GIT_BRANCH}\"" >>$@
 	echo "#define CTRLM_MAIN_COMMIT_ID \"`git -C ${srcdir} log --format="%H" -n 1`\"" >>$@
 	echo "#define CTRLM_MAIN_VERSION (CTRLM_MAIN_VER_MAJOR \".\" CTRLM_MAIN_VER_MINOR)" >>$@
-if CPC_ENABLED
-	echo "#define CTRLM_CPC_VER_MAJOR \"1\"" >>$@
-	echo "#define CTRLM_CPC_VER_MINOR \"`git -C ${srcdir}/../cpc rev-list --count 4b825dc642cb6eb9a060e54bf8d69288fbee4904..HEAD``git -C ${srcdir}/../cpc diff --quiet || echo \"++\"`\"" >>$@
-	echo "#define CTRLM_CPC_BRANCH    \"${GIT_BRANCH}\"" >>$@
-	echo "#define CTRLM_CPC_COMMIT_ID \"`git -C ${srcdir}/../cpc log --format="%H" -n 1`\"" >>$@
-	echo "#define CTRLM_CPC_VERSION (CTRLM_CPC_VER_MAJOR \".\" CTRLM_CPC_VER_MINOR)" >>$@
-endif
 
 $(CTRLM_CONFIG_JSON): $(CTRLM_CONFIG_JSON_DEF)
-	python3 "${CTRLM_UTILS_JSON_COMBINE}" -i $< -a "$(CTRLM_CONFIG_JSON_VSDK):vsdk" -s "$(CTRLM_CONFIG_JSON_CPC_SUB)" -a "$(CTRLM_CONFIG_JSON_CPC_ADD)" -s "$(CTRLM_CONFIG_JSON_OEM_SUB)" -a "$(CTRLM_CONFIG_JSON_OEM_ADD)" -o $@
+	python3 "${CTRLM_UTILS_JSON_COMBINE}" -i $< -a "$(CTRLM_CONFIG_JSON_VSDK):vsdk" -a "$(CTRLM_CONFIG_JSON_CPC)" -s "$(CTRLM_CONFIG_JSON_CPC_SUB)" -a "$(CTRLM_CONFIG_JSON_CPC_ADD)" -s "$(CTRLM_CONFIG_JSON_OEM_SUB)" -a "$(CTRLM_CONFIG_JSON_OEM_ADD)" -o $@
 
 $(CTRLM_CONFIG_JSON_TMPL): $(CTRLM_CONFIG_JSON)
 	cp $< $@

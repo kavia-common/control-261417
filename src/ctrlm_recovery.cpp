@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_shared_memory.h"
 #include "ctrlm_recovery.h"

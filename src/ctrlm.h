@@ -25,14 +25,14 @@
 #include <vector>
 #include <string>
 #include <string.h>
-#include "ctrlm_config_default.h"
 #include "ctrlm_hal.h"
 #include "ctrlm_hal_rf4ce.h"
 #include "ctrlm_hal_ble.h"
 #include "ctrlm_hal_ip.h"
-#include "ctrlm_log.h"
 #include "ctrlm_ipc.h"
 #include "ctrlm_ipc_rcu.h"
+#include "ctrlm_ipc_voice.h"
+#include "ctrlm_ipc_device_update.h"
 #include "libIBus.h"
 #include "safec_lib.h"
 
@@ -494,8 +494,6 @@ std::string ctrlm_main_ir_controller_name_get();
 
 template <typename T>
 void ctrlm_main_queue_handler_push(ctrlm_handler_type_t type, T handler, void *data, int size, void *obj = NULL, ctrlm_network_id_t network_id = CTRLM_MAIN_NETWORK_ID_INVALID) {
-   LOG_DEBUG("%s\n", __FUNCTION__);
-
    int msg_size = sizeof(ctrlm_main_queue_msg_handler_t) + size;
    if (size > 1) {
       --msg_size;
@@ -504,7 +502,6 @@ void ctrlm_main_queue_handler_push(ctrlm_handler_type_t type, T handler, void *d
    ctrlm_main_queue_msg_handler_t *msg = (ctrlm_main_queue_msg_handler_t *)g_malloc(msg_size);
 
    if(NULL == msg) {
-      LOG_FATAL("%s: Out of memory\n", __FUNCTION__);
       g_assert(0);
       return;
    }

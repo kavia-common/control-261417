@@ -21,9 +21,10 @@
 #include <string.h>
 #include <glib.h>
 #include <string>
-#include "../ctrlm.h"
-#include "../ctrlm_rcu.h"
-#include "../ctrlm_validation.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_rcu.h"
+#include "ctrlm_validation.h"
 #include "ctrlm_rf4ce_network.h"
 
 typedef enum {

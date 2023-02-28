@@ -18,7 +18,8 @@
 */
 // Includes
 
-#include "../ctrlm.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_ble_utils.h"
 #include "ctrlm_hal_ble.h"
 #include "ctrlm_ble_network.h"
@@ -26,14 +27,14 @@
 #include "ctrlm_ble_iarm.h"
 #include "ctrlm_ipc.h"
 #include "ctrlm_ipc_key_codes.h"
-#include "../ctrlm_voice_obj.h"
+#include "ctrlm_voice_obj.h"
 #include "ctrlm_database.h"
-#include "../ctrlm_rcu.h"
-#include "../ctrlm_utils.h"
-#include "../ctrlm_vendor_network_factory.h"
-#include "../json_config.h"
-#include "../ctrlm_tr181.h"
-#include "../ctrlm_ipc_device_update.h"
+#include "ctrlm_rcu.h"
+#include "ctrlm_utils.h"
+#include "ctrlm_vendor_network_factory.h"
+#include "json_config.h"
+#include "ctrlm_tr181.h"
+#include "ctrlm_ipc_device_update.h"
 #include <iostream>
 #include <string>
 #include <stdlib.h>
@@ -128,18 +129,17 @@ void ctrlm_ble_unpair_metrics_t::log_rcu_unpair_event() {
 }
 
 // Network class factory
-static int ctrlm_ble_network_factory(unsigned long ignore_mask, json_t *json_config_root, networks_map_t& networks) {
+static int ctrlm_ble_network_factory(vendor_network_opts_t *opts, json_t *json_config_root, networks_map_t& networks) {
 
    int num_networks_added = 0;
 
    #ifdef CTRLM_NETWORK_BLE
 
    // add network if enabled
-   if ( !(ignore_mask & (1 << CTRLM_NETWORK_TYPE_BLUETOOTH_LE)) ) {
-      gboolean mask_key_codes = JSON_BOOL_VALUE_CTRLM_GLOBAL_MASK_KEY_CODES;
+   if ( !(opts->ignore_mask & (1 << CTRLM_NETWORK_TYPE_BLUETOOTH_LE)) ) {
       ctrlm_network_id_t network_id = network_id_get_next(CTRLM_NETWORK_TYPE_BLUETOOTH_LE);
       LOG_INFO("%s: adding new BLE network object, network_id = %d\n", __FUNCTION__, network_id);
-      networks[network_id] = new ctrlm_obj_network_ble_t(CTRLM_NETWORK_TYPE_BLUETOOTH_LE, network_id, "BLE", mask_key_codes, NULL, g_thread_self());
+      networks[network_id] = new ctrlm_obj_network_ble_t(CTRLM_NETWORK_TYPE_BLUETOOTH_LE, network_id, "BLE", opts->mask_key_codes, NULL, g_thread_self());
       ++num_networks_added;
    }
    #endif

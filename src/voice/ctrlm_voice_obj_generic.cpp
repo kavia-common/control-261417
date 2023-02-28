@@ -27,6 +27,7 @@
 #include <semaphore.h>
 #include "ctrlm_voice_obj_generic.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_tr181.h"
 #include "ctrlm_utils.h"
 #include "ctrlm_database.h"

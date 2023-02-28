@@ -22,17 +22,18 @@
 #include <iostream>
 #include "ctrlm_ipc.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "jansson.h"
 
 template<typename T>
 static void json_to_iarm_response(const char *function, json_t **obj, T iarm);
 
 ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_ipc_iarm_thunder_t() : ctrlm_irdb_ipc_t() {
-    IRDB_LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s:\n", __FUNCTION__);
 }
 
 ctrlm_irdb_ipc_iarm_thunder_t::~ctrlm_irdb_ipc_iarm_thunder_t() {
-    IRDB_LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s:\n", __FUNCTION__);
 }
 
 bool ctrlm_irdb_ipc_iarm_thunder_t::register_ipc() const {
@@ -57,10 +58,10 @@ bool ctrlm_irdb_ipc_iarm_thunder_t::register_iarm_call(const char *call, IARM_Bu
     bool ret = true;
     IARM_Result_t rc;
 
-    IRDB_LOG_INFO("%s: Registering for %s\n", __FUNCTION__, call);
+    LOG_INFO("%s: Registering for %s\n", __FUNCTION__, call);
     rc = IARM_Bus_RegisterCall(call, handler);
     if(rc != IARM_RESULT_SUCCESS) {
-        IRDB_LOG_ERROR("%s: Failed to register for %s\n", __FUNCTION__, call);
+        LOG_ERROR("%s: Failed to register for %s\n", __FUNCTION__, call);
         ret = false;
     }
     return(ret);
@@ -85,7 +86,7 @@ const char *ctrlm_irdb_ipc_iarm_thunder_t::ctrlm_irdb_dev_type_str(ctrlm_irdb_de
 }
 
 IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_manufacturers(void *arg) {
-    IRDB_LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s:\n", __FUNCTION__);
     ctrlm_iarm_call_IRManufacturers_params_t *params = (ctrlm_iarm_call_IRManufacturers_params_t *)arg;
     json_t *ret = json_object();
     ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
@@ -95,7 +96,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_manufacturers(void *arg) {
     json_t *manufacturers          = NULL;
 
     if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
-        IRDB_LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
+        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
         return(IARM_RESULT_INVALID_PARAM);
     }
 
@@ -128,7 +129,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_manufacturers(void *arg) {
 }
 
 IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_models(void *arg) {
-    IRDB_LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s:\n", __FUNCTION__);
     ctrlm_iarm_call_IRModels_params_t *params = (ctrlm_iarm_call_IRModels_params_t *)arg;
     json_t *ret = json_object();
     ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
@@ -138,7 +139,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_models(void *arg) {
     json_t *models                 = NULL;
 
     if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
-        IRDB_LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
+        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
         return(IARM_RESULT_INVALID_PARAM);
     }
 
@@ -173,7 +174,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_models(void *arg) {
 }
 
 IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_auto_lookup(void *arg) {
-    IRDB_LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s:\n", __FUNCTION__);
     ctrlm_iarm_call_IRAutoLookup_params_t *params = (ctrlm_iarm_call_IRAutoLookup_params_t *)arg;
     json_t *ret = json_object();
     ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
@@ -183,7 +184,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_auto_lookup(void *a
     json_t *avr_man, *avr_codes    = NULL;
 
     if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
-        IRDB_LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
+        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
         return(IARM_RESULT_INVALID_PARAM);
     }
 
@@ -222,7 +223,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_auto_lookup(void *a
 }
 
 IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_names(void *arg) {
-    IRDB_LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s:\n", __FUNCTION__);
     ctrlm_iarm_call_IRCodes_params_t *params = (ctrlm_iarm_call_IRCodes_params_t *)arg;
     json_t *ret = json_object();
     ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
@@ -232,7 +233,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_names(void *arg) {
     json_t *codes                  = NULL;
 
     if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
-        IRDB_LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
+        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
         return(IARM_RESULT_INVALID_PARAM);
     }
 
@@ -267,7 +268,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_names(void *arg) {
 }
 
 IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::set_ir_codes_by_name(void *arg) {
-    IRDB_LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s:\n", __FUNCTION__);
     ctrlm_iarm_call_IRSetCode_params_t *params = (ctrlm_iarm_call_IRSetCode_params_t *)arg;
     json_t *ret = json_object();
     ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
@@ -276,7 +277,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::set_ir_codes_by_name(void *arg) {
     ctrlm_irdb_dev_type_t dev_type = CTRLM_IRDB_DEV_TYPE_INVALID;
 
     if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
-        IRDB_LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
+        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
         return(IARM_RESULT_INVALID_PARAM);
     }
 
@@ -301,7 +302,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::set_ir_codes_by_name(void *arg) {
 }
 
 IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::clear_ir_codes(void *arg) {
-    IRDB_LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s:\n", __FUNCTION__);
     ctrlm_iarm_call_IRClear_params_t *params = (ctrlm_iarm_call_IRClear_params_t *)arg;
     json_t *ret = json_object();
     ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
@@ -309,7 +310,7 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::clear_ir_codes(void *arg) {
     bool success                   = false;
 
     if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
-        IRDB_LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
+        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
         return(IARM_RESULT_INVALID_PARAM);
     }
 
@@ -329,14 +330,14 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::clear_ir_codes(void *arg) {
 }
 
 IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::initialize_irdb(void *arg) {
-    IRDB_LOG_INFO("%s\n", __FUNCTION__);
+    LOG_INFO("%s:\n", __FUNCTION__);
     ctrlm_iarm_call_initialize_irdb_params_t *params = (ctrlm_iarm_call_initialize_irdb_params_t *)arg;
     json_t *ret        = json_object();
     ctrlm_irdb_t *irdb = ctrlm_main_irdb_get();
     bool success       = false;
 
     if(params == NULL || params->api_revision != CTRLM_MAIN_IARM_BUS_API_REVISION) {
-        IRDB_LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
+        LOG_ERROR("%s: Invalid parameters\n", __FUNCTION__);
         return(IARM_RESULT_INVALID_PARAM);
     }
 
@@ -356,7 +357,7 @@ void json_to_iarm_response(const char *function, json_t **obj, T iarm) {
         char *ret_str = json_dumps(*obj, JSON_COMPACT);
         if(ret_str) {
             if(strlen(ret_str) >= sizeof(iarm->response)) {
-                IRDB_LOG_WARN("%s: JSON String is longer than the result!\n", function);
+                LOG_WARN("%s: %s JSON String is longer than the result!\n", __FUNCTION__, function);
             }
 
             snprintf(iarm->response, sizeof(iarm->response), "%s", ret_str);
@@ -371,7 +372,7 @@ void json_to_iarm_response(const char *function, json_t **obj, T iarm) {
                 *obj = NULL;
             }
         } else {
-            LOG_ERROR("%s: failed to dump JSON to string\n", function);
+            LOG_ERROR("%s: %s failed to dump JSON to string\n", __FUNCTION__, function);
         }
     } else {
         LOG_ERROR("%s: %s passed NULL parameters\n", __FUNCTION__, function);

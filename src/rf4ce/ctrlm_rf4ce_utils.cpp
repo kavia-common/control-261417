@@ -20,8 +20,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <glib.h>
-#include "../ctrlm.h"
-#include "../ctrlm_rcu.h"
+#include "ctrlm.h"
+#include "ctrlm_log.h"
+#include "ctrlm_rcu.h"
 #include "ctrlm_rf4ce_network.h"
 #include "ctrlm_rf4ce_controller.h"
 #include "ctrlm_rf4ce_utils.h"

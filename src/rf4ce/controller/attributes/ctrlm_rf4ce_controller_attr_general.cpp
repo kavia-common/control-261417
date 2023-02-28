@@ -20,6 +20,7 @@
 #include "ctrlm_rf4ce_controller_attr_voice.h"
 #include "ctrlm_db_types.h"
 #include "ctrlm.h"
+#include "ctrlm_log.h"
 #include "ctrlm_utils.h"
 #include <uuid/uuid.h>
 #include <algorithm>

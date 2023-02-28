@@ -17,6 +17,7 @@
  * limitations under the License.
 */
 #include "ctrlm_voice_endpoint_sdt.h"
+#include "ctrlm_log.h"
 
 // Structures
 typedef struct {
