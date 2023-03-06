@@ -203,10 +203,6 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
             if(!this->obj_http->get_handlers(&handlers_xrsr)) {
                 LOG_ERROR("%s: failed to get handlers http\n", __FUNCTION__);
             } else {
-                if(std::string::npos == url->find("speech?")) {
-                    url->append("speech?");
-                }
-
                 routes[i].src                     = src;
                 routes[i].dst_qty                 = 1;
                 routes[i].dsts[0].url             = url->c_str();
