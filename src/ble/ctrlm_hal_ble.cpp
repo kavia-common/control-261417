@@ -104,6 +104,8 @@ static void ctrlm_hal_ble_DBusOnPropertyChangedCB (GDBusProxy *proxy,
 static uint16_t ctrlm_hal_ble_ConvertUsbKbdCodeToLinux(unsigned char usb_code);
 static unsigned char ctrlm_hal_ble_ConvertLinuxCodeToUsbKdb(uint16_t linux_code);
 
+static uint8_t ctrlm_hal_ble_VendorToIrControlBitmask(ctrlm_irdb_vendor_t vendor);
+
 static ctrlm_hal_result_t ctrlm_hal_ble_req_StartThreads(void);
 static ctrlm_hal_result_t ctrlm_hal_ble_req_PropertyGet(ctrlm_hal_network_property_t property, void **value);
 static ctrlm_hal_result_t ctrlm_hal_ble_req_PropertySet(ctrlm_hal_network_property_t property, void *value);
@@ -206,6 +208,12 @@ static const unsigned char hid_keyboard_to_linux[256] = {
       0,   0,   0,   0,   0,   0,   0,   0,   111, 0,   0,   0,   0,   0,   0,   0,
       29,  42,  56,  125, 97,  54,  100, 126, 164, 166, 165, 163, 161, 115, 114, 113,
       150, 158, 159, 128, 136, 177, 178, 176, 142, 152, 173, 140, 0,   0,   0,   0
+};
+
+const std::map<uint8_t, ctrlm_irdb_vendor_t> irdbVendorMap
+{
+   {0x2, CTRLM_IRDB_VENDOR_UEI},
+   {0x4, CTRLM_IRDB_VENDOR_RUWIDO},
 };
 
 class rcu_metadata_t {
@@ -840,6 +848,16 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_GetAudioStats(ctrlm_hal_ble_GetAudio
     return ret;
 }
 
+static uint8_t ctrlm_hal_ble_VendorToIrControlBitmask(ctrlm_irdb_vendor_t vendor)
+{
+    for (auto const &it : irdbVendorMap) {
+        if (it.second == vendor) {
+           return it.first;
+        }
+    }
+    return 0;
+}
+
 static void ctrlm_hal_ble_IR_ResultCB(GDBusProxy   *proxy,
                                       GAsyncResult *res,
                                       gpointer      user_data)
@@ -887,7 +905,8 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_IRSetCode(ctrlm_hal_ble_IRSetCode_pa
 
     GVariantBuilder key_array_builder;
     //g_dbus_proxy_call requires that variant parameter be wrapped in a tuple
-    g_variant_builder_init(&key_array_builder, G_VARIANT_TYPE("(a{qay})"));
+    g_variant_builder_init(&key_array_builder, G_VARIANT_TYPE("(ya{qay})"));
+    g_variant_builder_add(&key_array_builder, "y", (guint8)ctrlm_hal_ble_VendorToIrControlBitmask(params.irdb_vendor));
     g_variant_builder_open(&key_array_builder, G_VARIANT_TYPE("a{qay}"));
     for(const auto &it_key : *params.ir_codes) {
         LOG_INFO("%s: key = <0x%X>, it_key.second.size() = <%d>\n", __FUNCTION__, it_key.first, it_key.second.size());
@@ -1604,6 +1623,19 @@ static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *
 
         rcu_status.rcu_data.wakeup_custom_list_size = codeIdx;
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_WAKEUP_CUSTOM_LIST;
+    } else if (0 == prop.compare("IrSupport")) {
+        g_variant_get (value, "y", &char_variant);
+        LOG_INFO("%s: Item '%s' = <0x%x>\n", __FUNCTION__, prop.c_str(), char_variant);
+        rcu_status.rcu_data.num_irdbs_supported = 0;
+        for (int i = 0; i < 8; i++) {
+            if (char_variant & (0x1 << i)) {
+                auto it = irdbVendorMap.find(0x1 << i);
+                ctrlm_irdb_vendor_t vendor = (it != irdbVendorMap.end()) ? it->second : CTRLM_IRDB_VENDOR_INVALID;
+                rcu_status.rcu_data.irdbs_supported[rcu_status.rcu_data.num_irdbs_supported] = vendor;
+                rcu_status.rcu_data.num_irdbs_supported++;
+            }
+        }
+        rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_IRDBS_SUPPORTED;
     } else {
         LOG_WARN("%s: Item '%s' with type '%s' is unhandled signal!!!!!!!\n", __FUNCTION__, prop.c_str(), g_variant_get_type_string (value));
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_UNKNOWN;

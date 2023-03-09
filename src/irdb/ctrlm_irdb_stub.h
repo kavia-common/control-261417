@@ -34,6 +34,7 @@ public:
     bool                                        set_ir_codes_by_name(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_irdb_dev_type_t type, ctrlm_irdb_ir_entry_id_t name);
     bool                                        clear_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id);
     bool                                        initialize_irdb();
+    ctrlm_irdb_vendor_t                         get_vendor();
 
 protected:
     ctrlm_irdb_autolookup_ranked_list_t get_ir_codes_by_infoframe(ctrlm_irdb_dev_type_t &type, unsigned char *infoframe, size_t infoframe_len);

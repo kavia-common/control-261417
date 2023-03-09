@@ -34,6 +34,7 @@
 #include <sstream>
 #include <iterator>
 #include <iostream>
+#include <algorithm>
 
 using namespace std;
 
@@ -82,7 +83,8 @@ ctrlm_obj_controller_ble_t::ctrlm_obj_controller_ble_t(ctrlm_controller_id_t con
    validation_result_(validation_result),
    last_wakeup_key_code_(CTRLM_KEY_CODE_INVALID),
    wakeup_config_(CTRLM_RCU_WAKEUP_CONFIG_INVALID),
-   wakeup_custom_list_()
+   wakeup_custom_list_(),
+   irdbs_supported_()
 {
    LOG_INFO("%s: constructor - controller id <%u>\n", __FUNCTION__, controller_id);
 
@@ -540,6 +542,41 @@ std::string ctrlm_obj_controller_ble_t::wakeupCustomListToString() {
     oss << wakeup_custom_list_.back();
   }
   return oss.str();
+}
+
+void ctrlm_obj_controller_ble_t::setSupportedIrdbs(ctrlm_irdb_vendor_t* vendors, int num_supported) {
+   if (vendors == NULL) {
+      LOG_ERROR("%s: vendors is NULL\n", __FUNCTION__);
+      return;
+   }
+   if (num_supported == 0)
+      return;
+
+   this->irdbs_supported_.clear();
+   for (int i = 0; i < num_supported; i++) {
+      this->irdbs_supported_.push_back(vendors[i]);
+   }
+}
+
+std::vector<ctrlm_irdb_vendor_t> ctrlm_obj_controller_ble_t::getSupportedIrdbs() const {
+   return this->irdbs_supported_;
+}
+
+bool ctrlm_obj_controller_ble_t::isSupportedIrdb(ctrlm_irdb_vendor_t vendor) {
+   if (vendor == CTRLM_IRDB_VENDOR_INVALID) {
+      LOG_ERROR("%s: %s (%u) is not allowed\n",  __FUNCTION__, ctrlm_irdb_vendor_str(vendor), vendor);
+      return false;
+   }
+   if (irdbs_supported_.empty()) {
+      LOG_WARN("%s: Controller %u likely does not support this feature yet - continuing...\n", __FUNCTION__, controller_id_get());
+      return true;
+   }
+   if (std::find(irdbs_supported_.begin(), irdbs_supported_.end(), vendor) != irdbs_supported_.end()) {
+      LOG_INFO("%s: Controller %u supports IRDB %s (%u)\n",  __FUNCTION__, controller_id_get(), ctrlm_irdb_vendor_str(vendor), vendor);
+      return true;
+   }
+   LOG_WARN("%s: Controller %u does not support IRDB %s (%u)\n",  __FUNCTION__, controller_id_get(), ctrlm_irdb_vendor_str(vendor), vendor);
+   return false;
 }
 
 void ctrlm_obj_controller_ble_t::getStatus(ctrlm_controller_status_t *status) {

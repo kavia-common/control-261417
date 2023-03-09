@@ -235,7 +235,7 @@ void ctrlm_irdb_t::on_thunder_ready() {
 }
 #endif
 
-bool ctrlm_irdb_t::_set_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_irdb_ir_code_set_t &ir_codes) {
+bool ctrlm_irdb_t::_set_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_irdb_ir_code_set_t &ir_codes, ctrlm_irdb_vendor_t vendor) {
     bool ret = false;
     sem_t semaphore;
 
@@ -250,6 +250,7 @@ bool ctrlm_irdb_t::_set_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller
     msg.ir_codes           = &ir_codes;
     msg.success            = &ret;
     msg.semaphore          = &semaphore;
+    msg.vendor             = vendor;
 
     ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_ir_set_code, &msg, sizeof(msg), NULL, network_id);
 

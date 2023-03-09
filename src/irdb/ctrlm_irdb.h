@@ -50,6 +50,12 @@ typedef enum {
     CTRLM_IRDB_DEV_TYPE_INVALID
 } ctrlm_irdb_dev_type_t;
 
+typedef enum {
+   CTRLM_IRDB_VENDOR_UEI,
+   CTRLM_IRDB_VENDOR_RUWIDO,
+   CTRLM_IRDB_VENDOR_INVALID
+} ctrlm_irdb_vendor_t;
+
 typedef std::vector<uint8_t>                                          ctrlm_irdb_ir_code_t;
 typedef std::map<ctrlm_key_code_t, ctrlm_irdb_ir_code_t>              ctrlm_irdb_ir_codes_t;
 
@@ -99,6 +105,7 @@ typedef struct {
    ctrlm_irdb_ir_code_set_t * ir_codes;
    bool *                     success;
    sem_t *                    semaphore;
+   ctrlm_irdb_vendor_t        vendor;
 } ctrlm_main_queue_msg_ir_set_code_t;
 
 typedef struct {
@@ -134,8 +141,10 @@ protected:
     virtual ctrlm_irdb_autolookup_ranked_list_t get_ir_codes_by_edid(ctrlm_irdb_dev_type_t &type, unsigned char *edid, size_t edid_len)                                                                   = 0;
     virtual ctrlm_irdb_autolookup_ranked_list_t get_ir_codes_by_cec(ctrlm_irdb_dev_type_t &type, std::string osd, unsigned int vendor_id, unsigned int logical_address)                                   = 0;
 
+    virtual ctrlm_irdb_vendor_t                  get_vendor()                                                                                                                                              = 0;
+
 protected:
-    bool                                         _set_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_irdb_ir_code_set_t &ir_codes);
+    bool                                         _set_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_irdb_ir_code_set_t &ir_codes, ctrlm_irdb_vendor_t vendor);
     bool                                         _clear_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id);
     void                                         normalize_string(std::string &str);
 

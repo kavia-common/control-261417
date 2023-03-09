@@ -29,13 +29,13 @@
 #include <linux/input.h>
 #include "ctrlm_ipc.h"
 #include "ctrlm_ipc_ble.h"
+#include "ctrlm_irdb.h"
 
 #define CTRLM_HAL_BLE_DEFAULT_DISCOVERY_TIMEOUT_MS (30 * 1000)
 
 // Sky remote sends 100 byte ADPCM, or 384 byte PCM.
 #define CTRLM_HAL_BLE_MAX_VOICE_PACKET_BYTES   (96*2*2)
-
-
+#define CTRLM_HAL_BLE_MAX_IRDBS_SUPPORTED (8)
 
 /// @file ctrlm_hal_ble.h
 ///
@@ -96,6 +96,7 @@ typedef enum {
    CTRLM_HAL_BLE_PROPERTY_LAST_WAKEUP_KEY,
    CTRLM_HAL_BLE_PROPERTY_WAKEUP_CONFIG,
    CTRLM_HAL_BLE_PROPERTY_WAKEUP_CUSTOM_LIST,
+   CTRLM_HAL_BLE_PROPERTY_IRDBS_SUPPORTED,
    CTRLM_HAL_BLE_PROPERTY_UNKNOWN
 } ctrlm_hal_ble_RcuProperty_t;
 /// @}
@@ -132,6 +133,8 @@ typedef struct {
    uint8_t                       wakeup_config;
    int                           wakeup_custom_list[CTRLM_WAKEUP_CONFIG_LIST_MAX_SIZE];
    int                           wakeup_custom_list_size;
+   ctrlm_irdb_vendor_t           irdbs_supported[CTRLM_HAL_BLE_MAX_IRDBS_SUPPORTED];
+   int                           num_irdbs_supported;
 } ctrlm_hal_ble_rcu_data_t;
 
 typedef struct {
@@ -196,6 +199,7 @@ typedef struct {
 typedef struct {
    unsigned long long                                 ieee_address;
    std::map<ctrlm_key_code_t, std::vector<uint8_t> > *ir_codes;
+   ctrlm_irdb_vendor_t                                irdb_vendor;
 } ctrlm_hal_ble_IRSetCode_params_t;
 
 typedef struct {

@@ -108,3 +108,13 @@ const char *ctrlm_ble_rcu_action_str(ctrlm_ble_RcuAction_t reason) {
         default:                                    return("INVALID__TYPE");
     }
 }
+
+string ctrlm_ble_irdbs_supported_str(std::vector<ctrlm_irdb_vendor_t> vendors) {
+   string supported_irdbs;
+
+   for (auto const &vendor : vendors) {
+      supported_irdbs += (supported_irdbs.empty()) ? "" : ", ";
+      supported_irdbs += ctrlm_irdb_vendor_str(vendor);
+   }
+   return supported_irdbs;
+}

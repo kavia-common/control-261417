@@ -31,6 +31,7 @@
 #include "ctrlm_rcu.h"
 #include "ctrlm_hal.h"
 #include "ctrlm_hal_rf4ce.h"
+#include "ctrlm_irdb.h"
 #include "libIBus.h"
 #include "libIBusDaemon.h"
 #include <jansson.h>
@@ -153,6 +154,8 @@ const char *ctrlm_power_state_str(ctrlm_power_state_t state);
 const char *ctrlm_wakeup_reason_str(DeepSleep_WakeupReason_t wakeup_reason);
 #endif
 const char *ctrlm_rcu_wakeup_config_str(ctrlm_rcu_wakeup_config_t config);
+
+const char *ctrlm_irdb_vendor_str(ctrlm_irdb_vendor_t vendor);
 
 bool        ctrlm_file_copy(const char* src, const char* dst, bool overwrite, bool follow_symbolic_link);
 bool        ctrlm_file_delete(const char* path, bool follow_symbolic_link);

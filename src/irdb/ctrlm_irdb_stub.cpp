@@ -88,3 +88,7 @@ bool ctrlm_irdb_stub_t::initialize_irdb() {
     return(false);
 }
 
+ctrlm_irdb_vendor_t ctrlm_irdb_stub_t::get_vendor() {
+    XLOGD_ERROR("%s not implemented\n", __FUNCTION__);
+    return(CTRLM_IRDB_VENDOR_INVALID);
+}

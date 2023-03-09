@@ -642,6 +642,8 @@ void ctrlm_obj_network_ble_t::req_process_ir_set_code(void *data, int size) {
       ctrlm_controller_id_t controller_id = dqm->controller_id;
       if (!controller_exists(controller_id)) {
          LOG_ERROR("%s: Controller doesn't exist!\n", __PRETTY_FUNCTION__);
+      } else if (!controllers_[controller_id]->isSupportedIrdb(dqm->vendor)) {
+         LOG_ERROR("%s: Unsupported IRDB - not continuing with ir code download!\n", __PRETTY_FUNCTION__);
       } else {
          if(dqm->ir_codes) {
             ctrlm_irdb_ir_codes_t ir_codes;
@@ -661,6 +663,7 @@ void ctrlm_obj_network_ble_t::req_process_ir_set_code(void *data, int size) {
             ctrlm_hal_ble_IRSetCode_params_t params;
             params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
             params.ir_codes = &ir_codes;
+            params.irdb_vendor = dqm->vendor;
             if (hal_api_set_ir_codes_) {
                if (CTRLM_HAL_RESULT_SUCCESS == hal_api_set_ir_codes_(params)) {
                   if(dqm->success) {*(dqm->success) = true;}
@@ -1629,6 +1632,12 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                      print_status = false;
                   }
                   break;
+               case CTRLM_HAL_BLE_PROPERTY_IRDBS_SUPPORTED:
+                  controller->setSupportedIrdbs(dqm->rcu_data.irdbs_supported, dqm->rcu_data.num_irdbs_supported);
+                  LOG_INFO("%s: Controller <%s> notified IRDBs supported = <%s>\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), ctrlm_ble_irdbs_supported_str(controller->getSupportedIrdbs()).c_str());
+                  report_status = false;
+                  print_status = false;
+                  break;
                default:
                   LOG_WARN("%s: Unhandled Property: %d !!!!!!!!!!!!!!!!!!!!!!!!\n", __PRETTY_FUNCTION__, dqm->property_updated);
                   report_status = false;
@@ -1732,6 +1741,7 @@ ctrlm_controller_id_t ctrlm_obj_network_ble_t::controller_add(ctrlm_hal_ble_rcu_
       if (rcu_data.battery_level != 0xFF) { controller->setBatteryPercent(rcu_data.battery_level); }
       if (rcu_data.wakeup_config != 0xFF) { controller->setWakeupConfig(rcu_data.wakeup_config); }
       if (rcu_data.wakeup_custom_list_size != 0) { controller->setWakeupCustomList(rcu_data.wakeup_custom_list, rcu_data.wakeup_custom_list_size); }
+      if (rcu_data.num_irdbs_supported != 0) { controller->setSupportedIrdbs(rcu_data.irdbs_supported, rcu_data.num_irdbs_supported); }
       controller->db_store();
    }
    return id;

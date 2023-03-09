@@ -31,5 +31,6 @@ const char *ctrlm_ble_utils_RcuStateToString(ctrlm_ble_state_t type);
 const char *ctrlm_ble_unpair_reason_str(ctrlm_ble_RcuUnpairReason_t reason);
 const char *ctrlm_ble_reboot_reason_str(ctrlm_ble_RcuRebootReason_t reason);
 const char *ctrlm_ble_rcu_action_str(ctrlm_ble_RcuAction_t reason);
+std::string ctrlm_ble_irdbs_supported_str(std::vector<ctrlm_irdb_vendor_t> vendors);
 
 #endif
