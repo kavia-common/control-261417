@@ -63,8 +63,7 @@ bool ctrlm_config_t::load_config(std::string file_path) {
     }
     if(!contents.empty()) {
         json_error_t json_error;
-        LOG_INFO("%s: Loading Configuration for <%s>:\n", __FUNCTION__, file_path.c_str());
-        printf("%s\n", contents.c_str()); // Using printf here to avoid going over buffer limit in XLOGD
+        XLOGD_INFO_OPTS(XLOG_OPTS_DEFAULT, 20 * 1024, "Loading Configuration for <%s> <%s>\n", file_path.c_str(), contents.c_str());
         this->root = json_loads(contents.c_str(), JSON_REJECT_DUPLICATES, &json_error);
         if(this->root != NULL) {
             LOG_INFO("%s: config loaded successfully as JSON\n", __FUNCTION__);
