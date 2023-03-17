@@ -1006,11 +1006,10 @@ gboolean ctrlm_main_iarm_networked_standby(void) {
 gboolean ctrlm_main_iarm_wakeup_reason_voice(void) {
    DeepSleep_WakeupReason_t wakeup_reason;
    IARM_Result_t res;
-   bool pwrmgr2; 
+   bool pwrmgr2 = false; 
 
    if(CTRLM_TR181_RESULT_SUCCESS != ctrlm_tr181_bool_get(CTRLM_RT181_POWER_RFC_PWRMGR2, &pwrmgr2)) {
-      LOG_WARN("%s: failed to determine Power Manager revision, defaulting to 2\n", __FUNCTION__);
-      pwrmgr2 = true; //Default for the only platform that uses voice wakeup at this time
+      LOG_WARN("%s: failed to determine Power Manager revision, defaulting to 1\n", __FUNCTION__);
    }
 
    res = IARM_Bus_Call(pwrmgr2 ? IARM_BUS_PWRMGR_NAME : IARM_BUS_DEEPSLEEPMGR_NAME, IARM_BUS_DEEPSLEEPMGR_API_GetLastWakeupReason, (void*)&wakeup_reason, sizeof(wakeup_reason));
