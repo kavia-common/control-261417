@@ -1463,7 +1463,7 @@ gpointer ctrlm_device_update_thread(gpointer param) {
 
             ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_network_managed_upgrade, &msg, sizeof(msg), NULL, CTRLM_MAIN_NETWORK_ID_ALL);
 
-            // Wait for the result condition to be signaled
+            // Wait for the result semaphore to be signaled
             sem_wait(&semaphore);
             sem_destroy(&semaphore);
 

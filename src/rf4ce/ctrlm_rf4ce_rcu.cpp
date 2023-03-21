@@ -541,13 +541,13 @@ void ctrlm_obj_network_rf4ce_t::ind_process_data_rcu(ctrlm_main_queue_msg_rf4ce_
                   break;
                }
                case CTRLM_RCU_GHOST_CODE_FIND_MY_REMOTE: {
-                  g_mutex_lock(&reverse_cmd_event_pending_mutex_);
+                  sem_wait(&reverse_cmd_event_pending_semaphore_);
                   // destroy end event timer if no more events pending
                   if (!reverse_cmd_end_event_pending_.empty()) {
                      ctrlm_rcu_iarm_event_reverse_cmd(network_id_get(), dqm->controller_id, CTRLM_RCU_IARM_EVENT_RCU_REVERSE_CMD_END,CTRLM_RCU_REVERSE_CMD_USER_INTERACTION,1,&cmd_data[2]);
                      reverse_cmd_end_event_pending_.clear();
                   }
-                  g_mutex_unlock(&reverse_cmd_event_pending_mutex_);
+                  sem_post(&reverse_cmd_event_pending_semaphore_);
                   if (reverse_cmd_end_event_timer_id_ != 0) {
                      ctrlm_timeout_destroy(&reverse_cmd_end_event_timer_id_);
                      reverse_cmd_end_event_timer_id_ = 0;

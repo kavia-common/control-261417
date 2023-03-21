@@ -311,7 +311,7 @@ void ctrlm_validation_begin(ctrlm_network_id_t network_id, ctrlm_controller_id_t
    }
 }
 
-gboolean ctrlm_validation_end(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_rcu_controller_type_t controller_type, ctrlm_rcu_binding_type_t binding_type, ctrlm_rcu_validation_type_t validation_type, ctrlm_rcu_validation_result_t validation_result, GCond *cond, ctrlm_validation_end_cmd_result_t *cmd_result) {
+gboolean ctrlm_validation_end(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_rcu_controller_type_t controller_type, ctrlm_rcu_binding_type_t binding_type, ctrlm_rcu_validation_type_t validation_type, ctrlm_rcu_validation_result_t validation_result, sem_t *semaphore, ctrlm_validation_end_cmd_result_t *cmd_result) {
    LOG_INFO("%s: (%u, %u) Type <%s> result <%s>\n", __FUNCTION__, network_id, controller_id, ctrlm_rcu_validation_type_str(validation_type), ctrlm_rcu_validation_result_str(validation_result));
 
    if(validation_type == CTRLM_RCU_VALIDATION_TYPE_AUTOMATIC || validation_type == CTRLM_RCU_VALIDATION_TYPE_SCREEN_BIND) {
@@ -326,10 +326,10 @@ gboolean ctrlm_validation_end(ctrlm_network_id_t network_id, ctrlm_controller_id
          g_ctrlm_validation.timeout_source_id         = ctrlm_timeout_create(g_ctrlm_validation.timeout_configuration, ctrlm_validation_timeout, NULL);
       }
 
-      if(cond != NULL && cmd_result != NULL) {
-         // Signal the condition to indicate that the result is present
+      if(semaphore != NULL && cmd_result != NULL) {
+         // Signal the semaphore to indicate that the result is present
          *cmd_result = CTRLM_VALIDATION_END_CMD_RESULT_SUCCESS;
-         g_cond_signal(cond);
+         sem_post(semaphore);
       }
       return(true);
    } else if(ctrlm_validation_is_in_progress() && ctrlm_validation_on_this_network(network_id) && ctrlm_validation_on_this_controller(controller_id)) {
@@ -353,18 +353,18 @@ gboolean ctrlm_validation_end(ctrlm_network_id_t network_id, ctrlm_controller_id
          }
          g_ctrlm_validation.validation_in_progress    = FALSE;
       }
-      if(cond != NULL && cmd_result != NULL) {
-         // Signal the condition to indicate that the result is present
+      if(semaphore != NULL && cmd_result != NULL) {
+         // Signal the semaphore to indicate that the result is present
          *cmd_result = CTRLM_VALIDATION_END_CMD_RESULT_SUCCESS;
-         g_cond_signal(cond);
+         sem_post(semaphore);
       }
       return(true);
    }
    LOG_ERROR("%s: NOT IN PROGRESS (%u, %u)\n", __FUNCTION__, network_id, controller_id);
-   if(cond != NULL && cmd_result != NULL) {
-      // Signal the condition to indicate that the result is present
+   if(semaphore != NULL && cmd_result != NULL) {
+      // Signal the semaphore to indicate that the result is present
       *cmd_result = CTRLM_VALIDATION_END_CMD_RESULT_ERROR;
-      g_cond_signal(cond);
+      sem_post(semaphore);
    }
    return(false);
 }
@@ -435,7 +435,7 @@ void ctrlm_inform_validation_begin(ctrlm_network_id_t network_id, ctrlm_controll
    ctrlm_main_queue_msg_push(msg);
 }
 
-gboolean ctrlm_inform_validation_end(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_rcu_binding_type_t binding_type, ctrlm_rcu_validation_type_t validation_type, ctrlm_rcu_validation_result_t validation_result, GCond *cond, ctrlm_validation_end_cmd_result_t *cmd_result) {
+gboolean ctrlm_inform_validation_end(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_rcu_binding_type_t binding_type, ctrlm_rcu_validation_type_t validation_type, ctrlm_rcu_validation_result_t validation_result, sem_t *semaphore, ctrlm_validation_end_cmd_result_t *cmd_result) {
    g_ctrlm_validation.golden_index         = 0;
    g_ctrlm_validation.num_wrong_keypresses = 0;
    // Allocate a message and send it to Control Manager's queue
@@ -452,7 +452,7 @@ gboolean ctrlm_inform_validation_end(ctrlm_network_id_t network_id, ctrlm_contro
    msg->binding_type      = binding_type;
    msg->validation_type   = validation_type;
    msg->result            = validation_result;
-   msg->cond              = cond;
+   msg->semaphore         = semaphore;
    msg->cmd_result        = cmd_result;
    
    ctrlm_main_queue_msg_push(msg);

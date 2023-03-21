@@ -86,7 +86,7 @@ typedef struct {
 } ctrlm_main_queue_msg_network_fw_upgrade_t;
 
 typedef struct {
-   GCond                *cond;
+   sem_t                *semaphore;
    ctrlm_hal_req_term_t  term;
    GThread              *hal_thread;
 } ctrlm_network_term_hal_t;
@@ -211,8 +211,7 @@ public:
 protected:
    GThread *            original_thread_;
    GThread *            ctrlm_main_thread_;
-   GCond                condition_;
-   GMutex               mutex_;
+   sem_t                semaphore_;
 
    ctrlm_network_type_t type_;
    ctrlm_network_id_t   id_;
@@ -234,7 +233,6 @@ private:
    ctrlm_hal_req_property_get_t hal_api_property_get_;
    ctrlm_hal_req_property_set_t hal_api_property_set_;
    ctrlm_hal_req_term_t         hal_api_term_;
-   gboolean                     mutex_cond_init_;
 
    static gpointer      terminate_hal(gpointer data);
 };

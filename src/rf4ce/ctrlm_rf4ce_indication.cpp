@@ -38,8 +38,8 @@ typedef enum {
    CRTLM_VOICE_REMOTE_VOICE_END_TIMEOUT_INTERPACKET  =  9
 } ctrlm_voice_remote_voice_end_reason_t;
 
-static ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_disc_params_t params, ctrlm_hal_rf4ce_rsp_disc_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_discovery_t cb, void *cb_data, GCond *cond);
-static ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_pair_params_t params, ctrlm_hal_rf4ce_rsp_pair_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_pair_t cb, void *cb_data, GCond *cond);
+static ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_disc_params_t params, ctrlm_hal_rf4ce_rsp_disc_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_discovery_t cb, void *cb_data, sem_t *semaphore);
+static ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_pair_params_t params, ctrlm_hal_rf4ce_rsp_pair_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_pair_t cb, void *cb_data, sem_t *semaphore);
 static ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_async(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_disc_params_t params, ctrlm_hal_rf4ce_rsp_discovery_t cb, void *cb_data);
 static ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_sync(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_disc_params_t params, ctrlm_hal_rf4ce_rsp_disc_params_t *rsp_params);
 static ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_async(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_pair_params_t params, ctrlm_hal_rf4ce_rsp_pair_t cb, void *cb_data);
@@ -48,7 +48,7 @@ static ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_unpair_async(ctrlm_network_id_t id
 static ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_unpair_sync(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_unpair_params_t params, ctrlm_hal_rf4ce_rsp_unpair_params_t *rsp_params);
 static ctrlm_voice_format_t ctrlm_rf4ce_audio_fmt_to_voice_fmt(ctrlm_rf4ce_audio_format_t format);
 
-ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_disc_params_t params, ctrlm_hal_rf4ce_rsp_disc_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_discovery_t cb, void *cb_data, GCond *cond) {
+ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_disc_params_t params, ctrlm_hal_rf4ce_rsp_disc_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_discovery_t cb, void *cb_data, sem_t *semaphore) {
 
    LOG_INFO("%s: Network Id %u\n", __FUNCTION__, id);
    if(!ctrlm_network_id_is_valid(id)) {
@@ -56,7 +56,7 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_int(ctrlm_network_id_t id, ctrl
       return(CTRLM_HAL_RESULT_ERROR_NETWORK_ID);
    }
 
-   if(NULL == cond) { // asynchronous
+   if(NULL == semaphore) { // asynchronous
       if(NULL == cb) { // Invalid callback
          LOG_ERROR("%s: Invalid callback\n", __FUNCTION__);
          g_assert(0);
@@ -67,7 +67,7 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_int(ctrlm_network_id_t id, ctrl
    // Allocate a message and send it to Control Manager's queue
    ctrlm_main_queue_msg_rf4ce_ind_discovery_t msg = {0};
 
-   msg.cond              = cond;
+   msg.semaphore         = semaphore;
    msg.cb                = cb;
    msg.cb_data           = cb_data;
    msg.params            = params;
@@ -94,28 +94,22 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_async(ctrlm_network_id_t id, ct
 
 ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_discovery_sync(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_disc_params_t params, ctrlm_hal_rf4ce_rsp_disc_params_t *rsp_params) {
    ctrlm_hal_result_t hal_result;
-   GCond cond;
-   GMutex mutex;
-
-   g_cond_init(&cond);
-   g_mutex_init(&mutex);
-   g_mutex_lock(&mutex);
+   sem_t semaphore;
+   sem_init(&semaphore, 0, 0);
 
    rsp_params->result = CTRLM_HAL_RESULT_DISCOVERY_PENDING;
 
-   hal_result = ctrlm_hal_rf4ce_ind_discovery_int(id, params, rsp_params, NULL, NULL, &cond);
+   hal_result = ctrlm_hal_rf4ce_ind_discovery_int(id, params, rsp_params, NULL, NULL, &semaphore);
 
    if(CTRLM_HAL_RESULT_SUCCESS == hal_result) {
-      // Wait for the result condition to be signaled
-      while(CTRLM_HAL_RESULT_DISCOVERY_PENDING == rsp_params->result) {
-         g_cond_wait(&cond, &mutex);
-      }
-      g_mutex_unlock(&mutex);
+      // Wait for the result semaphore to be signaled
+      sem_wait(&semaphore);
    }
+   sem_destroy(&semaphore);
    return(hal_result);
 }
 
-ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_pair_params_t params, ctrlm_hal_rf4ce_rsp_pair_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_pair_t cb, void *cb_data, GCond *cond) {
+ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_pair_params_t params, ctrlm_hal_rf4ce_rsp_pair_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_pair_t cb, void *cb_data, sem_t *semaphore) {
 
    LOG_INFO("%s: Network Id %u\n", __FUNCTION__, id);
    if(!ctrlm_network_id_is_valid(id)) {
@@ -123,7 +117,7 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_int(ctrlm_network_id_t id, ctrlm_hal
       return(CTRLM_HAL_RESULT_ERROR_NETWORK_ID);
    }
 
-   if(NULL == cond) { // asynchronous
+   if(NULL == semaphore) { // asynchronous
       if(NULL == cb) { // Invalid callback
          LOG_ERROR("%s: Invalid callback\n", __FUNCTION__);
          g_assert(0);
@@ -134,7 +128,7 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_int(ctrlm_network_id_t id, ctrlm_hal
    // Allocate a message and send it to Control Manager's queue
    ctrlm_main_queue_msg_rf4ce_ind_pair_t msg = {0};
 
-   msg.cond              = cond;
+   msg.semaphore         = semaphore;
    msg.cb                = cb;
    msg.cb_data           = cb_data;
    msg.params            = params;
@@ -160,24 +154,18 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_async(ctrlm_network_id_t id, ctrlm_h
 
 ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_sync(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_pair_params_t params, ctrlm_hal_rf4ce_rsp_pair_params_t *rsp_params) {
    ctrlm_hal_result_t hal_result;
-   GCond cond;
-   GMutex mutex;
-
-   g_cond_init(&cond);
-   g_mutex_init(&mutex);
-   g_mutex_lock(&mutex);
+   sem_t semaphore;
+   sem_init(&semaphore, 0, 0);
 
    rsp_params->result = CTRLM_HAL_RESULT_PAIR_REQUEST_PENDING;
 
-   hal_result = ctrlm_hal_rf4ce_ind_pair_int(id, params, rsp_params, NULL, NULL, &cond);
+   hal_result = ctrlm_hal_rf4ce_ind_pair_int(id, params, rsp_params, NULL, NULL, &semaphore);
 
    if(CTRLM_HAL_RESULT_SUCCESS == hal_result) {
-      // Wait for the result condition to be signaled
-      while(CTRLM_HAL_RESULT_PAIR_REQUEST_PENDING == rsp_params->result) {
-         g_cond_wait(&cond, &mutex);
-      }
-      g_mutex_unlock(&mutex);
+      // Wait for the result semaphore to be signaled
+      sem_wait(&semaphore);
    }
+   sem_destroy(&semaphore);
    return(hal_result);
 }
 
@@ -201,7 +189,7 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_pair_result(ctrlm_network_id_t id, ctrlm_
 }
 
 
-ctrlm_hal_result_t ctrlm_hal_ind_unpair_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_unpair_params_t params, ctrlm_hal_rf4ce_rsp_unpair_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_unpair_t cb, void *cb_data, GCond *cond) {
+ctrlm_hal_result_t ctrlm_hal_ind_unpair_int(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_unpair_params_t params, ctrlm_hal_rf4ce_rsp_unpair_params_t *rsp_params, ctrlm_hal_rf4ce_rsp_unpair_t cb, void *cb_data, sem_t *semaphore) {
 
    LOG_INFO("%s: Network Id %u\n", __FUNCTION__, id);
    if(!ctrlm_network_id_is_valid(id)) {
@@ -209,7 +197,7 @@ ctrlm_hal_result_t ctrlm_hal_ind_unpair_int(ctrlm_network_id_t id, ctrlm_hal_rf4
       return(CTRLM_HAL_RESULT_ERROR_NETWORK_ID);
    }
 
-   if(NULL == cond) { // asynchronous
+   if(NULL == semaphore) { // asynchronous
       if(NULL == cb) { // Invalid callback
          LOG_ERROR("%s: Invalid callback\n", __FUNCTION__);
          g_assert(0);
@@ -220,7 +208,7 @@ ctrlm_hal_result_t ctrlm_hal_ind_unpair_int(ctrlm_network_id_t id, ctrlm_hal_rf4
    // Allocate a message and send it to Control Manager's queue
    ctrlm_main_queue_msg_rf4ce_ind_unpair_t msg = {0};
 
-   msg.cond              = cond;
+   msg.semaphore         = semaphore;
    msg.cb                = cb;
    msg.cb_data           = cb_data;
    msg.params            = params;
@@ -246,24 +234,18 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_unpair_async(ctrlm_network_id_t id, ctrlm
 
 ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_unpair_sync(ctrlm_network_id_t id, ctrlm_hal_rf4ce_ind_unpair_params_t params, ctrlm_hal_rf4ce_rsp_unpair_params_t *rsp_params) {
    ctrlm_hal_result_t hal_result;
-   GCond cond;
-   GMutex mutex;
-
-   g_cond_init(&cond);
-   g_mutex_init(&mutex);
-   g_mutex_lock(&mutex);
+   sem_t semaphore;
+   sem_init(&semaphore, 0, 0);
 
    rsp_params->result = CTRLM_HAL_RESULT_UNPAIR_PENDING;
 
-   hal_result = ctrlm_hal_ind_unpair_int(id, params, rsp_params, NULL, NULL, &cond);
+   hal_result = ctrlm_hal_ind_unpair_int(id, params, rsp_params, NULL, NULL, &semaphore);
 
    if(CTRLM_HAL_RESULT_SUCCESS == hal_result) {
-      // Wait for the result condition to be signaled
-      while(CTRLM_HAL_RESULT_UNPAIR_PENDING == rsp_params->result) {
-         g_cond_wait(&cond, &mutex);
-      }
-      g_mutex_unlock(&mutex);
+      // Wait for the result semaphore to be signaled
+      sem_wait(&semaphore);
    }
+   sem_destroy(&semaphore);
    return(hal_result);
 }
 

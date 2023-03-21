@@ -48,9 +48,9 @@ void ctrlm_network_queue_deliver_result(ctrlm_main_queue_msg_rf4ce_ind_discovery
          dqm->cb(params, dqm->cb_data);
       }
    } else { // synchronous
-      // Signal the condition to indicate that the result is present
+      // Signal the semaphore to indicate that the result is present
       *dqm->rsp_params = params;
-      g_cond_signal(dqm->cond);
+      sem_post(dqm->semaphore);
    }
 }
 

@@ -110,7 +110,7 @@ typedef enum {
 } ctrlm_rf4ce_audio_format_t;
 
 typedef struct {
-   GCond *                            cond;
+   sem_t *                            semaphore;
    ctrlm_hal_rf4ce_rsp_discovery_t    cb;
    void *                             cb_data;
    ctrlm_hal_rf4ce_ind_disc_params_t  params;
@@ -118,7 +118,7 @@ typedef struct {
 } ctrlm_main_queue_msg_rf4ce_ind_discovery_t;
 
 typedef struct {
-   GCond *                            cond;
+   sem_t *                            semaphore;
    ctrlm_hal_rf4ce_rsp_pair_t         cb;
    void *                             cb_data;
    ctrlm_hal_rf4ce_ind_pair_params_t  params;
@@ -132,7 +132,7 @@ typedef struct {
 } ctrlm_main_queue_msg_rf4ce_ind_pair_result_t;
 
 typedef struct {
-   GCond *                              cond;
+   sem_t *                              semaphore;
    ctrlm_hal_rf4ce_rsp_unpair_t         cb;
    void *                               cb_data;
    ctrlm_hal_rf4ce_ind_unpair_params_t  params;
@@ -548,7 +548,7 @@ private:
    bool                                    force_dsp_configuration_;
    std::vector<ctrlm_controller_id_t>      reverse_cmd_end_event_pending_;
    std::vector<ctrlm_controller_id_t>      reverse_cmd_not_found_event_pending_;
-   GMutex                                  reverse_cmd_event_pending_mutex_;
+   sem_t                                   reverse_cmd_event_pending_semaphore_;
    guint                                   reverse_cmd_end_event_timer_id_;
    unsigned short                          chime_timeout_;
    guint8                                  polling_methods_;

@@ -104,7 +104,7 @@ IARM_Result_t ctrlm_main_iarm_call_get_ble_log_levels(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::req_process_get_ble_log_levels, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
    return(IARM_RESULT_SUCCESS);
@@ -138,7 +138,7 @@ IARM_Result_t ctrlm_main_iarm_call_set_ble_log_levels(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::req_process_set_ble_log_levels, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
    return(IARM_RESULT_SUCCESS);
@@ -172,7 +172,7 @@ IARM_Result_t ctrlm_main_iarm_call_get_rcu_unpair_reason(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::req_process_get_rcu_unpair_reason, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
    return(IARM_RESULT_SUCCESS);
@@ -206,7 +206,7 @@ IARM_Result_t ctrlm_main_iarm_call_get_rcu_reboot_reason(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::req_process_get_rcu_reboot_reason, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
    return(IARM_RESULT_SUCCESS);
@@ -240,7 +240,7 @@ IARM_Result_t ctrlm_main_iarm_call_get_rcu_last_wakeup_key(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::req_process_get_rcu_last_wakeup_key, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
    return(IARM_RESULT_SUCCESS);
@@ -274,7 +274,7 @@ IARM_Result_t ctrlm_main_iarm_call_send_rcu_action(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::req_process_send_rcu_action, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
    return(IARM_RESULT_SUCCESS);
@@ -308,7 +308,7 @@ IARM_Result_t ctrlm_main_iarm_call_write_rcu_wakeup_config(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::req_process_write_rcu_wakeup_config, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
    return(IARM_RESULT_SUCCESS);

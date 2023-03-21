@@ -55,24 +55,19 @@ gboolean ctrlm_rcu_validation_finish(ctrlm_rcu_iarm_call_validation_finish_t *pa
    ctrlm_inform_validation_end(params->network_id, params->controller_id, CTRLM_RCU_BINDING_TYPE_INTERACTIVE, CTRLM_RCU_VALIDATION_TYPE_APPLICATION, params->validation_result, NULL, NULL);
    return(true);
 #else // synchronous
-   GCond cond;
-   GMutex mutex;
+   sem_t semaphore;
    ctrlm_validation_end_cmd_result_t cmd_result = CTRLM_VALIDATION_END_CMD_RESULT_PENDING;
 
-   g_cond_init(&cond);
-   g_mutex_init(&mutex);
-   g_mutex_lock(&mutex);
+   sem_init(&semaphore, 0, 0);
 
-   if(!ctrlm_inform_validation_end(params->network_id, params->controller_id, params->validation_result, &cond, &cmd_result)) {
-      g_mutex_unlock(&mutex);
+   if(!ctrlm_inform_validation_end(params->network_id, params->controller_id, params->validation_result, &semaphore, &cmd_result)) {
+      sem_destroy(&semaphore);
       return(false);
    }
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_VALIDATION_END_CMD_RESULT_PENDING == cmd_result) {
-      g_cond_wait(&cond, &mutex);
-   }
-   g_mutex_unlock(&mutex);
+   // Wait for the result semaphore to be signaled
+   sem_wait(&semaphore);
+   sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_VALIDATION_END_CMD_RESULT_SUCCESS) {
       return(true);
@@ -103,11 +98,8 @@ gboolean ctrlm_rcu_controller_status(ctrlm_rcu_iarm_call_controller_status_t *pa
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_controller_status, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_CONTROLLER_STATUS_REQUEST_PENDING == cmd_result) {
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_CONTROLLER_STATUS_REQUEST_SUCCESS) {
@@ -148,11 +140,8 @@ gboolean ctrlm_rcu_rib_request_get(ctrlm_rcu_iarm_call_rib_request_t *params) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_rib_get, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_RIB_REQUEST_PENDING == cmd_result) {
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_RIB_REQUEST_SUCCESS) {
@@ -198,11 +187,8 @@ gboolean ctrlm_rcu_rib_request_set(ctrlm_rcu_iarm_call_rib_request_t *params) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_rib_set, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_RIB_REQUEST_PENDING == cmd_result) {
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_RIB_REQUEST_SUCCESS) {
@@ -233,11 +219,8 @@ gboolean ctrlm_rcu_controller_link_key(ctrlm_rcu_iarm_call_controller_link_key_t
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_controller_link_key, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_CONTROLLER_STATUS_REQUEST_PENDING == cmd_result) {
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_CONTROLLER_STATUS_REQUEST_SUCCESS) {
@@ -325,11 +308,8 @@ gboolean ctrlm_rcu_controller_type_get(ctrlm_network_id_t network_id, ctrlm_cont
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_CONTROLLER_STATUS_REQUEST_PENDING == cmd_result) {
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_CONTROLLER_STATUS_REQUEST_SUCCESS) {
@@ -363,11 +343,8 @@ gboolean ctrlm_rcu_rf4ce_polling_action(ctrlm_rcu_iarm_call_rf4ce_polling_action
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_polling_action_push, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_CONTROLLER_STATUS_REQUEST_PENDING == cmd_result) {
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_CONTROLLER_STATUS_REQUEST_SUCCESS) {

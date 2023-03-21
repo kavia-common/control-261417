@@ -62,8 +62,7 @@ ctrlm_obj_network_t::ctrlm_obj_network_t(ctrlm_network_type_t type, ctrlm_networ
    hal_api_main_(NULL),
    hal_api_property_get_(NULL),
    hal_api_property_set_(NULL),
-   hal_api_term_(NULL),
-   mutex_cond_init_(FALSE)
+   hal_api_term_(NULL)
 {
    LOG_INFO("ctrlm_obj_network_t constructor - Type (%u) Id (%u) Name (%s)\n", type_, id_, name_.c_str());
    version_         = "unknown";
@@ -73,7 +72,6 @@ ctrlm_obj_network_t::ctrlm_obj_network_t(ctrlm_network_type_t type, ctrlm_networ
    failed_state_    = false;
    original_thread_ = original_thread;
    ctrlm_main_thread_ = NULL;
-   g_cond_clear(&condition_);  //CID:82418 - Uninit_ctor
 }
 
 ctrlm_obj_network_t::ctrlm_obj_network_t() {
@@ -83,43 +81,55 @@ ctrlm_obj_network_t::ctrlm_obj_network_t() {
    hal_thread_      = NULL;
    failed_state_    = false;
    ctrlm_main_thread_ = NULL;
-   g_cond_clear(&condition_);  //CID:89792 - Uninit_ctor
    hal_api_main_ = NULL;
    hal_api_property_get_ = NULL;
    hal_api_property_set_ = NULL;
    hal_api_term_ = NULL;
-   mutex_cond_init_ = FALSE;
 }
 
 ctrlm_obj_network_t::~ctrlm_obj_network_t() {
    LOG_INFO("ctrlm_obj_network_t deconstructor - Type (%u) Id (%u) Name (%s)\n", type_, id_, name_.c_str());
    if(NULL != hal_api_term_) {
-      gint64                    timeout;
+      ctrlm_network_term_hal_t *term_data;
 
-      if(FALSE == mutex_cond_init_) {
-         g_cond_init(&condition_);
-         g_mutex_init(&mutex_);
+      if(NULL == (term_data = (ctrlm_network_term_hal_t *)g_malloc(sizeof(ctrlm_network_term_hal_t)))) {
+         LOG_ERROR("%s: Failed to allocate ctrlm_network_term_hal_t\n", __FUNCTION__);
+         return;
+      }
+      sem_t semaphore;
+      sem_init(&semaphore, 0, 0);
+
+      term_data->semaphore  = &semaphore;
+      term_data->term       = hal_api_term_;
+      term_data->hal_thread = hal_thread_;
+
+      GThread *thread_id = g_thread_new("hal_term_thread", terminate_hal, term_data);
+
+      struct timespec end_time;
+      int rc = -1;
+      if(clock_gettime(CLOCK_REALTIME, &end_time) != 0) {
+         LOG_ERROR("%s: unable to get time\n", __FUNCTION__);
+      } else {
+         end_time.tv_sec += 5;
+         do {
+            errno = 0;
+            rc = sem_timedwait(&semaphore, &end_time);
+            if(rc == -1 && errno == EINTR) {
+               LOG_INFO("%s: interrupted\n", __FUNCTION__);
+            } else {
+               break;
+            }
+         } while(1);
       }
 
-      if(FALSE == g_mutex_trylock(&mutex_)) {
-         LOG_WARN("%s: Could not obtain mutex\n", __FUNCTION__);
+      if(rc != 0) { // no response received
+         LOG_INFO("%s: Do NOT wait for thread to exit\n", __FUNCTION__);
       } else {
-         ctrlm_network_term_hal_t *term_data;
-
-         if(NULL == (term_data = (ctrlm_network_term_hal_t *)g_malloc(sizeof(ctrlm_network_term_hal_t)))) {
-            LOG_ERROR("%s: Failed to allocate ctrlm_network_term_hal_t\n", __FUNCTION__);
-            return;
-         }
-
-         term_data->cond       = &condition_;
-         term_data->term       = hal_api_term_;
-         term_data->hal_thread = hal_thread_;
-
-         g_thread_new("hal_term_thread", terminate_hal, term_data);
-         timeout = g_get_monotonic_time () + 5 * G_TIME_SPAN_SECOND;
-         if(FALSE == g_cond_wait_until(&condition_, &mutex_, timeout)) {
-            LOG_WARN("%s: HAL termination timed out\n", __FUNCTION__);
-         }
+         sem_destroy(&semaphore);
+         // Wait for thread to exit
+         LOG_INFO("%s: Waiting for thread to exit\n", __FUNCTION__);
+         g_thread_join(thread_id);
+         LOG_INFO("%s: thread exited.\n", __FUNCTION__);
       }
    }
 }
@@ -242,21 +252,17 @@ ctrlm_hal_result_t ctrlm_obj_network_t::hal_init_request(GThread *ctrlm_main_thr
    ctrlm_main_thread_ = ctrlm_main_thread;
    THREAD_ID_VALIDATE();
    
+   sem_init(&semaphore_, 0, 0);
+
    // Initialization parameters
    main_init.network_id = id_;
 
-   // Initialize condition and mutex
-   g_cond_init(&condition_);
-   g_mutex_init(&mutex_);
-   mutex_cond_init_ = TRUE;
-
-   g_mutex_lock(&mutex_);
    g_thread_new(name_.c_str(), (void* (*)(void*))hal_api_main_, &main_init);
 
    // Block until initialization is complete or a timeout occurs
    LOG_INFO("%s: Waiting for %s initialization...\n", __FUNCTION__, name_.c_str());
-   g_cond_wait(&condition_, &mutex_);
-   g_mutex_unlock(&mutex_);
+   sem_wait(&semaphore_);
+   sem_destroy(&semaphore_);
    
    if(CTRLM_HAL_RESULT_SUCCESS == init_result_) {
       ready_ = true;
@@ -275,7 +281,7 @@ void ctrlm_obj_network_t::hal_init_confirm(ctrlm_hal_result_t result, const char
    }
    LOG_INFO("%s: %s initialization complete.\n", __FUNCTION__, name_.c_str());
    // Unblock the caller of hal_init
-   g_cond_broadcast(&condition_);
+   sem_post(&semaphore_);
 }
 
 void ctrlm_obj_network_t::thread_monitor_poll(ctrlm_thread_monitor_response_t *response) {
@@ -336,8 +342,8 @@ gpointer ctrlm_obj_network_t::terminate_hal(gpointer data) {
       g_thread_join(term_data->hal_thread);
    }
 
-   if(term_data->cond) {
-      g_cond_signal(term_data->cond);
+   if(term_data->semaphore) {
+      sem_post(term_data->semaphore);
    }
    return NULL;
 }

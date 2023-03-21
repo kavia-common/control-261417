@@ -1124,7 +1124,7 @@ gboolean ctrlm_authservice_poll(gpointer user_data) {
    msg->semaphore            = &semaphore;
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
@@ -2473,7 +2473,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             ctrlm_main_queue_msg_bind_validation_end_t *dqm = (ctrlm_main_queue_msg_bind_validation_end_t *)msg;
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_BIND_VALIDATION_END\n", __FUNCTION__);
 
-            ctrlm_validation_end(hdr->network_id, dqm->controller_id, obj_net->ctrlm_controller_type_get(dqm->controller_id), dqm->binding_type, dqm->validation_type, dqm->result, dqm->cond, dqm->cmd_result);
+            ctrlm_validation_end(hdr->network_id, dqm->controller_id, obj_net->ctrlm_controller_type_get(dqm->controller_id), dqm->binding_type, dqm->validation_type, dqm->result, dqm->semaphore, dqm->cmd_result);
             obj_net->bind_validation_end(dqm);
             break;
          }
@@ -2515,7 +2515,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_STATUS\n", __FUNCTION__);
             ctrlm_main_iarm_call_status_get_(dqm->status);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2526,7 +2526,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_PROPERTY_SET\n", __FUNCTION__);
             ctrlm_main_iarm_call_property_set_(dqm->property);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2537,7 +2537,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_PROPERTY_GET\n", __FUNCTION__);
             ctrlm_main_iarm_call_property_get_(dqm->property);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2548,7 +2548,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_DISCOVERY_CONFIG_SET\n", __FUNCTION__);
             ctrlm_main_iarm_call_discovery_config_set_(dqm->config);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2559,7 +2559,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_AUTOBIND_CONFIG_SET\n", __FUNCTION__);
             ctrlm_main_iarm_call_autobind_config_set_(dqm->config);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2570,7 +2570,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_PRECOMMISSION_CONFIG_SET\n", __FUNCTION__);
             ctrlm_main_iarm_call_precommission_config_set_(dqm->config);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2581,7 +2581,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_FACTORY_RESET\n", __FUNCTION__);
             ctrlm_main_iarm_call_factory_reset_(dqm->reset);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2592,7 +2592,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROLLER_UNBIND\n", __FUNCTION__);
             ctrlm_main_iarm_call_controller_unbind_(dqm->unbind);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2750,7 +2750,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             }
 
             if(dqm->semaphore != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                sem_post(dqm->semaphore);
             }
             break;
@@ -2785,7 +2785,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             }
             ctrlm_main_iarm_call_ir_remote_usage_get_(dqm->ir_remote_usage);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2796,7 +2796,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_PAIRING_METRICS\n", __FUNCTION__);
             ctrlm_main_iarm_call_pairing_metrics_get_(dqm->pairing_metrics);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2807,7 +2807,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_LAST_KEY_INFO\n", __FUNCTION__);
             ctrlm_main_iarm_call_last_key_info_get_(dqm->last_key_info);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2822,7 +2822,7 @@ gpointer ctrlm_main_thread(gpointer param) {
                result = (*dqm->controller_type != CTRLM_RCU_CONTROLLER_TYPE_INVALID ? true : false);
             }
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = (result ? CTRLM_CONTROLLER_STATUS_REQUEST_SUCCESS : CTRLM_CONTROLLER_STATUS_REQUEST_ERROR);
                sem_post(dqm->semaphore);
             }
@@ -2898,7 +2898,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             }
 
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2925,7 +2925,7 @@ gpointer ctrlm_main_thread(gpointer param) {
                settings->close_chime_enabled ? "true" : "false", settings->privacy_chime_enabled ? "true" : "false", settings->conversational_mode, settings->chime_volume, settings->ir_command_repeats);
             
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2940,7 +2940,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_INFO("%s: Can find My Remote: Supported <%s>\n", __FUNCTION__, can_find_my_remote->is_supported ? "true" : "false");
             
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2951,7 +2951,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_START_PAIRING_MODE\n", __FUNCTION__);
             ctrlm_main_iarm_call_control_service_start_pairing_mode_(dqm->pairing);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2962,7 +2962,7 @@ gpointer ctrlm_main_thread(gpointer param) {
             LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_END_PAIRING_MODE\n", __FUNCTION__);
             ctrlm_main_iarm_call_control_service_end_pairing_mode_(dqm->pairing);
             if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-               // Signal the condition to indicate that the result is present
+               // Signal the semaphore to indicate that the result is present
                *dqm->cmd_result = CTRLM_MAIN_STATUS_REQUEST_SUCCESS;
                sem_post(dqm->semaphore);
             }
@@ -2999,7 +2999,7 @@ gpointer ctrlm_main_thread(gpointer param) {
                LOG_DEBUG("%s: message type CTRLM_MAIN_QUEUE_MSG_TYPE_CONTROLLER_REVERSE_CMD\n", __FUNCTION__);
                cmd_result = obj_net->req_process_reverse_cmd(dqm);
                if(dqm->semaphore != NULL && dqm->cmd_result != NULL) {
-                  // Signal the condition to indicate that the result is present
+                  // Signal the semaphore to indicate that the result is present
                   *dqm->cmd_result = cmd_result;
                   sem_post(dqm->semaphore);
                }
@@ -3161,12 +3161,9 @@ gboolean ctrlm_main_iarm_call_status_get(ctrlm_main_iarm_call_status_t *status) 
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process STATUS_GET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process STATUS_GET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -3236,12 +3233,9 @@ gboolean ctrlm_main_iarm_call_ir_remote_usage_get(ctrlm_main_iarm_call_ir_remote
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process IR_REMOTE_USAGE_GET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process IR_REMOTE_USAGE_GET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -3294,12 +3288,9 @@ gboolean ctrlm_main_iarm_call_pairing_metrics_get(ctrlm_main_iarm_call_pairing_m
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process IR_REMOTE_USAGE_GET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process IR_REMOTE_USAGE_GET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -3364,12 +3355,9 @@ gboolean ctrlm_main_iarm_call_last_key_info_get(ctrlm_main_iarm_call_last_key_in
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process LAST_KEY_INFO_GET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process LAST_KEY_INFO_GET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -3427,12 +3415,9 @@ gboolean ctrlm_main_iarm_call_network_status_get(ctrlm_main_iarm_call_network_st
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_network_status, &msg, sizeof(msg), NULL, status->network_id);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process NETWORK_STATUS_GET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process NETWORK_STATUS_GET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -3471,12 +3456,9 @@ gboolean ctrlm_main_iarm_call_property_set(ctrlm_main_iarm_call_property_t *prop
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process PROPERTY_SET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process PROPERTY_SET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -3706,12 +3688,9 @@ gboolean ctrlm_main_iarm_call_property_get(ctrlm_main_iarm_call_property_t *prop
    ctrlm_main_queue_msg_push(msg);
 
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process PROPERTY_GET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process PROPERTY_GET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -3844,12 +3823,9 @@ gboolean ctrlm_main_iarm_call_discovery_config_set(ctrlm_main_iarm_call_discover
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process DISCOVERY_CONFIG_SET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-   
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process DISCOVERY_CONFIG_SET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -3907,12 +3883,9 @@ gboolean ctrlm_main_iarm_call_autobind_config_set(ctrlm_main_iarm_call_autobind_
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process AUTOBIND_CONFIG_SET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process AUTOBIND_CONFIG_SET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -3992,12 +3965,9 @@ gboolean ctrlm_main_iarm_call_precommission_config_set(ctrlm_main_iarm_call_prec
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process PRECOMISSION_CONFIG_SET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process PRECOMISSION_CONFIG_SET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -4056,12 +4026,9 @@ gboolean ctrlm_main_iarm_call_factory_reset(ctrlm_main_iarm_call_factory_reset_t
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process FACTORY_RESET request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process FACTORY_RESET request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -4118,12 +4085,9 @@ gboolean ctrlm_main_iarm_call_controller_unbind(ctrlm_main_iarm_call_controller_
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process CONTROLLER_UNBIND request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process CONTROLLER_UNBIND request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -4166,9 +4130,8 @@ gboolean ctrlm_main_iarm_call_chip_status_get(ctrlm_main_iarm_call_chip_status_t
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_chip_status, &msg, sizeof(msg), NULL, status->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
-
    sem_destroy(&semaphore);
 
    return(true);
@@ -5153,12 +5116,9 @@ gboolean ctrlm_main_iarm_call_control_service_set_values(ctrlm_main_iarm_call_co
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_SET_VALUES request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_SET_VALUES request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -5197,12 +5157,9 @@ gboolean ctrlm_main_iarm_call_control_service_get_values(ctrlm_main_iarm_call_co
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_GET_VALUES request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_GET_VALUES request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -5241,12 +5198,9 @@ gboolean ctrlm_main_iarm_call_control_service_can_find_my_remote(ctrlm_main_iarm
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_CAN_FIND_MY_REMOTE request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_CAN_FIND_MY_REMOTE request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -5285,12 +5239,9 @@ gboolean ctrlm_main_iarm_call_control_service_start_pairing_mode(ctrlm_main_iarm
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_START_PAIRING_MODE request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_START_PAIRING_MODE request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -5329,12 +5280,9 @@ gboolean ctrlm_main_iarm_call_control_service_end_pairing_mode(ctrlm_main_iarm_c
 
    ctrlm_main_queue_msg_push(msg);
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_END_PAIRING_MODE request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process CTRLM_MAIN_QUEUE_MSG_TYPE_MAIN_CONTROL_SERVICE_END_PAIRING_MODE request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result == CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {
@@ -5865,12 +5813,9 @@ void ctrlm_controller_product_name_get(ctrlm_controller_id_t controller_id, char
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_controller_product_name, &msg, sizeof(msg), NULL, 1); // TODO: Hack, using default RF4CE network ID.
 
-   // Wait for the result condition to be signaled
-   while(CTRLM_MAIN_STATUS_REQUEST_PENDING == cmd_result) {
-      LOG_DEBUG("%s: Waiting for main thread to process CONTROLLER_TYPE request\n", __FUNCTION__);
-      sem_wait(&semaphore);
-   }
-
+   // Wait for the result semaphore to be signaled
+   LOG_DEBUG("%s: Waiting for main thread to process CONTROLLER_TYPE request\n", __FUNCTION__);
+   sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
    if(cmd_result != CTRLM_MAIN_STATUS_REQUEST_SUCCESS) {

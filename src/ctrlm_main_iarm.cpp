@@ -772,7 +772,7 @@ IARM_Result_t ctrlm_main_iarm_call_voice_session_begin(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_voice_session_begin, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
@@ -809,7 +809,7 @@ IARM_Result_t ctrlm_main_iarm_call_voice_session_end(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_voice_session_end, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
@@ -847,7 +847,7 @@ IARM_Result_t ctrlm_main_iarm_call_start_pairing(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_start_pairing, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
@@ -884,7 +884,7 @@ IARM_Result_t ctrlm_main_iarm_call_start_pair_with_code(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_pair_with_code, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
@@ -921,7 +921,7 @@ IARM_Result_t ctrlm_main_iarm_call_find_my_remote(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_find_my_remote, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
@@ -958,7 +958,7 @@ IARM_Result_t ctrlm_main_iarm_call_get_rcu_status(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_get_rcu_status, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
@@ -1064,7 +1064,7 @@ IARM_Result_t ctrlm_main_iarm_call_last_keypress_get(void *arg) {
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_get_last_keypress, &msg, sizeof(msg), NULL, params->network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 

@@ -259,7 +259,7 @@ ctrlm_obj_network_rf4ce_t::ctrlm_obj_network_rf4ce_t(ctrlm_network_type_t type, 
    safec_rc = memset_s(&target_irdb_status_, sizeof(target_irdb_status_t), 0, sizeof(target_irdb_status_t));
    ERR_CHK(safec_rc);
    target_irdb_status_.flags = TARGET_IRDB_STATUS_DEFAULT;
-   g_mutex_init(&reverse_cmd_event_pending_mutex_);
+   sem_init(&reverse_cmd_event_pending_semaphore_, 0, 1);
    reverse_cmd_end_event_timer_id_ = 0;
    chime_timeout_ = 0;
 
@@ -315,7 +315,7 @@ ctrlm_obj_network_rf4ce_t::~ctrlm_obj_network_rf4ce_t() {
          delete it->second;
       }
    }
-   g_mutex_clear(&reverse_cmd_event_pending_mutex_);
+   sem_destroy(&reverse_cmd_event_pending_semaphore_);
 
    if(voice_session_rsp_params_.network_id != NULL) {
       free(voice_session_rsp_params_.network_id);
@@ -390,17 +390,15 @@ ctrlm_hal_result_t ctrlm_obj_network_rf4ce_t::hal_init_request(GThread *ctrlm_ma
    }
 #endif // CTRLM_HAL_RF4CE_API_VERSION >= 9
 
-   // Initialize condition and mutex
-   g_cond_init(&condition_);
-   g_mutex_init(&mutex_);
+   // Initialize semaphore
+   sem_init(&semaphore_, 0, 0);
 
-   g_mutex_lock(&mutex_);
    hal_thread_ = g_thread_new(name_get(), (void* (*)(void*))hal_api_main_, &main_init);
 
    // Block until initialization is complete or a timeout occurs
    LOG_INFO("%s: Waiting for %s initialization...\n", __FUNCTION__, name_get());
-   g_cond_wait(&condition_, &mutex_);
-   g_mutex_unlock(&mutex_);
+   sem_wait(&semaphore_);
+   sem_destroy(&semaphore_);
 
    ready_ = (CTRLM_HAL_RESULT_SUCCESS == init_result_);
 
@@ -423,9 +421,7 @@ void ctrlm_obj_network_rf4ce_t::hal_init_confirm(ctrlm_hal_rf4ce_cfm_init_params
 #endif
 
    // Unblock the caller of hal_init
-   g_mutex_lock(&mutex_);
-   g_cond_broadcast(&condition_);
-   g_mutex_unlock(&mutex_);
+   sem_post(&semaphore_);
 }
 
 void ctrlm_obj_network_rf4ce_t::hal_rf4ce_api_set(ctrlm_hal_rf4ce_req_pair_t                   pair,
@@ -2244,14 +2240,6 @@ json_t *ctrlm_obj_network_rf4ce_t::xconf_export_controllers() {
 
 void ctrlm_obj_network_rf4ce_t::check_if_update_file_still_needed(ctrlm_main_queue_msg_update_file_check_t *msg){
    THREAD_ID_VALIDATE();
-   // msg consists of
-   //   ctrlm_main_queue_msg_header_t                         header;
-   //   ctrlm_rf4ce_controller_type_t                         controller_type;
-   //   string                                                file_path_archive;
-   //   version_software_t                                    update_version;
-   //   ctrlm_rf4ce_device_update_image_type_t                update_type;
-   //   GCond *                                               cond;
-   //   ctrlm_rf4ce_check_update_file_needed_cmd_result_t     *cmd_result;
    gboolean file_is_needed=false;
    LOG_INFO("%s: iterating controlers\n", __FUNCTION__);
    map<ctrlm_controller_id_t, ctrlm_obj_controller_rf4ce_t *>::iterator it_map;
@@ -3266,7 +3254,7 @@ bool ctrlm_obj_network_rf4ce_t::reverse_cmd_end_event(void*,int) {
    ctrlm_timestamp_get(&current_timestamp);
    guint ms_from_beginning = (guint)(JSON_INT_VALUE_NETWORK_RF4CE_POLLING_DEFAULT_MAC_TIME_INTERVAL*1.2) + 15000;
    int num_controllers = 0;
-   g_mutex_lock(&reverse_cmd_event_pending_mutex_);
+   sem_wait(&reverse_cmd_event_pending_semaphore_);
 
    ctrlm_controller_id_t controller_id = CTRLM_HAL_CONTROLLER_ID_INVALID;
    ctrlm_rcu_reverse_cmd_result_t reverse_event_result = CTRLM_RCU_REVERSE_CMD_CONTROLLER_NOT_FOUND;
@@ -3296,7 +3284,7 @@ bool ctrlm_obj_network_rf4ce_t::reverse_cmd_end_event(void*,int) {
       ctrlm_rcu_iarm_event_reverse_cmd(network_id_get(), controller_id, CTRLM_RCU_IARM_EVENT_RCU_REVERSE_CMD_END,reverse_event_result,0,NULL);
    }
 
-   g_mutex_unlock(&reverse_cmd_event_pending_mutex_);
+   sem_post(&reverse_cmd_event_pending_semaphore_);
    reverse_cmd_end_event_timer_id_ = 0;
    return true;
 }
@@ -4216,7 +4204,7 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_cfm_init(ctrlm_network_id_t network_id, ctrlm
    msg.semaphore    = &semaphore;
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_rf4ce_t::hal_init_cfm, &msg, sizeof(msg), NULL, network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 

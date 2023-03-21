@@ -181,10 +181,6 @@ ctrlm_obj_network_ble_t::ctrlm_obj_network_ble_t(ctrlm_network_type_t type, ctrl
    g_ctrlm_ble_network.upgrade_controllers_timer_tag = 0;
    g_ctrlm_ble_network.upgrade_pause_timer_tag = 0;
 
-   // Initialize condition and mutex
-   g_mutex_init(&mutex_);
-   g_cond_init(&condition_);
-
    hal_api_main_ = ctrlm_hal_ble_main;
 
    ctrlm_rfc_t *rfc = ctrlm_rfc_t::get_instance();
@@ -244,13 +240,13 @@ ctrlm_hal_result_t ctrlm_obj_network_ble_t::hal_init_request(GThread *ctrlm_main
    main_init.req_voice_session_begin   = ctrlm_ble_Request_VoiceSessionBegin;
    main_init.req_voice_session_end     = ctrlm_ble_Request_VoiceSessionEnd;
 
-   g_mutex_lock(&mutex_);
+   sem_init(&semaphore_, 0, 0);
    hal_thread_ = g_thread_new(name_get(), (void* (*)(void*))hal_api_main_, &main_init);
 
    // Block until initialization is complete or a timeout occurs
    LOG_INFO("%s: Waiting for %s initialization...\n", __FUNCTION__, name_get());
-   g_cond_wait(&condition_, &mutex_);
-   g_mutex_unlock(&mutex_);
+   sem_wait(&semaphore_);
+   sem_destroy(&semaphore_);
 
    if(CTRLM_HAL_RESULT_SUCCESS == init_result_) {
       if (true == ctrlm_ble_iarm_init()) {
@@ -283,7 +279,7 @@ ctrlm_hal_result_t ctrlm_hal_ble_cfm_init(ctrlm_network_id_t network_id, ctrlm_h
    msg.semaphore    = &semaphore;
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::hal_init_cfm, &msg, sizeof(msg), NULL, network_id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
 
@@ -341,9 +337,7 @@ void ctrlm_obj_network_ble_t::hal_init_confirm(ctrlm_hal_ble_cfm_init_params_t p
    hal_api_write_rcu_wakeup_config_    = params.write_rcu_wakeup_config;
 
    // Unblock the caller of hal_init
-   g_mutex_lock(&mutex_);
-   g_cond_broadcast(&condition_);
-   g_mutex_unlock(&mutex_);
+   sem_post(&semaphore_);
 }
 
 void ctrlm_obj_network_ble_t::hal_init_complete()
@@ -2007,7 +2001,7 @@ ctrlm_hal_result_t ctrlm_ble_Request_VoiceSessionBegin(ctrlm_network_id_t id, ct
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_voice_session_begin, &msg, sizeof(msg), NULL, id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
    return(CTRLM_HAL_RESULT_SUCCESS);
@@ -2037,7 +2031,7 @@ ctrlm_hal_result_t ctrlm_ble_Request_VoiceSessionEnd(ctrlm_network_id_t id, ctrl
 
    ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_t::req_process_voice_session_end, &msg, sizeof(msg), NULL, id);
 
-   // Wait for the result condition to be signaled
+   // Wait for the result semaphore to be signaled
    sem_wait(&semaphore);
    sem_destroy(&semaphore);
    return(CTRLM_HAL_RESULT_SUCCESS);
