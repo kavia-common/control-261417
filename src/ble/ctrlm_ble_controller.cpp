@@ -53,8 +53,8 @@ using namespace std;
 #define BROADCAST_PRODUCT_NAME_EC302                     ("SkyQ EC302")
 #define XCONF_PRODUCT_NAME_EC302                         ("EC302-10")
 
-#define BROADCAST_PRODUCT_NAME_XR103                     ("SkyQ XR103")
-#define XCONF_PRODUCT_NAME_XR103                         ("XR103-10")
+#define BROADCAST_PRODUCT_NAME_XR100                     ("Xumo XR100")
+#define XCONF_PRODUCT_NAME_XR100                         ("XR100-10")
 // End Defines
 
 
@@ -176,7 +176,7 @@ std::string ctrlm_obj_controller_ble_t::controller_type_str_get(void) {
       case BLE_CONTROLLER_TYPE_PR1:     return(string("BLE_CONTROLLER_PR1"));
       case BLE_CONTROLLER_TYPE_LC103:   return(string("BLE_CONTROLLER_LC103"));
       case BLE_CONTROLLER_TYPE_EC302:   return(string("BLE_CONTROLLER_EC302"));
-      case BLE_CONTROLLER_TYPE_XR103:   return(string("BLE_CONTROLLER_XR103"));
+      case BLE_CONTROLLER_TYPE_XR100:   return(string("BLE_CONTROLLER_XR100"));
       case BLE_CONTROLLER_TYPE_UNKNOWN: return(string("BLE_CONTROLLER_UNKNOWN"));
       case BLE_CONTROLLER_TYPE_INVALID: return(string("BLE_CONTROLLER_INVALID"));
       default:                          return(string("INVALID__TYPE"));
@@ -195,8 +195,8 @@ void ctrlm_obj_controller_ble_t::setTypeFromProductName() {
               name.find(BROADCAST_PRODUCT_NAME_LC202) != std::string::npos) {
       // All LC remote variants are treated the same in controlMgr.  They even load the same f/w
       controller_type_ = BLE_CONTROLLER_TYPE_LC103;
-   } else if (name.find(BROADCAST_PRODUCT_NAME_XR103) != std::string::npos) {
-      controller_type_ = BLE_CONTROLLER_TYPE_XR103;
+   } else if (name.find(BROADCAST_PRODUCT_NAME_XR100) != std::string::npos) {
+      controller_type_ = BLE_CONTROLLER_TYPE_XR100;
    } else {
       controller_type_ = BLE_CONTROLLER_TYPE_UNKNOWN;
    }
@@ -217,8 +217,8 @@ bool ctrlm_obj_controller_ble_t::getOTAProductName(string &name) {
       case BLE_CONTROLLER_TYPE_EC302:
          name = XCONF_PRODUCT_NAME_EC302;
          break;
-      case BLE_CONTROLLER_TYPE_XR103:
-         name = XCONF_PRODUCT_NAME_XR103;
+      case BLE_CONTROLLER_TYPE_XR100:
+         name = XCONF_PRODUCT_NAME_XR100;
          break;
       default:
          LOG_ERROR("%s: controller of type %s not mapped to OTA product name\n", __FUNCTION__, controller_type_str_get().c_str());
