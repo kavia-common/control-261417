@@ -268,7 +268,11 @@ bool ctrlm_irdb_t::can_get_ir_codes_by_autolookup() {
 }
 
 bool ctrlm_irdb_t::initialize_irdb() { 
-    return(this->initialized);
+    return(this->initialized > 0);
+}
+
+bool ctrlm_irdb_t::get_initialized() {
+    return(this->initialized > 0);
 }
 
 #if defined(CTRLM_THUNDER)

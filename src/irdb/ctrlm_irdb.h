@@ -109,6 +109,8 @@ public:
     ctrlm_irdb_t(ctrlm_irdb_mode_t mode);
     virtual ~ctrlm_irdb_t();
 
+    bool                                          get_initialized();
+
     virtual ctrlm_irdb_manufacturer_list_t        get_manufacturers(ctrlm_irdb_dev_type_t type, std::string prefix = "")                                                                                    = 0;
     virtual ctrlm_irdb_model_list_t               get_models(ctrlm_irdb_dev_type_t type, ctrlm_irdb_manufacturer_t manufacturer, std::string prefix = "")                                                   = 0;
     virtual ctrlm_irdb_ir_entry_id_list_t         get_ir_codes_by_names(ctrlm_irdb_dev_type_t type, ctrlm_irdb_manufacturer_t manufacturer, ctrlm_irdb_model_t model = "")                                  = 0;

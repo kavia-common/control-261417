@@ -105,10 +105,15 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_manufacturers(void *arg) {
     }
 
     if(irdb && success) {
-        manufacturers = json_array();
-        auto mans = irdb->get_manufacturers(dev_type, params->manufacturer);
-        for(const auto &itr : mans) {
-            json_array_append_new(manufacturers, json_string(itr.c_str()));
+        if(!irdb->get_initialized()) {
+            LOG_WARN("%s: IRDB is not initialized\n", __FUNCTION__);
+            success = false;
+        } else {
+            manufacturers = json_array();
+            auto mans = irdb->get_manufacturers(dev_type, params->manufacturer);
+            for(const auto &itr : mans) {
+                json_array_append_new(manufacturers, json_string(itr.c_str()));
+            }
         }
     }
 
@@ -143,10 +148,15 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_models(void *arg) {
     }
 
     if(irdb && success) {
-        models = json_array();
-        auto mods = irdb->get_models(dev_type, params->manufacturer, params->model);
-        for(const auto &itr : mods) {
-            json_array_append_new(models, json_string(itr.c_str()));
+        if(!irdb->get_initialized()) {
+            LOG_WARN("%s: IRDB is not initialized\n", __FUNCTION__);
+            success = false;
+        } else {
+            models = json_array();
+            auto mods = irdb->get_models(dev_type, params->manufacturer, params->model);
+            for(const auto &itr : mods) {
+                json_array_append_new(models, json_string(itr.c_str()));
+            }
         }
     }
 
@@ -177,26 +187,31 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_auto_lookup(void *a
         return(IARM_RESULT_INVALID_PARAM);
     }
 
-    if(irdb) {
-        if(irdb->can_get_ir_codes_by_autolookup()) {
-            auto cd_map = irdb->get_ir_codes_by_autolookup();
-            if(cd_map.count(CTRLM_IRDB_DEV_TYPE_TV) > 0) {
-                tv_man   = json_string(cd_map[CTRLM_IRDB_DEV_TYPE_TV].man.c_str());
-                tv_codes = json_array();
-                json_array_append_new(tv_codes, json_string(cd_map[CTRLM_IRDB_DEV_TYPE_TV].id.c_str()));
-                json_object_set_new(ret, "tvManufacturer", tv_man);
-                json_object_set_new(ret, "tvCodes", tv_codes);
-            }
-            if(cd_map.count(CTRLM_IRDB_DEV_TYPE_AVR) > 0) {
-                avr_man   = json_string(cd_map[CTRLM_IRDB_DEV_TYPE_AVR].man.c_str());
-                avr_codes = json_array();
-                json_array_append_new(avr_codes, json_string(cd_map[CTRLM_IRDB_DEV_TYPE_AVR].id.c_str()));
-                json_object_set_new(ret, "avrManufacturer", avr_man);
-                json_object_set_new(ret, "avrCodes", avr_codes);
-            }
-            success = true;
+     if(irdb) {
+        if(!irdb->get_initialized()) {
+            LOG_WARN("%s: IRDB is not initialized\n", __FUNCTION__);
+            success = false;
         } else {
-            IRDB_LOG_WARN("%s: IRDB doesn't support get_ir_codes_by_autolookup\n", __FUNCTION__);
+            if(irdb->can_get_ir_codes_by_autolookup()) {
+                auto cd_map = irdb->get_ir_codes_by_autolookup();
+                if(cd_map.count(CTRLM_IRDB_DEV_TYPE_TV) > 0) {
+                    tv_man   = json_string(cd_map[CTRLM_IRDB_DEV_TYPE_TV].man.c_str());
+                    tv_codes = json_array();
+                    json_array_append_new(tv_codes, json_string(cd_map[CTRLM_IRDB_DEV_TYPE_TV].id.c_str()));
+                    json_object_set_new(ret, "tvManufacturer", tv_man);
+                    json_object_set_new(ret, "tvCodes", tv_codes);
+                }
+                if(cd_map.count(CTRLM_IRDB_DEV_TYPE_AVR) > 0) {
+                    avr_man   = json_string(cd_map[CTRLM_IRDB_DEV_TYPE_AVR].man.c_str());
+                    avr_codes = json_array();
+                    json_array_append_new(avr_codes, json_string(cd_map[CTRLM_IRDB_DEV_TYPE_AVR].id.c_str()));
+                    json_object_set_new(ret, "avrManufacturer", avr_man);
+                    json_object_set_new(ret, "avrCodes", avr_codes);
+                }
+                success = true;
+            } else {
+                LOG_WARN("%s: IRDB doesn't support get_ir_codes_by_autolookup\n", __FUNCTION__);
+            }
         }
     }
 
@@ -227,10 +242,15 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::get_ir_codes_by_names(void *arg) {
     }
 
     if(irdb && success) {
-        codes = json_array();
-        auto cds = irdb->get_ir_codes_by_names(dev_type, params->manufacturer, params->model);
-        for(const auto &itr : cds) {
-            json_array_append_new(codes, json_string(itr.c_str()));
+        if(!irdb->get_initialized()) {
+            LOG_WARN("%s: IRDB is not initialized\n", __FUNCTION__);
+            success = false;
+        } else {
+            codes = json_array();
+            auto cds = irdb->get_ir_codes_by_names(dev_type, params->manufacturer, params->model);
+            for(const auto &itr : cds) {
+                json_array_append_new(codes, json_string(itr.c_str()));
+            }
         }
     }
 
@@ -266,7 +286,12 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::set_ir_codes_by_name(void *arg) {
     }
 
     if(irdb && success) {
-        success = irdb->set_ir_codes_by_name(params->network_id, params->controller_id, dev_type, params->code);
+        if(!irdb->get_initialized()) {
+            LOG_WARN("%s: IRDB is not initialized\n", __FUNCTION__);
+            success = false;
+        } else {
+            success = irdb->set_ir_codes_by_name(params->network_id, params->controller_id, dev_type, params->code);
+        }
     }
 
     // Assemble the return
@@ -289,7 +314,12 @@ IARM_Result_t ctrlm_irdb_ipc_iarm_thunder_t::clear_ir_codes(void *arg) {
     }
 
     if(irdb) {
-        success = irdb->clear_ir_codes(params->network_id, params->controller_id);
+        if(!irdb->get_initialized()) {
+            LOG_WARN("%s: IRDB is not initialized\n", __FUNCTION__);
+            success = false;
+        } else {
+            success = irdb->clear_ir_codes(params->network_id, params->controller_id);
+        }
     }
 
     // Assemble the return
