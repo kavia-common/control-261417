@@ -47,6 +47,7 @@ private:
     static IARM_Result_t voice_session_types(void *data);
     static IARM_Result_t voice_session_request(void *data);
     static IARM_Result_t voice_session_terminate(void *data);
+    static IARM_Result_t voice_session_audio_stream_start(void *data);
 
     static void json_result_bool(bool result, char *result_str, size_t result_str_len);
     static void json_result(json_t *obj, char *result_str, size_t result_str_len);

@@ -416,6 +416,7 @@ typedef struct {
    int                              audio_pipe[2];
    unsigned long                    audio_sent_bytes;
    unsigned long                    audio_sent_samples;
+   bool                             requested_more_audio;
 
    // RF4CE specific fields (move to a separate struct?)
    uint32_t                         packets_processed;
@@ -457,6 +458,7 @@ class ctrlm_voice_t {
     void                                  voice_session_stats(ctrlm_voice_stats_session_t session);
     void                                  voice_session_stats(ctrlm_voice_stats_reboot_t reboot);
     bool                                  voice_session_term(std::string &session_id);
+    bool                                  voice_session_audio_stream_start(std::string &session_id);
     void                                  voice_session_info(xrsr_src_t src, ctrlm_voice_session_info_t *data);
     void                                  voice_session_info(ctrlm_voice_session_t *session, ctrlm_voice_session_info_t *data);
     bool                                  voice_session_id_is_current(uuid_t uuid);

@@ -1302,11 +1302,23 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
         // Cancel current speech router session
         LOG_INFO("%s: Waiting on the results from previous session, aborting this and continuing..\n", __FUNCTION__);
         xrsr_session_terminate(voice_device_to_xrsr(session->voice_device)); // Synchronous - this will take a bit of time.  Might need to revisit this down the road.
-    } else if(session->controller_id == controller_id && (session->state_src == CTRLM_VOICE_STATE_SRC_STREAMING || session->state_dst != CTRLM_VOICE_STATE_DST_READY)) {
-        // Cancel current speech router session
-        LOG_WARN("%s: Session in progress with same controller - src <%s> dst <%s>, aborting this and continuing..\n", __FUNCTION__, ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
-        xrsr_session_terminate(voice_device_to_xrsr(session->voice_device)); // Synchronous - this will take a bit of time.  Might need to revisit this down the road.
     }
+    if(session->state_src == CTRLM_VOICE_STATE_SRC_STREAMING || session->state_dst != CTRLM_VOICE_STATE_DST_READY) { // Voice session is in progress
+        if(session->controller_id == controller_id) { // session in progress with same controller
+            if(session->requested_more_audio) { // More audio in the same session
+                LOG_WARN("%s: Session in progress with same controller - src <%s> dst <%s>, sending more audio.\n", __FUNCTION__, ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
+                session->requested_more_audio = false;
+            } else { // Cancel current speech router session
+                LOG_WARN("%s: Session in progress with same controller - src <%s> dst <%s>, aborting this and continuing..\n", __FUNCTION__, ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
+                xrsr_session_terminate(voice_device_to_xrsr(session->voice_device)); // Synchronous - this will take a bit of time.  Might need to revisit this down the road.
+            }
+        } else { // session in progress with different controller
+            LOG_ERROR("%s: Session in progress with different controller - src <%s> dst <%s>, rejecting.\n", __FUNCTION__, ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
+            this->voice_session_notify_abort(network_id, controller_id, 0, CTRLM_VOICE_SESSION_ABORT_REASON_BUSY);
+            return(VOICE_SESSION_RESPONSE_BUSY);
+        }
+    }
+
     #ifdef CTRLM_LOCAL_MIC
     bool is_nsm = ((device_type == CTRLM_VOICE_DEVICE_MICROPHONE) && (network_id == CTRLM_MAIN_NETWORK_ID_DSP));
     #else
@@ -1404,6 +1416,7 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
     session->audio_sent_samples        = 0;
     session->packets_processed         = 0;
     session->packets_lost              = 0;
+    session->requested_more_audio      = false;
     if(stream_params == NULL) {
         session->has_stream_params  = false;
     } else {
@@ -1482,6 +1495,35 @@ bool ctrlm_voice_t::voice_session_term(std::string &session_id) {
              LOG_WARN("%s: session id <%s> src <%s> dst <%s> not active\n", __FUNCTION__, session_id.c_str(), ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
              return(false);
           }
+      }
+   }
+   LOG_WARN("%s: session id <%s> not found\n", __FUNCTION__, session_id.c_str());
+   for(uint32_t group = VOICE_SESSION_GROUP_DEFAULT; group < VOICE_SESSION_GROUP_QTY; group++) {
+      ctrlm_voice_session_t *session = &this->voice_session[group];
+      LOG_WARN("%s: session id <%s> src <%s> dst <%s>\n", __FUNCTION__, session->ipc_common_data.session_id_server.c_str(), ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
+   }
+   return(false);
+}
+
+bool ctrlm_voice_t::voice_session_audio_stream_start(std::string &session_id) {
+   for(uint32_t group = VOICE_SESSION_GROUP_DEFAULT; group < VOICE_SESSION_GROUP_QTY; group++) {
+      ctrlm_voice_session_t *session = &this->voice_session[group];
+
+      if(CTRLM_VOICE_STATE_SRC_INVALID == session->state_src) {
+          LOG_ERROR("%s: Voice is not ready\n", __FUNCTION__);
+          return(false);
+      }
+
+      if(session->ipc_common_data.session_id_server == session_id) {
+         if(session->state_src == CTRLM_VOICE_STATE_SRC_STREAMING) {
+            LOG_WARN("%s: session id <%s> src <%s> dst <%s> already streaming audio\n", __FUNCTION__, session_id.c_str(), ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
+            return(false);
+         }
+         // Start another audio stream in the current speech router session
+         LOG_INFO("%s: session id <%s> device <%s> src <%s> dst <%s>\n", __FUNCTION__, session_id.c_str(), ctrlm_voice_device_str(session->voice_device), ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
+         xrsr_session_audio_stream_start(voice_device_to_xrsr(session->voice_device));
+         session->requested_more_audio = true;
+         return(true);
       }
    }
    LOG_WARN("%s: session id <%s> not found\n", __FUNCTION__, session_id.c_str());
@@ -1751,7 +1793,7 @@ void ctrlm_voice_t::voice_session_end(ctrlm_network_id_t network_id, ctrlm_contr
    ctrlm_voice_session_t *session = voice_session_from_controller(network_id, controller_id);
 
    if(session == NULL) {
-      LOG_ERROR("%s: session not found\n");
+      LOG_ERROR("%s: session not found\n", __FUNCTION__);
       return;
    }
    this->voice_session_end(session, reason, timestamp, stats);

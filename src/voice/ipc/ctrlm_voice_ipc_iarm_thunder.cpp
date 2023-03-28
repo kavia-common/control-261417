@@ -141,6 +141,13 @@ bool ctrlm_voice_ipc_iarm_thunder_t::register_ipc() const {
         ret = false;
     }
 
+    LOG_INFO("%s: Registering for %s IARM call\n", __FUNCTION__, CTRLM_VOICE_IARM_CALL_SESSION_AUDIO_STREAM_START);
+    rc = IARM_Bus_RegisterCall(CTRLM_VOICE_IARM_CALL_SESSION_AUDIO_STREAM_START, &ctrlm_voice_ipc_iarm_thunder_t::voice_session_audio_stream_start);
+    if(rc != IARM_RESULT_SUCCESS) {
+        LOG_ERROR("%s: Failed to register %d\n", __FUNCTION__, rc);
+        ret = false;
+    }
+
     return(ret);
 }
 
@@ -619,6 +626,7 @@ IARM_Result_t ctrlm_voice_ipc_iarm_thunder_t::voice_session_request(void *data) 
                 result = false;
             } else if(!json_is_object(obj)) {
                 LOG_ERROR("%s: json object not found", __FUNCTION__);
+                json_decref(obj);
                 result = false;
             } else {
                 ctrlm_voice_ipc_request_config_t request_config;
@@ -675,6 +683,7 @@ IARM_Result_t ctrlm_voice_ipc_iarm_thunder_t::voice_session_request(void *data) 
                         result = false;
                     }
                 }
+                json_decref(obj);
             }
         } else {
             LOG_ERROR("%s: Voice Object is NULL!\n", __FUNCTION__);
@@ -706,12 +715,53 @@ IARM_Result_t ctrlm_voice_ipc_iarm_thunder_t::voice_session_terminate(void *data
                 result = false;
             } else if(!json_is_object(obj)) {
                 LOG_ERROR("%s: json object not found", __FUNCTION__);
+                json_decref(obj);
                 result = false;
             } else {
                 json_t *obj_session_id = json_object_get(obj, "sessionId");
                 std::string str_session_id = std::string(json_string_value(obj_session_id));
 
                 result = voice_obj->voice_session_term(str_session_id);
+                json_decref(obj);
+            }
+        } else {
+            LOG_ERROR("%s: Voice Object is NULL!\n", __FUNCTION__);
+            result = false;
+        }
+        json_result_bool(result, call_data->result, sizeof(call_data->result));
+    }
+
+    return(ret);
+}
+
+IARM_Result_t ctrlm_voice_ipc_iarm_thunder_t::voice_session_audio_stream_start(void *data) {
+    IARM_Result_t ret = IARM_RESULT_SUCCESS;
+    bool result       = true;
+    ctrlm_voice_iarm_call_json_t *call_data = (ctrlm_voice_iarm_call_json_t *)data;
+
+    if(call_data == NULL || CTRLM_VOICE_IARM_BUS_API_REVISION != call_data->api_revision) {
+        result = false;
+        ret = IARM_RESULT_INVALID_PARAM;
+    } else {
+        ctrlm_voice_t *voice_obj = ctrlm_get_voice_obj();
+        if(voice_obj) {
+            LOG_INFO("%s: payload = <%s>\n", __FUNCTION__, call_data->payload);
+
+            json_error_t error;
+            json_t *obj = json_loads((const char *)call_data->payload, JSON_REJECT_DUPLICATES, &error);
+            if(obj == NULL) {
+                LOG_ERROR("%s: invalid json", __FUNCTION__);
+                result = false;
+            } else if(!json_is_object(obj)) {
+                LOG_ERROR("%s: json object not found", __FUNCTION__);
+                json_decref(obj);
+                result = false;
+            } else {
+                json_t *obj_session_id = json_object_get(obj, "sessionId");
+                std::string str_session_id = std::string(json_string_value(obj_session_id));
+
+                result = voice_obj->voice_session_audio_stream_start(str_session_id);
+                json_decref(obj);
             }
         } else {
             LOG_ERROR("%s: Voice Object is NULL!\n", __FUNCTION__);
