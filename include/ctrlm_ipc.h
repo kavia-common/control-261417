@@ -417,7 +417,8 @@ typedef enum {
 typedef enum {
    CTRLM_FMR_DISABLE = 0,
    CTRLM_FMR_LEVEL_MID = 1,
-   CTRLM_FMR_LEVEL_HIGH = 2
+   CTRLM_FMR_LEVEL_HIGH = 2,
+   CTRLM_FMR_LEVEL_INVALID = 3
 } ctrlm_fmr_alarm_level_t;
 
 /// @brief audio capture container settings
@@ -755,7 +756,6 @@ typedef struct {
 typedef struct {
    unsigned char            api_revision;                      ///< Revision of this API
    ctrlm_network_id_t       network_id;                        ///< IN - Identifier of network
-   ctrlm_controller_id_t    controller_id;                     ///< IN - Identifier of the controller
    ctrlm_fmr_alarm_level_t  level;                             ///< IN - volume of the alarm
    unsigned int             duration;                          ///< IN - duration
    ctrlm_iarm_call_result_t result;                            ///< OUT - return code of the operation

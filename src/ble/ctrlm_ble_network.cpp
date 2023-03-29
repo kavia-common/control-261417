@@ -724,6 +724,22 @@ void ctrlm_obj_network_ble_t::req_process_ir_clear_codes(void *data, int size) {
    }
 }
 
+
+ctrlm_controller_id_t ctrlm_obj_network_ble_t::get_last_used_controller(void) {
+   THREAD_ID_VALIDATE();
+   ctrlm_controller_id_t controller_id = CTRLM_HAL_CONTROLLER_ID_INVALID;
+   time_t time_last_used = 0, time_controller = 0;
+
+   for (auto const &controller : controllers_) {
+      time_controller = controller.second->last_key_time_get();
+      if(controller.second->getConnected() && time_controller >= time_last_used) {
+         time_last_used = time_controller;
+         controller_id  = controller.first;
+      }
+   }
+   return(controller_id);
+}
+
 void ctrlm_obj_network_ble_t::req_process_find_my_remote(void *data, int size) {
    LOG_DEBUG("%s: Enter...\n", __PRETTY_FUNCTION__);
    THREAD_ID_VALIDATE();
@@ -737,11 +753,11 @@ void ctrlm_obj_network_ble_t::req_process_find_my_remote(void *data, int size) {
    if (!ready_) {
       LOG_FATAL("%s: Network is not ready!\n", __PRETTY_FUNCTION__);
    } else {
-      ctrlm_controller_id_t controller_id = dqm->params->controller_id;
+      ctrlm_controller_id_t controller_id = get_last_used_controller();
 
-      if (!controller_exists(controller_id)) {
-         LOG_ERROR("%s: Controller doesn't exist!\n", __PRETTY_FUNCTION__);
-         dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
+      if (CTRLM_HAL_CONTROLLER_ID_INVALID == controller_id) {
+         LOG_ERROR("%s: no connected controllers to find!!\n", __PRETTY_FUNCTION__);
+         dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR;
       } else {
          ctrlm_hal_ble_FindMe_params_t params;
          params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
@@ -2128,19 +2144,6 @@ ctrlm_controller_id_t ctrlm_obj_network_ble_t::controller_id_assign() {
    }
    LOG_ERROR("%s: Unable to assign a controller id!\n", __FUNCTION__);
    return(0);
-}
-
-ctrlm_controller_id_t ctrlm_obj_network_ble_t::controller_id_get_least_recently_used(void) {
-   ctrlm_controller_id_t lru = CTRLM_HAL_CONTROLLER_ID_INVALID;
-   time_t lru_time = time(NULL);
-
-   for(std::map<ctrlm_controller_id_t, ctrlm_obj_controller_ble_t *>::iterator it = controllers_.begin(); it != controllers_.end(); it++) {
-     if(it->second->last_key_time_get() < lru_time) {
-        lru      = it->first;
-        lru_time = it->second->last_key_time_get();
-     }
-   }
-   return lru;
 }
 
 void ctrlm_obj_network_ble_t::controllers_load() {

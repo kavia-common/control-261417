@@ -229,7 +229,7 @@ private:
    void                                      controller_remove(ctrlm_controller_id_t controller_id);
    ctrlm_controller_id_t                     controller_add(ctrlm_hal_ble_rcu_data_t &rcu_data);
    ctrlm_controller_id_t                     controller_id_assign(void);
-   ctrlm_controller_id_t                     controller_id_get_least_recently_used(void);
+   ctrlm_controller_id_t                     get_last_used_controller(void);
 
    gboolean                                  load_config(json_t *json_obj_net);
 
