@@ -1599,7 +1599,6 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   LOG_INFO("%s: Controller <%s> notified last wakeup key = %u (%s key)\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), 
                         dqm->rcu_data.last_wakeup_key, ctrlm_ble_key_code_str(dqm->rcu_data.last_wakeup_key, false));
                   controller->setLastWakeupKey(dqm->rcu_data.last_wakeup_key);
-                  report_status = false;
                   print_status = false;
                   break;
                case CTRLM_HAL_BLE_PROPERTY_WAKEUP_CONFIG:
