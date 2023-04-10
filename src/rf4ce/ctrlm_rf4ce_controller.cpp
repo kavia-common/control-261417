@@ -2241,7 +2241,7 @@ guchar ctrlm_obj_controller_rf4ce_t::property_write_reboot_stats(guchar *data, g
 
    // Store the data on the controller object
    if(data[0] == CONTROLLER_REBOOT_POWER_ON) {
-       LOG_INFO("%s: Reset Reason - Power-on reset and brownout detection\n", __FUNCTION__);
+       XLOGD_TELEMETRY("%s: Reset Reason - Power-on reset and brownout detection\n", __FUNCTION__);
        reboot_reason = CTRLM_VOICE_RESET_TYPE_POWER_ON;
    } else if(data[0] == CONTROLLER_REBOOT_EXTERNAL) {
        LOG_INFO("%s: Reset Reason - External reset\n", __FUNCTION__);
@@ -2258,7 +2258,7 @@ guchar ctrlm_obj_controller_rf4ce_t::property_write_reboot_stats(guchar *data, g
    } else if(data[0] == CONTROLLER_REBOOT_OTHER) {
        LOG_INFO("%s: Reset Reason - Other reset\n", __FUNCTION__);
    } else if(data[0] == CONTROLLER_REBOOT_ASSERT_NUMBER) {
-       LOG_INFO("%s: Reset Reason - Assert Number reset <%u>\n", __FUNCTION__, reboot_assert_number_);
+       XLOGD_TELEMETRY("%s: Reset Reason - Assert Number reset <%u>\n", __FUNCTION__, reboot_assert_number_);
    } else {
        LOG_INFO("%s: Reset Reason - UNKNOWN (%u)\n", __FUNCTION__, data[0]);
    }

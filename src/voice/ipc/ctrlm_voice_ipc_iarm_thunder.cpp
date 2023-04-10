@@ -156,7 +156,7 @@ bool ctrlm_voice_ipc_iarm_thunder_t::session_begin(const ctrlm_voice_ipc_event_s
     rc |= json_object_set_new_nocheck(event_data, JSON_KEYWORD_VERIFICATION, (session_begin.keyword_verification ? json_true() : json_false()));
 
     if(0 != rc) {
-        LOG_ERROR("%s: Error creating JSON payload\n", __FUNCTION__);
+        XLOGD_TELEMETRY("%s: Error creating JSON payload\n", __FUNCTION__);
         JSON_DEREFERENCE(event_data);
     } else {
         char *json_str = json_dumps(event_data, JSON_ENCODE_FLAGS);

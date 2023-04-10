@@ -480,7 +480,7 @@ void ctrlm_obj_network_ble_t::req_process_voice_session_begin(void *data, int si
             voice_status = VOICE_SESSION_RESPONSE_AVAILABLE;
          }
          if (VOICE_SESSION_RESPONSE_AVAILABLE != voice_status) {
-            LOG_ERROR("%s: Failed opening voice session in ctrlm_voice_t, error = <%d>\n", __FUNCTION__, voice_status);
+            XLOGD_TELEMETRY("%s: Failed opening voice session in ctrlm_voice_t, error = <%d>\n", __FUNCTION__, voice_status);
          } else {
             bool success = false;
             ctrlm_hal_ble_StartAudioStream_params_t start_params;
@@ -504,7 +504,7 @@ void ctrlm_obj_network_ble_t::req_process_voice_session_begin(void *data, int si
                }
             }
             if (false == success) {
-               LOG_ERROR("%s: Failed to start voice streaming, ending voice session...\n", __FUNCTION__);
+               XLOGD_TELEMETRY("%s: Failed to start voice streaming, ending voice session...\n", __FUNCTION__);
                ctrlm_get_voice_obj()->voice_session_end(network_id_get(), controller_id, CTRLM_VOICE_SESSION_END_REASON_OTHER_ERROR);
 
                ctrlm_hal_ble_StopAudioStream_params_t stop_params;
@@ -1142,7 +1142,7 @@ void ctrlm_obj_network_ble_t::req_process_check_for_stale_remote(void *data, int
                // state, while the user is attempting to actually use the remote.  This results in the remote sending IR.  Without
                // checking for the last keypress being IR, there would be many false positives reported such as when the batteries die, 
                // remote taken out of BLE range, or the user simply not using the remote for a while.
-               LOG_WARN("%s: Last keypress is from an IR remote, while a BLE remote is paired but NOT connected.  Stale remote suspected: <%s>\n", __FUNCTION__, controller.second->ieee_address_get().to_string().c_str());
+               XLOGD_TELEMETRY("%s: Last keypress is from an IR remote, while a BLE remote is paired but NOT connected.  Stale remote suspected: <%s>\n", __FUNCTION__, controller.second->ieee_address_get().to_string().c_str());
             }
          }
       }
@@ -1775,7 +1775,7 @@ void ctrlm_obj_network_ble_t::ind_process_paired(void *data, int size) {
       if (CTRLM_HAL_RESULT_SUCCESS == hal_api_get_devices_(hal_devices)) {
          for(auto it = controllers_.cbegin(); it != controllers_.cend(); ) {
             if (hal_devices.end() == std::find(hal_devices.begin(), hal_devices.end(), it->second->ieee_address_get().get_value()) ) {
-               LOG_INFO("%s: Controller (ID = %u), MAC Address: <%s> not paired according to HAL, so removing...\n", __FUNCTION__, it->first, it->second->ieee_address_get().to_string().c_str());
+               XLOGD_TELEMETRY("%s: Controller (ID = %u), MAC Address: <%s> not paired according to HAL, so removing...\n", __FUNCTION__, it->first, it->second->ieee_address_get().to_string().c_str());
                //remote stored in network database is not a paired remote as reported by the HAL, so remove it.
                controller_remove(it->first);
                it = controllers_.erase(it);
@@ -1813,7 +1813,7 @@ void ctrlm_obj_network_ble_t::ind_process_unpaired(void *data, int size) {
 
    ctrlm_controller_id_t id;
    if (true == getControllerId(dqm->ieee_address, &id)) {
-      LOG_INFO("%s, Removing controller with ieee_address = %s\n", __PRETTY_FUNCTION__, controllers_[id]->ieee_address_get().to_string().c_str());
+       XLOGD_TELEMETRY("%s, Removing controller with ieee_address = %s\n", __PRETTY_FUNCTION__, controllers_[id]->ieee_address_get().to_string().c_str());
       // This indication comes after the CTRLM_HAL_BLE_PROPERTY_UNPAIR_REASON notification, so we don't want to overwrite the reason.
       // However, this creates the possibility of the reason being from the previous unpair event and not this one.
       last_rcu_unpair_metrics_.write_rcu_unpair_event(controllers_[id]->ieee_address_get().get_value());
@@ -1864,7 +1864,7 @@ void ctrlm_obj_network_ble_t::ind_process_keypress(void *data, int size) {
    if (true == getControllerId(dqm->ieee_address, &controller_id)) {
       ctrlm_obj_controller_ble_t *controller = controllers_[controller_id];
 
-      LOG_INFO("%s: %s - MAC Address <%s>, code = <%d> (%s key), status = <%s>\n", __FUNCTION__, controller->controller_type_str_get().c_str(), 
+      XLOGD_TELEMETRY("%s: %s - MAC Address <%s>, code = <%d> (%s key), status = <%s>\n", __FUNCTION__, controller->controller_type_str_get().c_str(), 
          controller->ieee_address_get().to_string().c_str(), mask_key_codes_get() ? -1 : dqm->event.code, ctrlm_ble_key_code_str(dqm->event.code, mask_key_codes_get()), ctrlm_key_status_str(key_status));
 
       ctrlm_hal_ble_FwUpgradeCancel_params_t params;
@@ -2199,7 +2199,7 @@ void ctrlm_obj_network_ble_t::printStatus() {
       it->second->print_status();
    }
    LOG_INFO("%s: BLE Network Status:    <%s>\n", __FUNCTION__, ctrlm_ble_utils_RcuStateToString(state_));
-   LOG_INFO("%s: IR Programming Status: <%s>\n", __FUNCTION__, ctrlm_ir_state_str(ir_state_));
+   XLOGD_TELEMETRY("%s: IR Programming Status: <%s>\n", __FUNCTION__, ctrlm_ir_state_str(ir_state_));
    LOG_WARN("%s: <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n", __FUNCTION__);
 }
 

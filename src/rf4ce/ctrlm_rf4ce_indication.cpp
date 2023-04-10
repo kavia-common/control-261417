@@ -298,7 +298,7 @@ ctrlm_hal_result_t ctrlm_hal_rf4ce_ind_data(ctrlm_network_id_t network_id, ctrlm
    }
    // Check for Network Payload
    if(params.length == 0) {
-      LOG_WARN("%s: Packet with NWK Payload length 0 (Profile ID 0x%02X)!\n", __FUNCTION__, params.profile_id);
+      XLOGD_TELEMETRY("%s: Packet with NWK Payload length 0 (Profile ID 0x%02X)!\n", __FUNCTION__, params.profile_id);
       return(CTRLM_HAL_RESULT_ERROR);
    } else if(params.length > CTRLM_RF4CE_MAX_PAYLOAD_LEN) {
       LOG_WARN("%s: Packet with NWK Payload length greater than max! (Profile ID 0x%02X, Length %d)\n", __FUNCTION__, params.profile_id, params.length);

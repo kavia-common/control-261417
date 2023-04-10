@@ -804,12 +804,16 @@ void ctrlm_obj_network_rf4ce_t::hal_init_complete() {
    LOG_INFO("%s: -----------------------\n", __FUNCTION__);
 
    if(result != CTRLM_HAL_RESULT_SUCCESS || list == NULL) {
-      LOG_ERROR("%s: Unable to get controller list!\n", __FUNCTION__);
+      XLOGD_TELEMETRY("%s: Unable to get controller list!\n", __FUNCTION__);
    } else {
       unsigned long index;
-      LOG_INFO("%s: %lu Paired Controllers\n", __FUNCTION__, list->quantity);
-      for(index = 0; index < list->quantity; index++) {
-         LOG_INFO("%s: %u 0x%016llX\n", __FUNCTION__, list->controller_ids[index], list->ieee_addresses[index]);
+      if(list->quantity == 0){
+         XLOGD_TELEMETRY("%s: %lu Paired Controllers\n", __FUNCTION__, list->quantity);
+      } else {
+         LOG_INFO("%s: %lu Paired Controllers\n", __FUNCTION__, list->quantity);
+         for(index = 0; index < list->quantity; index++) {
+             LOG_INFO("%s: %u 0x%016llX\n", __FUNCTION__, list->controller_ids[index], list->ieee_addresses[index]);
+         }
       }
 
       // Delete controllers that are not found in the pairing table
@@ -2491,7 +2495,7 @@ gboolean ctrlm_obj_network_rf4ce_t::target_irdb_status_read_from_db() {
    ctrlm_db_target_irdb_status_read((guchar **)&data, &length);
 
    if(length != CTRLM_RF4CE_RIB_ATTR_LEN_TARGET_IRDB_STATUS) {
-      LOG_WARN("%s: Length of DB entry invalid, either doesn't exist or is corrupt\n", __FUNCTION__);
+      XLOGD_TELEMETRY("%s: Length of DB entry invalid, either doesn't exist or is corrupt\n", __FUNCTION__);
       return(false);
    }
    //Write to the cached database
@@ -3369,7 +3373,7 @@ void ctrlm_obj_network_rf4ce_t::process_xconf() {
    if(CTRLM_TR181_RESULT_SUCCESS != ctrlm_tr181_bool_get(CTRLM_RF4CE_TR181_RF4CE_VOICE_ENCRYPTION, &b_value)) {
       LOG_INFO("%s: TR181 RF4CE Voice Encryption not present\n", __FUNCTION__);
    } else {
-      LOG_INFO("%s: TR181 RF4CE Voice Encryption set to %s\n", __FUNCTION__, (b_value ? "TRUE" : "FALSE"));
+      XLOGD_TELEMETRY("%s: TR181 RF4CE Voice Encryption set to %s\n", __FUNCTION__, (b_value ? "TRUE" : "FALSE"));
       voice_command_encryption_ = (b_value ? VOICE_COMMAND_ENCRYPTION_ENABLED : VOICE_COMMAND_ENCRYPTION_DISABLED);
    }
 
@@ -3864,7 +3868,7 @@ void ctrlm_obj_network_rf4ce_t::cfm_voice_session_rsp(void *data, int size) {
            voltage_unloaded = VOLTAGE_CALC(battery_status.get_voltage_unloaded());
        }
        unsigned long session_id = ctrlm_get_voice_obj()->voice_session_id_get();
-       LOG_ERROR("%s: result <%s> session response transmission failure\n", __FUNCTION__, ctrlm_hal_rf4ce_result_str(dqm->result));
+       XLOGD_TELEMETRY("%s: result <%s> session response transmission failure\n", __FUNCTION__, ctrlm_hal_rf4ce_result_str(dqm->result));
        LOG_ERROR("%s: packet recv to data_req <%ums>, packet recv to now <%lldms>, retries <%u> load avg <%5.2f, %5.2f, %5.2f> type <%s> voltage <%4.2f, %4.2f> uptime <%lu> session id <%u>\n", __FUNCTION__, rsp_time, ctrlm_timestamp_subtract_ms(voice_session_rsp_params_.timestamp_hal, now), voice_session_rsp_params_.retries, loadavg[0], loadavg[1], loadavg[2], ctrlm_rf4ce_controller_type_str(controller_type_get(controller_id)), voltage_loaded, voltage_unloaded, s_info.uptime, session_id);
        b_result = false;
    }

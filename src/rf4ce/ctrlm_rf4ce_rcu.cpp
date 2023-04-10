@@ -109,7 +109,7 @@ void ctrlm_obj_network_rf4ce_t::ind_process_data_rcu(ctrlm_main_queue_msg_rf4ce_
    }
 
    if(!controller_exists(dqm->controller_id)) {
-      LOG_ERROR("%s: Invalid controller id %u\n", __FUNCTION__, dqm->controller_id);
+      XLOGD_TELEMETRY("%s: Invalid controller id %u\n", __FUNCTION__, dqm->controller_id);
       return;
    }
 

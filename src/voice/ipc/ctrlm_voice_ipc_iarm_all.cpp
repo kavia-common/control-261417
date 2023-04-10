@@ -130,7 +130,7 @@ bool ctrlm_voice_ipc_iarm_all_t::session_statistics(const ctrlm_voice_ipc_event_
 
     if(session_stats.reboot.available) {
        const ctrlm_voice_stats_reboot_t *reboot = &session_stats.reboot;
-       LOG_ERROR("%s: voice session reboot <%s> battery <%.2f V (%u %%)>\n", __FUNCTION__, ctrlm_voice_reset_type_str(reboot->reset_type), (((float)reboot->voltage) * 4.0 / 255), reboot->battery_percentage);
+       XLOGD_TELEMETRY("%s: voice session reboot <%s> battery <%.2f V (%u %%)>\n", __FUNCTION__, ctrlm_voice_reset_type_str(reboot->reset_type), (((float)reboot->voltage) * 4.0 / 255), reboot->battery_percentage);
     }
     if(session_stats.session.available) {
        const ctrlm_voice_stats_session_t *session = &session_stats.session;

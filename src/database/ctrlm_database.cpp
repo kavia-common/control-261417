@@ -300,7 +300,7 @@ gboolean ctrlm_db_init(const char *db_path) {
 
    // Verify the integrity of the database
    if(!ctrlm_db_verify_integrity()) {
-      LOG_ERROR("%s: Database is corrupt. Try to recover...\n", __FUNCTION__);
+      XLOGD_TELEMETRY("%s: Database is corrupt. Try to recover...\n", __FUNCTION__);
       if (ctrlm_db_vacuum() && ctrlm_db_verify_integrity()) {
          LOG_ERROR("%s: Database recovery succeeded....\n", __FUNCTION__);
       } else {
@@ -565,7 +565,7 @@ bool ctrlm_db_table_exists(const char *table) {
 
       rc = sqlite3_prepare(g_ctrlm_db.handle, sql.str().c_str(), -1, &p_stmt, 0);
       if(rc != SQLITE_OK){
-         LOG_ERROR("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.str().c_str(), rc, ctrlm_db_errmsg(rc));
+         XLOGD_TELEMETRY("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.str().c_str(), rc, ctrlm_db_errmsg(rc));
       } else {
          ret = true;
          rc = sqlite3_finalize(p_stmt);
@@ -739,7 +739,7 @@ bool ctrlm_db_key_exists(const char *table, const char *key) {
 
    rc = sqlite3_prepare(g_ctrlm_db.handle, sql.str().c_str(), -1, &p_stmt, 0);
    if(rc != SQLITE_OK){
-      LOG_ERROR("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.str().c_str(), rc, ctrlm_db_errmsg(rc));
+      XLOGD_TELEMETRY("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.str().c_str(), rc, ctrlm_db_errmsg(rc));
       return(false);
    }
 
@@ -911,7 +911,7 @@ int ctrlm_db_insert_or_update(const char *table, const char *key, const int *val
 
    rc = sqlite3_prepare(g_ctrlm_db.handle, sql.str().c_str(), -1, &p_stmt, 0);
    if(rc != SQLITE_OK){
-      LOG_ERROR("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.str().c_str(), rc, ctrlm_db_errmsg(rc));
+      XLOGD_TELEMETRY("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.str().c_str(), rc, ctrlm_db_errmsg(rc));
       return(-1);
    }
 
@@ -1097,14 +1097,14 @@ int ctrlm_db_select_keys(const char *table, vector<char *> *keys_str, vector<ctr
    sqlite3_stmt *p_stmt = NULL;
    int rc =  sqlite3_prepare_v2(g_ctrlm_db.handle, sql.c_str(), sql.length(), &p_stmt, NULL);
    if(rc != SQLITE_OK) {
-      LOG_ERROR("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.c_str(), rc, ctrlm_db_errmsg(rc));
+      XLOGD_TELEMETRY("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.c_str(), rc, ctrlm_db_errmsg(rc));
       return(-1);
    }
 
    do {
       rc = sqlite3_step(p_stmt);
       if(rc != SQLITE_ROW && rc != SQLITE_DONE) {
-         LOG_ERROR("%s: SQL step error: rc <%d> <%s>\n", __FUNCTION__, rc, ctrlm_db_errmsg(rc));
+         XLOGD_TELEMETRY("%s: SQL step error: rc <%d> <%s>\n", __FUNCTION__, rc, ctrlm_db_errmsg(rc));
          sqlite3_finalize(p_stmt);
          return(-1);
       }
@@ -1163,14 +1163,14 @@ int ctrlm_db_select(const char *table, const char *key, int *value_int, sqlite_u
    sqlite3_stmt *p_stmt = NULL;
    int rc =  sqlite3_prepare_v2(g_ctrlm_db.handle, sql.c_str(), sql.length(), &p_stmt, NULL);
    if(rc != SQLITE_OK) {
-      LOG_ERROR("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.c_str(), rc, ctrlm_db_errmsg(rc));
+      XLOGD_TELEMETRY("%s: Unable to prepare sql statement <%s> rc <%d> <%s>!\n", __FUNCTION__, sql.c_str(), rc, ctrlm_db_errmsg(rc));
       return(retval);
    }
 
    rc = sqlite3_step(p_stmt);
    if(rc != SQLITE_ROW) {
       if(rc != SQLITE_DONE) {  // log an error if the return code is not DONE
-         LOG_ERROR("%s: SQL step error: <%s> rc <%d> <%s>\n", __FUNCTION__, sql.c_str(), rc, ctrlm_db_errmsg(rc));
+         XLOGD_TELEMETRY("%s: SQL step error: <%s> rc <%d> <%s>\n", __FUNCTION__, sql.c_str(), rc, ctrlm_db_errmsg(rc));
       }
       sqlite3_finalize(p_stmt);
       return(retval);
@@ -1608,7 +1608,7 @@ bool ctrlm_db_verify_integrity() {
    // Execute pragma integrity_check
    int rc = sqlite3_exec(g_ctrlm_db.handle, "PRAGMA integrity_check;", ctrlm_db_integrity_check_result, &db_error, &err_msg);
    if(rc != SQLITE_OK || db_error) {
-      LOG_ERROR("%s: integrity_check failed %s\n", __FUNCTION__, (err_msg ? err_msg : ""));
+      XLOGD_TELEMETRY("%s: integrity_check failed %s\n", __FUNCTION__, (err_msg ? err_msg : ""));
       if(err_msg) {
          sqlite3_free(err_msg);
       }

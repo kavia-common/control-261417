@@ -192,10 +192,10 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
         if(url->rfind("http", 0) == 0) {
             if(url->rfind("https", 0) != 0) {
                 if(this->secure_url_required) {
-                    LOG_WARN("%s: deny insecure url <%s>\n", __FUNCTION__, url->c_str());
+                    XLOGD_TELEMETRY("%s: deny insecure url <%s>\n", __FUNCTION__, url->c_str());
                     continue;
                 } else {
-                    LOG_WARN("%s: accept insecure url <%s>\n", __FUNCTION__, url->c_str());
+                    XLOGD_TELEMETRY("%s: accept insecure url <%s>\n", __FUNCTION__, url->c_str());
                 }
             }
 
@@ -231,10 +231,10 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
         } else if(url->rfind("vrng", 0) == 0) {
             if(url->rfind("vrngs", 0) != 0) {
                 if(this->secure_url_required) {
-                    LOG_WARN("%s: deny insecure url <%s>\n", __FUNCTION__, url->c_str());
+                    XLOGD_TELEMETRY("%s: deny insecure url <%s>\n", __FUNCTION__, url->c_str());
                     continue;
                 } else {
-                    LOG_WARN("%s: accept insecure url <%s>\n", __FUNCTION__, url->c_str());
+                    XLOGD_TELEMETRY("%s: accept insecure url <%s>\n", __FUNCTION__, url->c_str());
                 }
             }
             xrsr_handlers_t    handlers_xrsr = {0};
@@ -265,10 +265,10 @@ void ctrlm_voice_generic_t::voice_sdk_update_routes() {
         } else if(url->rfind("aows", 0) == 0) { // Audio only with no server protocol layer over websocket
             if(url->rfind("aowss", 0) != 0) {
                 if(this->secure_url_required) {
-                    LOG_WARN("%s: deny insecure url <%s>\n", __FUNCTION__, url->c_str());
+                    XLOGD_TELEMETRY("%s: deny insecure url <%s>\n", __FUNCTION__, url->c_str());
                     continue;
                 } else {
-                    LOG_WARN("%s: accept insecure url <%s>\n", __FUNCTION__, url->c_str());
+                    XLOGD_TELEMETRY("%s: accept insecure url <%s>\n", __FUNCTION__, url->c_str());
                 }
             }
             xrsr_handlers_t    handlers_xrsr = {0};
@@ -410,7 +410,7 @@ void ctrlm_voice_generic_t::url_hostname_verify(std::string *url) {
     }
 
     if(!verified) {
-        LOG_WARN("%s: server hostname match failed <%s>\n", __FUNCTION__, url->c_str());
+        XLOGD_TELEMETRY("%s: server hostname match failed <%s>\n", __FUNCTION__, url->c_str());
         LOG_INFO("%s: hostname <%s>\n", __FUNCTION__, hostname.c_str());
         for(std::vector<std::string>::iterator it = this->prefs.server_hosts.begin(); it != this->prefs.server_hosts.end(); it++) {
             LOG_INFO("%s: regex <%s>\n", __FUNCTION__, it->c_str());

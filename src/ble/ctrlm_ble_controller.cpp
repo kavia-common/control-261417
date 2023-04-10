@@ -453,7 +453,7 @@ void ctrlm_obj_controller_ble_t::ota_failure_type_z_cnt_set(uint8_t ota_failures
    ctrlm_obj_controller_t::ota_failure_type_z_cnt_set(ota_failures);
    bool is_type_z_after = is_controller_type_z();
    if (is_type_z_before != is_type_z_after) {
-      LOG_WARN("%s: Controller %s <%s> switched from %s to %s\n",__FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str(), is_type_z_before ? "TYPE Z" : "NOT TYPE Z", is_type_z_after ? "TYPE Z" : "NOT TYPE Z");
+      XLOGD_TELEMETRY("%s: Controller %s <%s> switched from %s to %s\n",__FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str(), is_type_z_before ? "TYPE Z" : "NOT TYPE Z", is_type_z_after ? "TYPE Z" : "NOT TYPE Z");
    }
    ctrlm_db_ble_write_ota_failure_type_z_count(network_id_get(), controller_id_get(), ota_failure_type_z_cnt_get());
    LOG_INFO("%s: Controller %s <%s> OTA type Z failure count updated to %d.... is %s\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str(), ota_failure_type_z_cnt_get(), is_controller_type_z() ? "TYPE Z" : "NOT TYPE Z");

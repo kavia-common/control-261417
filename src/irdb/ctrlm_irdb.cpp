@@ -236,7 +236,7 @@ void ctrlm_irdb_t::on_thunder_ready() {
                 LOG_WARN("%s: CEC failed to enable\n", __FUNCTION__);
             }
         } else {
-            LOG_ERROR("%s: failed to activate CEC Plugin\n", __FUNCTION__);
+            XLOGD_TELEMETRY("%s: failed to activate CEC Plugin\n", __FUNCTION__);
         }
     }
     #endif

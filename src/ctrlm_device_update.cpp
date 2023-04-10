@@ -1506,7 +1506,7 @@ gpointer ctrlm_device_update_thread(gpointer param) {
 
             session_info->fd = fopen(file_path_image.c_str(), "r");
             if(session_info->fd == NULL) {
-               LOG_INFO("%s: Unable to open image file <%s>\n", __FUNCTION__, file_path_image.c_str());
+               XLOGD_TELEMETRY("%s: Unable to open image file <%s>\n", __FUNCTION__, file_path_image.c_str());
                break;
             }
 

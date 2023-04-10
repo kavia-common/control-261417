@@ -286,12 +286,12 @@ void ctrlm_print_controller_status(const char *prefix, ctrlm_controller_status_t
       strftime(time_battery_update_str, 20, "%F %T", localtime((time_t *)&status->time_battery_update));
    }
 
-   LOG_INFO("%s: Type <%s> Version Sw <%s> Hw <%s> Irdb <%s> IEEE 0x%016llx\n", prefix, status->type, status->version_software, status->version_hardware, status->version_irdb, status->ieee_address);
+   XLOGD_TELEMETRY("%s: Type <%s> Version Sw <%s> Hw <%s> Irdb Ver <%s> IEEE 0x%016llx\n", prefix, status->type, status->version_software, status->version_hardware, status->version_irdb, status->ieee_address);
    if(!strncmp(status->type, "XR19-10", 7)) {
       LOG_INFO("%s: Version Dsp <%s> Keyword Model <%s>\n", prefix, status->version_dsp, status->version_keyword_model);
    }
    LOG_INFO("%s: Version BuildID <%s>\n", prefix, status->version_build_id);
-   LOG_INFO("%s: Binding <%s> Validation <%s> Security <%s> Time <%s>\n", prefix, ctrlm_rcu_binding_type_str(status->binding_type), ctrlm_rcu_validation_type_str(status->validation_type), ctrlm_rcu_binding_security_type_str(status->security_type), time_binding_str);
+   XLOGD_TELEMETRY("%s: Binding <%s> Validation <%s> Security <%s> Time <%s>\n", prefix, ctrlm_rcu_binding_type_str(status->binding_type), ctrlm_rcu_validation_type_str(status->validation_type), ctrlm_rcu_binding_security_type_str(status->security_type), time_binding_str);
    LOG_INFO("%s: Command Count %lu Last Key Code <%s> Status <%s> Time <%s>\n", prefix, status->command_count, ctrlm_key_code_str(status->last_key_code), ctrlm_key_status_str(status->last_key_status), time_last_key_str);
    LOG_INFO("%s: Link Quality %u\n", prefix, status->link_quality);
    LOG_INFO("%s: Battery Voltage Loaded %4.2f V Unloaded %4.2f V Last updated <%s>\n", prefix, status->battery_voltage_loaded, status->battery_voltage_unloaded, time_battery_update_str);

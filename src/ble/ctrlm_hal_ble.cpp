@@ -532,7 +532,7 @@ static void ctrlm_hal_ble_DBusOnPropertyChangedCB ( GDBusProxy *proxy,
                 pthread_mutex_lock(&g_ctrlm_hal_ble->rcu_metadata_mutex);
                 if (g_ctrlm_hal_ble->rcu_metadata.end() != g_ctrlm_hal_ble->rcu_metadata.find(rcu_status.rcu_data.ieee_address)) {
                     if (g_ctrlm_hal_ble->rcu_metadata[rcu_status.rcu_data.ieee_address].input_device_fd >= 0) {
-                        LOG_INFO ("%s: RCU <0x%llX> RE-CONNECTED, closing key input device so key monitor thread can reopen...\n", __FUNCTION__, rcu_status.rcu_data.ieee_address);
+                        XLOGD_TELEMETRY("%s: RCU <0x%llX> RE-CONNECTED, closing key input device so key monitor thread can reopen...\n", __FUNCTION__, rcu_status.rcu_data.ieee_address);
                         close(g_ctrlm_hal_ble->rcu_metadata[rcu_status.rcu_data.ieee_address].input_device_fd);
                         g_ctrlm_hal_ble->rcu_metadata[rcu_status.rcu_data.ieee_address].input_device_fd = -1;
                     }
@@ -795,7 +795,7 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_StartAudioStream(ctrlm_hal_ble_Start
         GError *error = NULL;
         fd = g_unix_fd_list_get (fd_list, 0, &error);
         if (fd < 0) {
-            LOG_ERROR ("%s, %d: Received invalid voice data file descriptor <-1>, error = <%s>\n", __FUNCTION__, __LINE__, (error == NULL) ? "" : error->message);
+            XLOGD_TELEMETRY("%s, %d: Received invalid voice data file descriptor <-1>, error = <%s>\n", __FUNCTION__, __LINE__, (error == NULL) ? "" : error->message);
             ret = CTRLM_HAL_RESULT_ERROR;
             g_clear_error (&error);
         } else {
@@ -1124,7 +1124,7 @@ static void ctrlm_hal_ble_FwUpgrade_ResultCB(GDBusProxy   *proxy,
     reply = g_dbus_proxy_call_finish (proxy, res, &error);
     if (NULL == reply) {
         // Will return NULL if there's an error reported
-        LOG_ERROR ("%s, %d: RCU firmware upgrade request FAILED!! error = <%s>\n", __FUNCTION__, __LINE__, (error == NULL) ? "" : error->message);
+        XLOGD_TELEMETRY("%s, %d: RCU firmware upgrade request FAILED!! error = <%s>\n", __FUNCTION__, __LINE__, (error == NULL) ? "" : error->message);
         success = false;
     } else {
         LOG_INFO("%s: RCU firmware upgrade request SUCCESSFUL.\n", __FUNCTION__);
@@ -1655,7 +1655,7 @@ static ctrlm_hal_result_t ctrlm_hal_ble_dbusSendMethodCall (GDBusProxy         *
 {
     GError *error = NULL;
     if (NULL == gdbus_proxy) {
-        LOG_ERROR ("%s: NULL == gdbus_proxy\n", __FUNCTION__);
+        LOG_ERROR("%s: NULL == gdbus_proxy\n", __FUNCTION__);
         return CTRLM_HAL_RESULT_ERROR;
     }
     if (true == call_async) {
@@ -1664,7 +1664,7 @@ static ctrlm_hal_result_t ctrlm_hal_ble_dbusSendMethodCall (GDBusProxy         *
         *reply = g_dbus_proxy_call_with_unix_fd_list_sync (gdbus_proxy, apcMethod, params, G_DBUS_CALL_FLAGS_NONE, dbus_call_timeout, in_fds, out_fds, NULL, &error);
         if (NULL == *reply) {
             // g_dbus_proxy_call_sync will return NULL if there's an error reported
-            LOG_ERROR ("%s, %d: DBUS interface <%s> call <%s> failed with error = <%s>\n", __FUNCTION__, __LINE__, g_dbus_proxy_get_interface_name(gdbus_proxy), apcMethod, (error == NULL) ? "" : error->message);
+            XLOGD_TELEMETRY("%s, %d: DBUS call failed on interface <%s> call <%s> error = <%s>\n", __FUNCTION__, __LINE__, g_dbus_proxy_get_interface_name(gdbus_proxy), apcMethod, (error == NULL) ? "" : error->message);
             g_clear_error (&error);
             return CTRLM_HAL_RESULT_ERROR;
         } else {

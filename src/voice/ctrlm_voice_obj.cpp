@@ -783,7 +783,7 @@ bool ctrlm_voice_t::voice_configure(json_t *settings, bool db_write) {
         #ifdef CTRLM_LOCAL_MIC
         if(conf.config_object_get("mic", device_config)) {
             if(device_config.config_value_get("enable", enable)) {
-                LOG_INFO("%s: Voice Control MIC is <%s>\n", __FUNCTION__, enable ? "ENABLED" : "DISABLED");
+                XLOGD_TELEMETRY("%s: Voice Control MIC is <%s>\n", __FUNCTION__, enable ? "ENABLED" : "DISABLED");
                 #ifdef CTRLM_LOCAL_MIC_DISABLE_VIA_PRIVACY
                 bool privacy_enabled = this->voice_is_privacy_enabled();
                 if(enable) {
@@ -1371,7 +1371,7 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
         // request the xraudio session and begin as needed
         hal_input_object = ctrlm_xraudio_hal_input_open(&hal_input_params);
         if(hal_input_object == NULL) {
-            LOG_ERROR("%s: Failed to acquire voice session\n", __FUNCTION__);
+            XLOGD_TELEMETRY("%s: Failed to acquire voice session\n", __FUNCTION__);
             this->voice_session_notify_abort(network_id, controller_id, 0, CTRLM_VOICE_SESSION_ABORT_REASON_BUSY);
             if(create_pipe) {
                 close(fds[PIPE_WRITE]);
@@ -1503,7 +1503,7 @@ void ctrlm_voice_t::voice_session_rsp_confirm(bool result, signed long long rsp_
        return;
    }
    if(!result) {
-       LOG_ERROR("%s: failed to send voice session response\n", __FUNCTION__);
+       XLOGD_TELEMETRY("%s: failed to send voice session response\n", __FUNCTION__);
        this->current_vsr_err_rsp_time   = rsp_time;
        this->current_vsr_err_rsp_window = rsp_window;
        this->current_vsr_err_string     = err_str;
@@ -1758,7 +1758,7 @@ void ctrlm_voice_t::voice_session_end(ctrlm_network_id_t network_id, ctrlm_contr
 }
 
 void ctrlm_voice_t::voice_session_end(ctrlm_voice_session_t *session, ctrlm_voice_session_end_reason_t reason, ctrlm_timestamp_t *timestamp, ctrlm_voice_session_end_stats_t *stats) {
-    LOG_INFO("%s: voice session end < %s >\n", __FUNCTION__, ctrlm_voice_session_end_reason_str(reason));
+    XLOGD_TELEMETRY("%s: voice session end < %s >\n", __FUNCTION__, ctrlm_voice_session_end_reason_str(reason));
     if(session->state_src != CTRLM_VOICE_STATE_SRC_STREAMING) {
         LOG_ERROR("%s: No voice session in progress\n", __FUNCTION__);
         return;
@@ -2281,7 +2281,7 @@ bool ctrlm_voice_t::voice_session_requires_stb_data(ctrlm_voice_device_t device_
 bool ctrlm_voice_t::voice_session_has_stb_data() {
 #if defined(AUTH_RECEIVER_ID) || defined(AUTH_DEVICE_ID)
     if(this->receiver_id == "" && this->device_id == "") {
-        LOG_INFO("%s: No receiver/device id\n", __FUNCTION__);
+        XLOGD_TELEMETRY("%s: No receiver/device id\n", __FUNCTION__);
         return(false);
     }
 #endif
@@ -2429,7 +2429,10 @@ void ctrlm_voice_t::voice_session_begin_callback(ctrlm_voice_session_begin_cb_t 
     } else {
         LOG_INFO("%s: src <%s>\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device));
     }
-
+    if(session->ipc_common_data.session_id_ctrlm == 1) { 
+        XLOGD_TELEMETRY("%s: first voice session", __FUNCTION__);
+    }
+    
     if(session->state_dst != CTRLM_VOICE_STATE_DST_REQUESTED && !(ctrlm_voice_device_is_mic(session->voice_device) && session->state_dst == CTRLM_VOICE_STATE_DST_READY)) {
         LOG_WARN("%s: src <%s> unexpected dst state <%s>\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device), ctrlm_voice_state_dst_str(session->state_dst));
     }
@@ -2620,7 +2623,7 @@ void ctrlm_voice_t::voice_session_end_callback(ctrlm_voice_session_end_cb_t *ses
     int val;
     sem_getvalue(&this->vsr_semaphore, &val);
     if(val > 0) {
-        LOG_ERROR("%s: src <%s> VSR semaphore has invalid value... resetting..\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device));
+        XLOGD_TELEMETRY("%s: src <%s> VSR semaphore has invalid value... resetting..\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device));
         for(int i = 0; i < val; i++) {
             sem_wait(&this->vsr_semaphore);
         }
@@ -2735,7 +2738,7 @@ void ctrlm_voice_t::voice_stream_end_callback(ctrlm_voice_stream_end_cb_t *strea
         LOG_INFO("%s: src <%s> end of stream <%s>\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device), (stats->result) ? "SUCCESS" : "FAILURE");
 
         if(session->packets_processed > 0) {
-            LOG_INFO("%s: src <%s> Packets Lost/Total <%u/%u> %.02f%%\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device), session->packets_lost, session->packets_lost + session->packets_processed, 100.0 * ((double)session->packets_lost / (double)(session->packets_lost + session->packets_processed)));
+            XLOGD_TELEMETRY("%s: src <%s> Packets Lost/Total <%u/%u> %.02f%%\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device), session->packets_lost, session->packets_lost + session->packets_processed, 100.0 * ((double)session->packets_lost / (double)(session->packets_lost + session->packets_processed)));
         }
         if(samples_processed > 0) {
             LOG_INFO("%s: src <%s> Samples Lost/Total <%u/%u> %.02f%% buffered max <%u>\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device), samples_lost, samples_lost + samples_processed, 100.0 * ((double)samples_lost / (double)(samples_lost + samples_processed)), samples_buffered_max);

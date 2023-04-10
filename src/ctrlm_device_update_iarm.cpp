@@ -26,6 +26,7 @@
 #include "ctrlm_rcu.h"
 #include "rf4ce/ctrlm_rf4ce_network.h"
 #include "ctrlm_device_update.h"
+#include <rdkx_logger.h>
 
 static IARM_Result_t ctrlm_device_update_status_get(void *arg);
 static IARM_Result_t ctrlm_device_update_session_get(void *arg);
@@ -315,7 +316,7 @@ void ctrlm_device_update_iarm_event_load_end(ctrlm_device_update_session_id_t se
    event.api_revision = CTRLM_DEVICE_UPDATE_IARM_BUS_API_REVISION;
    event.session_id   = session_id;
    event.result       = result;
-   LOG_INFO("%s: Session Id %u Result <%s>\n", __FUNCTION__, session_id, ctrlm_device_update_iarm_load_result_str(result));
+   XLOGD_TELEMETRY("%s: Session Id %u Result <%s>\n", __FUNCTION__, session_id, ctrlm_device_update_iarm_load_result_str(result));
 
    IARM_Result_t retval = IARM_Bus_BroadcastEvent(CTRLM_MAIN_IARM_BUS_NAME, (IARM_EventId_t) CTRLM_DEVICE_UPDATE_IARM_EVENT_LOAD_END, (void *) &event, sizeof(event));
    if(retval != IARM_RESULT_SUCCESS) {

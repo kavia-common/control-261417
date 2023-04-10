@@ -384,7 +384,7 @@ gboolean ctrlm_configuration_complete(ctrlm_network_id_t network_id, ctrlm_contr
       g_ctrlm_validation.configuration_in_progress = FALSE;
       return(true);
    }
-   LOG_ERROR("%s: Validation NOT IN PROGRESS (%u, %u)\n", __FUNCTION__, network_id, controller_id);
+   XLOGD_TELEMETRY("%s: Validation NOT IN PROGRESS (%u, %u)\n", __FUNCTION__, network_id, controller_id);
    return(false);
 }
 

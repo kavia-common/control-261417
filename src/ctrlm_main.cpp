@@ -621,7 +621,7 @@ int main(int argc, char *argv[]) {
    } else {
       LOG_INFO("ctrlm_main: System up for %lu seconds\n", s_info.uptime);
       if(s_info.uptime < CTRLM_MAIN_FIRST_BOOT_TIME_MAX) { // System first boot
-         LOG_INFO("ctrlm_main: System first boot\n");
+         XLOGD_TELEMETRY("ctrlm_main: System first boot\n");
       }
       if(s_info.uptime < (long)(g_ctrlm.recently_booted_timeout_val / 1000)) { // System just booted
          LOG_INFO("ctrlm_main: Setting recently booted to true\n");
@@ -992,7 +992,7 @@ gboolean ctrlm_thread_monitor(gpointer user_data) {
          LOG_DEBUG("%s: Checking %s\n", __FUNCTION__, it->name);
 
          if(it->response != CTRLM_THREAD_MONITOR_RESPONSE_ALIVE) {
-            LOG_FATAL("%s: Thread %s is unresponsive\n", __FUNCTION__, it->name);
+            XLOGD_TELEMETRY("%s: Thread %s is unresponsive\n", __FUNCTION__, it->name);
             #ifdef BREAKPAD_SUPPORT
             if(g_ctrlm.thread_monitor_minidump) {
                LOG_FATAL("%s: Thread Monitor Minidump is enabled\n", __FUNCTION__);
@@ -1096,7 +1096,7 @@ void ctrlm_ir_controller_thread_poll(void *data) {
 #ifdef AUTH_ENABLED
 #ifdef AUTH_SAT_TOKEN
 static gboolean ctrlm_authservice_expired(gpointer user_data) {
-   LOG_WARN("%s: SAT Token is expired...\n", __FUNCTION__);
+   XLOGD_TELEMETRY("%s: SAT Token is expired...\n", __FUNCTION__);
    ctrlm_main_invalidate_service_access_token();
    return(FALSE);
 }
@@ -1289,7 +1289,7 @@ void ctrlm_on_network_assert(ctrlm_network_id_t network_id, const char* assert_i
 #endif
 
 void ctrlm_on_network_assert(ctrlm_network_id_t network_id) {
-   LOG_ERROR("%s: Assert on network %u. Terminating...\n", __FUNCTION__, network_id);
+   XLOGD_TELEMETRY("%s: Assert on network %u. Terminating...\n", __FUNCTION__, network_id);
    if(g_ctrlm.networks.count(network_id) > 0) {
       g_ctrlm.networks[network_id]->disable_hal_calls();
    }
@@ -1583,7 +1583,7 @@ gboolean ctrlm_load_authservice_data(void) {
    if(!ctrlm_main_has_receiver_id_get()) {
       LOG_INFO("%s: load receiver id\n", __FUNCTION__);
       if(!ctrlm_load_receiver_id()) {
-         LOG_WARN("%s: failed to load receiver id\n", __FUNCTION__);
+         XLOGD_TELEMETRY("%s: failed to load receiver id\n", __FUNCTION__);
          ret = FALSE;
       } else {
          LOG_INFO("%s: load receiver id successfully <%s>\n", __FUNCTION__, ctrlm_is_pii_mask_enabled() ? "***" : g_ctrlm.receiver_id.c_str());
@@ -1595,7 +1595,7 @@ gboolean ctrlm_load_authservice_data(void) {
    if(!ctrlm_main_has_device_id_get()) {
       LOG_INFO("%s: load device id\n", __FUNCTION__);
       if(!ctrlm_load_device_id()) {
-         LOG_WARN("%s: failed to load device id\n", __FUNCTION__);
+         XLOGD_TELEMETRY("%s: failed to load device id\n", __FUNCTION__);
          ret = FALSE;
       } else {
          LOG_INFO("%s: load device id successfully <%s>\n", __FUNCTION__, ctrlm_is_pii_mask_enabled() ? "***" : g_ctrlm.device_id.c_str());
@@ -1607,7 +1607,7 @@ gboolean ctrlm_load_authservice_data(void) {
    if(!ctrlm_main_has_service_account_id_get()) {
       LOG_INFO("%s: load account id\n", __FUNCTION__);
       if(!ctrlm_load_service_account_id(NULL)) {
-         LOG_WARN("%s: failed to load account id\n", __FUNCTION__);
+         XLOGD_TELEMETRY("%s: failed to load account id\n", __FUNCTION__);
          ret = FALSE;
       } else {
          LOG_INFO("%s: load account id successfully <%s>\n", __FUNCTION__, ctrlm_is_pii_mask_enabled() ? "***" : g_ctrlm.service_account_id.c_str());
@@ -1619,7 +1619,7 @@ gboolean ctrlm_load_authservice_data(void) {
    if(!ctrlm_main_has_partner_id_get()) {
       LOG_INFO("%s: load partner id\n", __FUNCTION__);
       if(!ctrlm_load_partner_id()) {
-         LOG_WARN("%s: failed to load partner id\n", __FUNCTION__);
+         XLOGD_TELEMETRY("%s: failed to load partner id\n", __FUNCTION__);
          ret = FALSE;
       } else {
          LOG_INFO("%s: load partner id successfully <%s>\n", __FUNCTION__, ctrlm_is_pii_mask_enabled() ? "***" : g_ctrlm.partner_id.c_str());
@@ -1631,7 +1631,7 @@ gboolean ctrlm_load_authservice_data(void) {
    if(!ctrlm_main_has_experience_get()) {
       LOG_INFO("%s: load experience\n", __FUNCTION__);
       if(!ctrlm_load_experience()) {
-         LOG_WARN("%s: failed to load experience\n", __FUNCTION__);
+         XLOGD_TELEMETRY("%s: failed to load experience\n", __FUNCTION__);
          ret = FALSE;
       } else {
          LOG_INFO("%s: load experience successfully <%s>\n", __FUNCTION__, ctrlm_is_pii_mask_enabled() ? "***" : g_ctrlm.experience.c_str());
@@ -1643,7 +1643,7 @@ gboolean ctrlm_load_authservice_data(void) {
    if(ctrlm_main_needs_service_access_token_get()) {
       LOG_INFO("%s: load sat token\n", __FUNCTION__);
       if(!ctrlm_load_service_access_token()) {
-         LOG_WARN("%s: failed to load sat token\n", __FUNCTION__);
+         XLOGD_TELEMETRY("%s: failed to load sat token\n", __FUNCTION__);
          if(!g_ctrlm.authservice->supports_sat_expiration()) { // Do not continue to poll just for SAT if authservice supports onChange event
             ret = FALSE;
          }
@@ -2233,7 +2233,7 @@ void ctrlm_network_list_get(vector<ctrlm_network_id_t> *list) {
 gboolean ctrlm_network_id_is_valid(ctrlm_network_id_t network_id) {
    if(g_ctrlm.networks.count(network_id) == 0) {
       if(network_id != CTRLM_MAIN_NETWORK_ID_DSP) {
-         LOG_ERROR("%s: Invalid Network Id %u\n", __FUNCTION__, network_id);
+         XLOGD_TELEMETRY("%s: Invalid Network Id %u\n", __FUNCTION__, network_id);
       }
       return(false);
    }
@@ -3566,7 +3566,7 @@ void ctrlm_main_iarm_call_property_set_(ctrlm_main_iarm_call_property_t *propert
       case CTRLM_PROPERTY_ACTIVE_PERIOD_ONE_TOUCH_AUTOBIND: {
          if(property->value < CTRLM_PROPERTY_ACTIVE_PERIOD_ONE_TOUCH_AUTOBIND_VALUE_MIN || property->value > CTRLM_PROPERTY_ACTIVE_PERIOD_ONE_TOUCH_AUTOBIND_VALUE_MAX) {
             property->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
-            LOG_ERROR("%s: ACTIVE PERIOD ONE-TOUCH AUTOBIND - Out of range %lu\n", __FUNCTION__, property->value);
+            XLOGD_TELEMETRY("%s: ACTIVE PERIOD ONE-TOUCH AUTOBIND - Out of range %lu\n", __FUNCTION__, property->value);
          } else {
             g_ctrlm.one_touch_autobind_timeout_val = property->value;
             property->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
@@ -4527,7 +4527,7 @@ gboolean ctrlm_timeout_line_of_sight(gpointer user_data) {
 }
 
 gboolean ctrlm_timeout_autobind(gpointer user_data) {
-   LOG_INFO("%s: Timeout - Autobind.\n", __FUNCTION__);
+   XLOGD_TELEMETRY("%s: Timeout - Autobind.\n", __FUNCTION__);
    // Allocate a message and send it to Control Manager's queue
    ctrlm_main_queue_msg_header_t *msg = (ctrlm_main_queue_msg_header_t *)g_malloc(sizeof(ctrlm_main_queue_msg_header_t));
 
@@ -4979,6 +4979,9 @@ void ctrlm_property_write_last_key_info(void) {
    ERR_CHK(safec_rc);
 
    if(ctrlm_is_key_code_mask_enabled()) {
+      if(g_ctrlm.last_key_info.controller_id == 0){
+         XLOGD_TELEMETRY("%s: controller_id <%d>\n", __FUNCTION__, g_ctrlm.last_key_info.controller_id);
+      } 
       LOG_INFO("%s: controller_id <%d>, key_code <*>, key_src <%d>, timestamp <%lldms>, is_screen_bind_mode <%d>, remote_keypad_config <%d>, sourceName <%s>\n",
        __FUNCTION__, g_ctrlm.last_key_info.controller_id, g_ctrlm.last_key_info.source_type, g_ctrlm.last_key_info.timestamp, g_ctrlm.last_key_info.is_screen_bind_mode, g_ctrlm.last_key_info.remote_keypad_config, g_ctrlm.last_key_info.source_name);
    } else {
@@ -5030,10 +5033,10 @@ void ctrlm_property_read_last_key_info(void) {
    g_ctrlm.last_key_info.is_screen_bind_mode = false;
 
    if(ctrlm_is_key_code_mask_enabled()) {
-      LOG_INFO("%s: controller_id <%d>, key_code <*>, key_src <%d>, timestamp <%lldms>, is_screen_bind_mode <%d>, remote_keypad_config <%d>, sourceName <%s>\n",
+      XLOGD_TELEMETRY("%s: controller_id <%d>, key_code <*>, key_src <%d>, timestamp <%lldms>, is_screen_bind_mode <%d>, remote_keypad_config <%d>, sourceName <%s>\n",
        __FUNCTION__, g_ctrlm.last_key_info.controller_id, g_ctrlm.last_key_info.source_type, g_ctrlm.last_key_info.timestamp, g_ctrlm.last_key_info.is_screen_bind_mode, g_ctrlm.last_key_info.remote_keypad_config, g_ctrlm.last_key_info.source_name);
    } else {
-      LOG_INFO("%s: controller_id <%d>, key_code <%d>, key_src <%d>, timestamp <%lldms>, is_screen_bind_mode <%d>, remote_keypad_config <%d>, sourceName <%s>\n",
+      XLOGD_TELEMETRY("%s: controller_id <%d>, key_code <%d>, key_src <%d>, timestamp <%lldms>, is_screen_bind_mode <%d>, remote_keypad_config <%d>, sourceName <%s>\n",
        __FUNCTION__, g_ctrlm.last_key_info.controller_id, g_ctrlm.last_key_info.source_key_code, g_ctrlm.last_key_info.source_type, g_ctrlm.last_key_info.timestamp, g_ctrlm.last_key_info.is_screen_bind_mode, g_ctrlm.last_key_info.remote_keypad_config, g_ctrlm.last_key_info.source_name);
    }
 }
@@ -5641,7 +5644,7 @@ void ctrlm_crash_recovery_check() {
       ctrlm_recovery_property_set(CTRLM_RECOVERY_CRASH_COUNT, &crash_count);
    }
    else if(crash_count >= 2 * g_ctrlm.crash_recovery_threshold) {
-      LOG_FATAL("%s: Entered a reboot loop in which both NVM and ctrlm DB are valid\n", __FUNCTION__);
+      XLOGD_TELEMETRY("%s: Entered a reboot loop in which both NVM and ctrlm DB are valid\n", __FUNCTION__);
    }
    else if(crash_count >= g_ctrlm.crash_recovery_threshold) { // We entered a rebooting loop and met the threshold
       LOG_ERROR("%s: Failed to initialize %u times, trying to restore backup of HAL NVM and ctrlm DB\n", __FUNCTION__, crash_count);

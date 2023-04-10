@@ -123,7 +123,7 @@ void ctrlm_obj_network_rf4ce_t::ind_process_discovery(void *data, int size) {
 #ifdef ASB
    if(is_asb_enabled() && (dqm->params.org_user_string[10] & CTRLM_RF4CE_DISCOVERY_ASB_OCTET_ENABLED)) {
       if(asb_fallback_count_ >= asb_fallback_count_threshold_) {
-         LOG_WARN("%s: ASB Fail Count >= to threshold, falling back to normal pairing\n", __FUNCTION__);
+         XLOGD_TELEMETRY("%s: ASB Fail Count >= to threshold, falling back to normal pairing\n", __FUNCTION__);
          params.rec_user_string[10] = 0x00; // ASB Octet
       } else {
          params.rec_user_string[10] = CTRLM_RF4CE_DISCOVERY_ASB_OCTET_ENABLED; // ASB Octet
@@ -324,7 +324,7 @@ void ctrlm_obj_network_rf4ce_t::process_discovery_screen_bind(ctrlm_main_queue_m
    }
 
    if(!ctrlm_is_binding_screen_active()) {
-      LOG_INFO("%s: Binding Screen discovery - DISABLED.  ignore.\n", __FUNCTION__);
+      XLOGD_TELEMETRY("%s: Binding Screen discovery - DISABLED.  ignore.\n", __FUNCTION__);
    } else {
       for(auto it = discovery_deadlines_screen_bind_.begin(), end_it = discovery_deadlines_screen_bind_.end(); it != end_it;) {
          if(CTRLM_RF4CE_DISCOVERY_EXPIRATION_TIME_MS < ctrlm_timestamp_since_ms(it->second.timestamp)) {
