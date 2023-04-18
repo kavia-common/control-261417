@@ -46,7 +46,7 @@ protected:
     void voice_stream_end_callback_ws_nextgen(void *data, int size);
     void voice_session_end_callback_ws_nextgen(void *data, int size);
     void voice_session_recv_msg_ws_nextgen(const char *transcription);
-    void voice_session_server_return_code_ws_nextgen(long ret_code);
+    void voice_session_server_return_code_ws_nextgen(const char *reason, long ret_code);
     void voice_message_send(void *data, int size);
 
 protected:

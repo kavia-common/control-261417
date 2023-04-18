@@ -315,7 +315,7 @@ void ctrlm_voice_endpoint_http_t::voice_session_end_callback_http(void *data, in
 }
 void ctrlm_voice_endpoint_http_t::voice_session_recv_msg_http(const char *transcription, long ret_code) {
     this->voice_obj->voice_session_transcription_callback(this->uuid, transcription);
-    this->voice_obj->voice_server_return_code_callback(this->uuid, ret_code);
+    this->voice_obj->voice_server_return_code_callback(this->uuid, NULL, ret_code);
     this->server_ret_code = ret_code;
 }
 // End Class Callbacks

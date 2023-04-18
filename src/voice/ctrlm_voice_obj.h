@@ -564,7 +564,7 @@ public:
     virtual void                  voice_action_tv_power_callback(bool power, bool toggle);
     virtual void                  voice_action_tv_volume_callback(bool up, uint32_t repeat_count);
     virtual void                  voice_action_keyword_verification_callback(const uuid_t uuid, bool success, rdkx_timestamp_t timestamp);
-    virtual void                  voice_server_return_code_callback(const uuid_t uuid, long ret_code);
+    virtual void                  voice_server_return_code_callback(const uuid_t uuid, const char *reason, long ret_code);
     virtual void                  voice_session_transcription_callback(const uuid_t uuid, const char *transcription);
     virtual void                  voice_power_state_change(ctrlm_power_state_t power_state);
     #ifdef ENABLE_DEEP_SLEEP

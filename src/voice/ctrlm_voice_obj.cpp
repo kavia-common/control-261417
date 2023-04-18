@@ -2916,7 +2916,7 @@ void ctrlm_voice_t::voice_session_transcription_callback(const uuid_t uuid, cons
     LOG_INFO("%s: src <%s> Voice Session Transcription: \"%s\"\n", __FUNCTION__, ctrlm_voice_device_str(session->voice_device), this->mask_pii ? "***" : session->transcription.c_str());
 }
 
-void ctrlm_voice_t::voice_server_return_code_callback(const uuid_t uuid, long ret_code) {
+void ctrlm_voice_t::voice_server_return_code_callback(const uuid_t uuid, const char *reason, long ret_code) {
     // Get session based on uuid
     ctrlm_voice_session_t *session = voice_session_from_uuid(uuid);
 
@@ -2925,6 +2925,16 @@ void ctrlm_voice_t::voice_server_return_code_callback(const uuid_t uuid, long re
         return;
     }
     session->server_ret_code = ret_code;
+
+    if(ret_code != 0) {
+        LOG_INFO("%s: src <%s>, server error code <%d>, reason <%s>, power state <%s>\n",  \
+            __FUNCTION__, \
+            ctrlm_voice_device_str(session->voice_device), \
+            ret_code, \
+            ((reason == NULL) ? "NULL" : reason), \
+            ((ctrlm_main_get_power_state() == CTRLM_POWER_STATE_STANDBY_VOICE_SESSION) ? "NSM" : "FPM"));
+    }
+
 }
 // Callback Interface Implementation End
 

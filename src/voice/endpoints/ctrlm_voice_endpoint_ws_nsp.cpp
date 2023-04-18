@@ -216,7 +216,7 @@ void ctrlm_voice_endpoint_ws_nsp_t::voice_session_end_callback_ws_nsp(void *data
 
 void ctrlm_voice_endpoint_ws_nsp_t::voice_session_server_return_code_ws_nsp(long ret_code) {
     this->server_ret_code = ret_code;
-    this->voice_obj->voice_server_return_code_callback(this->uuid, ret_code);
+    this->voice_obj->voice_server_return_code_callback(this->uuid, NULL, ret_code);
 }
 
 void ctrlm_voice_endpoint_ws_nsp_t::ctrlm_voice_handler_ws_nsp_session_begin(void *data, const uuid_t uuid, xrsr_src_t src, uint32_t dst_index, xrsr_keyword_detector_result_t *detector_result, xrsr_session_config_out_t *config_out, xrsr_session_config_in_t *config_in, rdkx_timestamp_t *timestamp, const char *transcription_in) {

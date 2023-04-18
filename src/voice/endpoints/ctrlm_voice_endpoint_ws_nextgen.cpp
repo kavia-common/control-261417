@@ -476,9 +476,9 @@ void ctrlm_voice_endpoint_ws_nextgen_t::voice_session_recv_msg_ws_nextgen(const 
     this->voice_obj->voice_session_transcription_callback(this->uuid, transcription);
 }
 
-void ctrlm_voice_endpoint_ws_nextgen_t::voice_session_server_return_code_ws_nextgen(long ret_code) {
+void ctrlm_voice_endpoint_ws_nextgen_t::voice_session_server_return_code_ws_nextgen(const char *reason, long ret_code) {
     this->server_ret_code = ret_code;
-    this->voice_obj->voice_server_return_code_callback(this->uuid, ret_code);
+    this->voice_obj->voice_server_return_code_callback(this->uuid, reason, ret_code);
 }
 
 void ctrlm_voice_endpoint_ws_nextgen_t::ctrlm_voice_handler_ws_nextgen_session_begin(const uuid_t uuid, xrsr_src_t src, uint32_t dst_index, xrsr_session_config_out_t *configuration, xrsv_ws_nextgen_stream_params_t *stream_params, rdkx_timestamp_t *timestamp, void *user_data) {
@@ -580,7 +580,7 @@ void ctrlm_voice_endpoint_ws_nextgen_t::ctrlm_voice_handler_ws_nextgen_asr(const
 
 void ctrlm_voice_endpoint_ws_nextgen_t::ctrlm_voice_handler_ws_nextgen_conn_close(const char *reason, long ret_code, void *user_data) {
     ctrlm_voice_endpoint_ws_nextgen_t *endpoint = (ctrlm_voice_endpoint_ws_nextgen_t *)user_data;
-    endpoint->voice_session_server_return_code_ws_nextgen(ret_code);
+    endpoint->voice_session_server_return_code_ws_nextgen(reason, ret_code);
 }
 
 void ctrlm_voice_endpoint_ws_nextgen_t::ctrlm_voice_handler_ws_nextgen_response_vrex(long ret_code, void *user_data) {
