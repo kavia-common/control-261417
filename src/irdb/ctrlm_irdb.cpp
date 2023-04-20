@@ -26,56 +26,6 @@
 #include "ctrlm_thunder_controller.h"
 #endif
 
-class ctrlm_irdb_code_rank_t {
-public:
-    ctrlm_irdb_manufacturer_t tv_man;
-    std::string               tv_code;
-    int                       tv_rank;
-    ctrlm_irdb_manufacturer_t avr_man;
-    std::string               avr_code;
-    int                       avr_rank;
-
-    ctrlm_irdb_code_rank_t() {
-        this->tv_man   = "Unknown";
-        this->tv_code  = "";
-        this->tv_rank  = -1;
-        this->avr_man  = "Unknown";
-        this->avr_code = "";
-        this->avr_rank = -1;
-    }
-
-    void update(ctrlm_irdb_dev_type_t type, ctrlm_irdb_manufacturer_t manufacturer, ctrlm_irdb_ir_entry_id_t code, int rank) {
-        switch(type) {
-            case CTRLM_IRDB_DEV_TYPE_TV: {
-                if(rank > this->tv_rank) {
-                    this->tv_man  = manufacturer;
-                    this->tv_rank = rank;
-                    this->tv_code = code;
-                }
-                // Sanity log
-                if(code != this->tv_code) {
-                    LOG_WARN("%s: Multiple TV codes!\n", __FUNCTION__);
-                }
-                break;
-            }
-            case CTRLM_IRDB_DEV_TYPE_AVR: {
-                if(rank > this->avr_rank) {
-                    this->avr_man  = manufacturer;
-                    this->avr_rank = rank;
-                    this->avr_code = code;
-                }
-                // Sanity log
-                if(code != this->avr_code) {
-                    LOG_WARN("%s: Multiple AVR codes!\n", __FUNCTION__);
-                }
-                break;
-            }
-            default: {
-                break;
-            }
-        }
-    }
-};
 
 ctrlm_irdb_ir_code_set_t::ctrlm_irdb_ir_code_set_t(ctrlm_irdb_dev_type_t type, ctrlm_irdb_ir_entry_id_t id) {
    type_ = type;
@@ -146,9 +96,12 @@ ctrlm_irdb_t::~ctrlm_irdb_t() {
     }
 }
 
-ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup() {
-    ctrlm_irdb_autolookup_entry_by_type_t ret; // std::map initialization handled by default constructor
-    ctrlm_irdb_code_rank_t final_codes;
+bool comp_autolookup_ranked_list (ctrlm_irdb_autolookup_entry_ranked_t i,ctrlm_irdb_autolookup_entry_ranked_t j) { 
+    return (i.rank > j.rank);
+}
+
+ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup() {
+    ctrlm_irdb_autolookup_ranked_list_by_type_t ret;
     LOG_INFO("%s: \n", __FUNCTION__);
 
 #if defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
@@ -161,11 +114,9 @@ ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup()
         auto ir_codes = this->get_ir_codes_by_edid(type, edid.data(), edid.size());
         if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
             if(ir_codes.size() > 0) {
-                for(const auto &itr : ir_codes) {
-                    final_codes.update(type, itr.first.man, itr.first.id, itr.second);
-                }
+                ret[type].insert(ret[type].end(), ir_codes.begin(), ir_codes.end());
             } else {
-                LOG_WARN("%s: 0 codes for edid data\n", __FUNCTION__);
+                LOG_WARN("%s: no codes for edid data\n", __FUNCTION__);
             }
         } else {
             LOG_ERROR("%s: edid dev type invalid\n", __FUNCTION__);
@@ -184,11 +135,9 @@ ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup()
             auto ir_codes = this->get_ir_codes_by_cec(type, itr.osd, (unsigned int)itr.vendor_id, itr.logical_address);
             if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
                 if(ir_codes.size() > 0) {
-                    for(const auto &itr : ir_codes) {
-                        final_codes.update(type, itr.first.man, itr.first.id, itr.second);
-                    }
+                    ret[type].insert(ret[type].end(), ir_codes.begin(), ir_codes.end());
                 } else {
-                    LOG_WARN("%s: no code for cec device\n", __FUNCTION__);
+                    LOG_WARN("%s: no code for cec device <%s>\n", __FUNCTION__, itr.osd.c_str());
                 }
             } else {
                 LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
@@ -209,9 +158,7 @@ ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup()
             auto ir_codes = this->get_ir_codes_by_infoframe(type, itr.second.data(), itr.second.size());
             if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
                 if(ir_codes.size() > 0) {
-                    for(const auto &itr : ir_codes) {
-                        final_codes.update(type, itr.first.man, itr.first.id, itr.second);
-                    }
+                    ret[type].insert(ret[type].end(), ir_codes.begin(), ir_codes.end());
                 } else {
                     LOG_WARN("%s: no code for port %d infoframe\n", __FUNCTION__, itr.first);
                 }
@@ -233,11 +180,9 @@ ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup()
             auto ir_codes = this->get_ir_codes_by_cec(type, itr.osd, (unsigned int)itr.vendor_id, itr.logical_address);
             if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
                 if(ir_codes.size() > 0) {
-                    for(const auto &itr : ir_codes) {
-                        final_codes.update(type, itr.first.man, itr.first.id, itr.second);
-                    }
+                    ret[type].insert(ret[type].end(), ir_codes.begin(), ir_codes.end());
                 } else {
-                    LOG_WARN("%s: no code for cec device\n", __FUNCTION__);
+                    LOG_WARN("%s: no code for cec device <%s>\n", __FUNCTION__, itr.osd.c_str());
                 }
             } else {
                 LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
@@ -249,17 +194,12 @@ ctrlm_irdb_autolookup_entry_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup()
 #endif
 #endif
 
-    if(!final_codes.tv_code.empty()) {
-        ctrlm_irdb_autolookup_entry_t temp;
-        temp.man = final_codes.tv_man;
-        temp.id  = final_codes.tv_code;
-        ret[CTRLM_IRDB_DEV_TYPE_TV]  = temp;
+    // Sort the code lists by the rank value in descending order so that the best codes are listed first in the lists.
+    if(ret.count(CTRLM_IRDB_DEV_TYPE_TV) > 0) {
+        std::stable_sort(ret[CTRLM_IRDB_DEV_TYPE_TV].begin(), ret[CTRLM_IRDB_DEV_TYPE_TV].end(), comp_autolookup_ranked_list);
     }
-    if(!final_codes.avr_code.empty()) {
-        ctrlm_irdb_autolookup_entry_t temp;
-        temp.man = final_codes.avr_man;
-        temp.id  = final_codes.avr_code;
-        ret[CTRLM_IRDB_DEV_TYPE_AVR] = temp;
+    if(ret.count(CTRLM_IRDB_DEV_TYPE_AVR) > 0) {
+        std::stable_sort(ret[CTRLM_IRDB_DEV_TYPE_AVR].begin(), ret[CTRLM_IRDB_DEV_TYPE_AVR].end(), comp_autolookup_ranked_list);
     }
     return(ret);
 }

@@ -51,7 +51,6 @@ static void _on_thunder_ready(void *data) {
 
 ctrlm_thunder_plugin_t::ctrlm_thunder_plugin_t(std::string name, std::string callsign, int api_version) {
     THUNDER_LOG_INFO("%s: Plugin <%s> Callsign <%s> API Version <%d>\n", __FUNCTION__, name.c_str(), callsign.c_str(), api_version);
-    std::string sToken;
     this->name     = name;
     this->callsign = callsign;
     this->api_version = api_version;

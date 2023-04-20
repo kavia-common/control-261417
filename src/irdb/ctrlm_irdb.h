@@ -61,18 +61,21 @@ typedef std::string                                                   ctrlm_irdb
 typedef std::vector<ctrlm_irdb_ir_entry_id_t>                         ctrlm_irdb_ir_entry_id_list_t;
 
 // Autolookup
-class ctrlm_irdb_autolookup_entry_t {
+class ctrlm_irdb_autolookup_entry_ranked_t {
 public:
     ctrlm_irdb_manufacturer_t man;
+    ctrlm_irdb_model_t        model;
     ctrlm_irdb_ir_entry_id_t  id;
-    ctrlm_irdb_autolookup_entry_t() {
+    int                       rank;
+    ctrlm_irdb_autolookup_entry_ranked_t() {
         this->man = "Unknown";
+        this->model = "Unknown";
         this->id  = "";
+        this->rank = 0;
     }
 };
-typedef std::pair<ctrlm_irdb_autolookup_entry_t, int>                 ctrlm_irdb_autolookup_entry_ranked_t;
-typedef std::vector<ctrlm_irdb_autolookup_entry_ranked_t>             ctrlm_irdb_autolookup_entry_ranked_list_t;
-typedef std::map<ctrlm_irdb_dev_type_t,ctrlm_irdb_autolookup_entry_t> ctrlm_irdb_autolookup_entry_by_type_t;
+typedef std::vector<ctrlm_irdb_autolookup_entry_ranked_t>                          ctrlm_irdb_autolookup_ranked_list_t;
+typedef std::map<ctrlm_irdb_dev_type_t,ctrlm_irdb_autolookup_ranked_list_t> ctrlm_irdb_autolookup_ranked_list_by_type_t;
 // End Autolookup
 
 class ctrlm_irdb_ir_code_set_t {
@@ -110,16 +113,16 @@ public:
     ctrlm_irdb_t(ctrlm_irdb_mode_t mode);
     virtual ~ctrlm_irdb_t();
 
-    bool                                          get_initialized();
+    bool                                                get_initialized();
 
-    virtual ctrlm_irdb_manufacturer_list_t        get_manufacturers(ctrlm_irdb_dev_type_t type, std::string prefix = "")                                                                                    = 0;
-    virtual ctrlm_irdb_model_list_t               get_models(ctrlm_irdb_dev_type_t type, ctrlm_irdb_manufacturer_t manufacturer, std::string prefix = "")                                                   = 0;
-    virtual ctrlm_irdb_ir_entry_id_list_t         get_ir_codes_by_names(ctrlm_irdb_dev_type_t type, ctrlm_irdb_manufacturer_t manufacturer, ctrlm_irdb_model_t model = "")                                  = 0;
-    virtual ctrlm_irdb_autolookup_entry_by_type_t get_ir_codes_by_autolookup();
-    virtual bool                                  set_ir_codes_by_name(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_irdb_dev_type_t type, ctrlm_irdb_ir_entry_id_t name)       = 0;
-    virtual bool                                  clear_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id)                                                                        = 0;
-    virtual bool                                  can_get_ir_codes_by_autolookup();
-    virtual bool                                  initialize_irdb();
+    virtual ctrlm_irdb_manufacturer_list_t              get_manufacturers(ctrlm_irdb_dev_type_t type, std::string prefix = "")                                                                                    = 0;
+    virtual ctrlm_irdb_model_list_t                     get_models(ctrlm_irdb_dev_type_t type, ctrlm_irdb_manufacturer_t manufacturer, std::string prefix = "")                                                   = 0;
+    virtual ctrlm_irdb_ir_entry_id_list_t               get_ir_codes_by_names(ctrlm_irdb_dev_type_t type, ctrlm_irdb_manufacturer_t manufacturer, ctrlm_irdb_model_t model = "")                                  = 0;
+    virtual ctrlm_irdb_autolookup_ranked_list_by_type_t get_ir_codes_by_autolookup();
+    virtual bool                                        set_ir_codes_by_name(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_irdb_dev_type_t type, ctrlm_irdb_ir_entry_id_t name)       = 0;
+    virtual bool                                        clear_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id)                                                                        = 0;
+    virtual bool                                        can_get_ir_codes_by_autolookup();
+    virtual bool                                        initialize_irdb();
 
 #if defined(CTRLM_THUNDER)
 public:
@@ -127,9 +130,9 @@ public:
 #endif
 
 protected:
-    virtual ctrlm_irdb_autolookup_entry_ranked_list_t get_ir_codes_by_infoframe(ctrlm_irdb_dev_type_t &type, unsigned char *infoframe, size_t infoframe_len)                                                    = 0;
-    virtual ctrlm_irdb_autolookup_entry_ranked_list_t get_ir_codes_by_edid(ctrlm_irdb_dev_type_t &type, unsigned char *edid, size_t edid_len)                                                                   = 0;
-    virtual ctrlm_irdb_autolookup_entry_ranked_list_t get_ir_codes_by_cec(ctrlm_irdb_dev_type_t &type, std::string osd, unsigned int vendor_id, unsigned int logical_address)                                   = 0;
+    virtual ctrlm_irdb_autolookup_ranked_list_t get_ir_codes_by_infoframe(ctrlm_irdb_dev_type_t &type, unsigned char *infoframe, size_t infoframe_len)                                                    = 0;
+    virtual ctrlm_irdb_autolookup_ranked_list_t get_ir_codes_by_edid(ctrlm_irdb_dev_type_t &type, unsigned char *edid, size_t edid_len)                                                                   = 0;
+    virtual ctrlm_irdb_autolookup_ranked_list_t get_ir_codes_by_cec(ctrlm_irdb_dev_type_t &type, std::string osd, unsigned int vendor_id, unsigned int logical_address)                                   = 0;
 
 protected:
     bool                                         _set_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_irdb_ir_code_set_t &ir_codes);
