@@ -161,6 +161,7 @@ ctrlm_voice_t::ctrlm_voice_t() {
     this->prefs.force_voice_settings      = JSON_BOOL_VALUE_VOICE_FORCE_VOICE_SETTINGS;
     this->prefs.keyword_sensitivity       = JSON_FLOAT_VALUE_VOICE_KEYWORD_DETECT_SENSITIVITY;
     this->prefs.vrex_test_flag            = JSON_BOOL_VALUE_VOICE_VREX_TEST_FLAG;
+    this->prefs.vrex_wuw_bypass_flag      = JSON_BOOL_VALUE_VOICE_VREX_WUW_BYPASS_FLAG;
     this->prefs.force_toggle_fallback     = JSON_BOOL_VALUE_VOICE_FORCE_TOGGLE_FALLBACK;
     this->prefs.par_voice_enabled         = false;
     this->prefs.par_voice_eos_method      = JSON_INT_VALUE_VOICE_PAR_VOICE_EOS_METHOD;
@@ -425,6 +426,7 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
         conf.config_value_get(JSON_BOOL_NAME_VOICE_FORCE_VOICE_SETTINGS,        this->prefs.force_voice_settings);
         conf.config_value_get(JSON_FLOAT_NAME_VOICE_KEYWORD_DETECT_SENSITIVITY, this->prefs.keyword_sensitivity, 0.0, DBL_MAX);
         conf.config_value_get(JSON_BOOL_NAME_VOICE_VREX_TEST_FLAG,              this->prefs.vrex_test_flag);
+        conf.config_value_get(JSON_BOOL_NAME_VOICE_VREX_WUW_BYPASS_FLAG,        this->prefs.vrex_wuw_bypass_flag);
         conf.config_value_get(JSON_BOOL_NAME_VOICE_FORCE_TOGGLE_FALLBACK,       this->prefs.force_toggle_fallback);
         conf.config_value_get(JSON_STR_NAME_VOICE_OPUS_ENCODER_PARAMS,          this->prefs.opus_encoder_params_str);
         conf.config_value_get(JSON_INT_NAME_VOICE_PAR_VOICE_EOS_METHOD,         this->prefs.par_voice_eos_method);
@@ -2178,6 +2180,10 @@ bool ctrlm_voice_t::voice_stb_data_test_get() const {
     return(this->prefs.vrex_test_flag);
 }
 
+bool ctrlm_voice_t::voice_stb_data_bypass_wuw_verification_get() const {
+    return(this->prefs.vrex_wuw_bypass_flag);
+}
+
 void ctrlm_voice_t::voice_stb_data_pii_mask_set(bool mask_pii) {
    if(this->mask_pii != mask_pii) {
       this->mask_pii = mask_pii;
@@ -3770,6 +3776,7 @@ void ctrlm_voice_t::voice_rfc_retrieved_handler(const ctrlm_rfc_attr_t& attr) {
     attr.get_rfc_value(JSON_STR_NAME_VOICE_LANGUAGE,                     this->prefs.guide_language);
     attr.get_rfc_value(JSON_FLOAT_NAME_VOICE_KEYWORD_DETECT_SENSITIVITY, this->prefs.keyword_sensitivity);
     attr.get_rfc_value(JSON_BOOL_NAME_VOICE_VREX_TEST_FLAG,              this->prefs.vrex_test_flag);
+    attr.get_rfc_value(JSON_BOOL_NAME_VOICE_VREX_WUW_BYPASS_FLAG,        this->prefs.vrex_wuw_bypass_flag);
     attr.get_rfc_value(JSON_BOOL_NAME_VOICE_FORCE_TOGGLE_FALLBACK,       this->prefs.force_toggle_fallback);
     attr.get_rfc_value(JSON_STR_NAME_VOICE_OPUS_ENCODER_PARAMS,          this->prefs.opus_encoder_params_str);
     attr.get_rfc_value(JSON_INT_NAME_VOICE_PAR_VOICE_EOS_METHOD,         this->prefs.par_voice_eos_method);
