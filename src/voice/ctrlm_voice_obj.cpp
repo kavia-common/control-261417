@@ -107,6 +107,8 @@ ctrlm_voice_t::ctrlm_voice_t() {
         session->transcription_in          = "";
         session->transcription             = "";
 
+        session->is_session_by_file        = false;
+
         session->keyword_verified          = false;
 
         session->endpoint_current          = NULL;
@@ -1273,7 +1275,7 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
                                                                        ctrlm_voice_device_t device_type, ctrlm_voice_format_t format,
                                                                        voice_session_req_stream_params *stream_params,
                                                                        const char *controller_name, const char *sw_version, const char *hw_version, double voltage, bool command_status,
-                                                                       ctrlm_timestamp_t *timestamp, ctrlm_voice_session_rsp_confirm_t *cb_confirm, void **cb_confirm_param, bool use_external_data_pipe, const char *l_transcription_in, bool low_latency, bool low_cpu_util) {
+                                                                       ctrlm_timestamp_t *timestamp, ctrlm_voice_session_rsp_confirm_t *cb_confirm, void **cb_confirm_param, bool use_external_data_pipe, const char *l_transcription_in, const char *audio_file_in, bool low_latency, bool low_cpu_util) {
 
     ctrlm_voice_session_t *session = &this->voice_session[voice_device_to_session_group(device_type)];
 
@@ -1330,15 +1332,26 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
     #endif
     bool is_mic = ctrlm_voice_device_is_mic(device_type);
 
-    bool l_session_by_text = (l_transcription_in != NULL);
-    if (l_session_by_text) {
+    bool is_session_by_text = (l_transcription_in != NULL);
+    bool is_session_by_file = (audio_file_in      != NULL);
+    if(is_session_by_text) {
         LOG_INFO("%s: Requesting the speech router start a text-only session with transcription = <%s>\n", __FUNCTION__, l_transcription_in);
         if(session->state_src == CTRLM_VOICE_STATE_SRC_STREAMING || session->state_dst != CTRLM_VOICE_STATE_DST_READY) {
             LOG_ERROR("%s: unable to accept a text-only session due to current session - state src <%s> dst <%s>.\n", __FUNCTION__, ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
             return VOICE_SESSION_RESPONSE_BUSY;
         }
-        if (false == xrsr_session_request(voice_device_to_xrsr(device_type), XRSR_AUDIO_FORMAT_NONE, l_transcription_in, false, false)) {
+        if (false == xrsr_session_request(voice_device_to_xrsr(device_type), XRSR_AUDIO_FORMAT_NONE, l_transcription_in, NULL, false, false)) {
             LOG_ERROR("%s: Failed to acquire the text-only session from the speech router.\n", __FUNCTION__);
+            return VOICE_SESSION_RESPONSE_BUSY;
+        }
+    } else if(is_session_by_file) {
+        LOG_INFO("%s: Requesting the speech router start a session with audio file  = <%s>\n", __FUNCTION__, audio_file_in);
+        if(session->state_src == CTRLM_VOICE_STATE_SRC_STREAMING || session->state_dst != CTRLM_VOICE_STATE_DST_READY) {
+            LOG_ERROR("%s: unable to accept an audio file session due to current session - state src <%s> dst <%s>.\n", __FUNCTION__, ctrlm_voice_state_src_str(session->state_src), ctrlm_voice_state_dst_str(session->state_dst));
+            return VOICE_SESSION_RESPONSE_BUSY;
+        }
+        if (false == xrsr_session_request(voice_device_to_xrsr(device_type), XRSR_AUDIO_FORMAT_PCM, NULL, audio_file_in, false, false)) {
+            LOG_ERROR("%s: Failed to acquire the audio file session from the speech router.\n", __FUNCTION__);
             return VOICE_SESSION_RESPONSE_BUSY;
         }
     } else if(is_mic && stream_params == NULL && !is_nsm) {
@@ -1351,7 +1364,7 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
        } else if(format == CTRLM_VOICE_FORMAT_PCM_32_BIT_MULTI) {
           xrsr_format = XRSR_AUDIO_FORMAT_PCM_32_BIT_MULTI;
        }
-       if (false == xrsr_session_request(voice_device_to_xrsr(device_type), xrsr_format, NULL, low_latency, low_cpu_util)) {
+       if (false == xrsr_session_request(voice_device_to_xrsr(device_type), xrsr_format, NULL, NULL, low_latency, low_cpu_util)) {
            LOG_ERROR("%s: Failed to acquire the microphone session from the speech router.\n", __FUNCTION__);
            return VOICE_SESSION_RESPONSE_BUSY;
        }
@@ -1371,7 +1384,7 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
     ctrlm_hal_input_object_t hal_input_object = NULL;
     int fds[2] = { -1, -1 };
 
-    if(!l_session_by_text) {
+    if(!is_session_by_text && !is_session_by_file) {
         bool create_pipe = (device_type == CTRLM_VOICE_DEVICE_PTT && !use_external_data_pipe);
         if(create_pipe) {
             errno = 0;
@@ -1397,8 +1410,9 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
         }
     }
 
-    session->is_session_by_text        = l_session_by_text;
-    session->transcription_in          = l_session_by_text ? l_transcription_in : "";
+    session->is_session_by_text        = is_session_by_text;
+    session->transcription_in          = is_session_by_text ? l_transcription_in : "";
+    session->is_session_by_file        = is_session_by_file;
     session->hal_input_object          = hal_input_object;
     session->state_src                 = CTRLM_VOICE_STATE_SRC_STREAMING;
     session->state_dst                 = CTRLM_VOICE_STATE_DST_REQUESTED;
@@ -1452,8 +1466,8 @@ ctrlm_voice_session_response_status_t ctrlm_voice_t::voice_session_req(ctrlm_net
         #endif
         #endif
 
-        // Start packet timeout, but not if this is a voice session by text
-        if(!session->is_session_by_text) {
+        // Start packet timeout, but not if this is a voice session by text or file
+        if(!session->is_session_by_text && !session->is_session_by_file) {
             if(session->network_type == CTRLM_NETWORK_TYPE_IP) {
                 this->timeout_packet_tag = g_timeout_add(3000, ctrlm_voice_packet_timeout, NULL);
             } else {
@@ -1683,7 +1697,7 @@ bool ctrlm_voice_t::voice_session_data(ctrlm_network_id_t network_id, ctrlm_cont
         LOG_ERROR("%s: Data from wrong controller, ignoring\n", __FUNCTION__);
         return(false); 
     }
-    if(session->hal_input_object != NULL && !session->is_session_by_text) {
+    if(session->hal_input_object != NULL && !session->is_session_by_text && !session->is_session_by_file) {
         if (false == ctrlm_xraudio_hal_input_set_ctrlm_data_read_cb(session->hal_input_object, ctrlm_voice_data_post_processing_cb, (void*)this)) {
             LOG_ERROR("%s: Failed setting post data read callback to ctrlm\n", __FUNCTION__);
             return(false); 

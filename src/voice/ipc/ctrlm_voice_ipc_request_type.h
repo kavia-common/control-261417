@@ -26,6 +26,7 @@
 
 typedef struct {
    bool                 requires_transcription;
+   bool                 requires_audio_file;
    ctrlm_voice_device_t device;
    ctrlm_voice_format_t format;
    bool                 low_latency;
@@ -41,7 +42,9 @@ typedef bool (*voice_session_request_type_func_t)(ctrlm_voice_ipc_request_config
 typedef struct voice_session_request_type_handler_s { const char *name; voice_session_request_type_func_t func; } voice_session_request_type_handler_t;
 
 bool ctrlm_voice_ipc_request_supported_ptt_transcription(ctrlm_voice_ipc_request_config_t *config);
+bool ctrlm_voice_ipc_request_supported_ptt_audio_file(ctrlm_voice_ipc_request_config_t *config);
 bool ctrlm_voice_ipc_request_supported_mic_transcription(ctrlm_voice_ipc_request_config_t *config);
+bool ctrlm_voice_ipc_request_supported_mic_audio_file(ctrlm_voice_ipc_request_config_t *config);
 bool ctrlm_voice_ipc_request_supported_mic_stream_default(ctrlm_voice_ipc_request_config_t *config);
 bool ctrlm_voice_ipc_request_supported_mic_stream_single(ctrlm_voice_ipc_request_config_t *config);
 bool ctrlm_voice_ipc_request_supported_mic_stream_multi(ctrlm_voice_ipc_request_config_t *config);
