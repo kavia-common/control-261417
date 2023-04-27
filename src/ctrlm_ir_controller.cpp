@@ -85,8 +85,8 @@ void ctrlm_ir_controller_t::destroy_instance() {
 }
 
 ctrlm_ir_controller_t::ctrlm_ir_controller_t() :
-   last_key_time_("Last Keypress Time", 0, "", "last_key_time"),
-   last_key_code_("Last Keypress Code", CTRLM_KEY_CODE_INVALID, "", "last_key_code"),
+   last_key_time_(std::make_shared<ctrlm_uint64_db_attr_t>("Last Keypress Time", 0, "", "last_key_time")),
+   last_key_code_(std::make_shared<ctrlm_uint64_db_attr_t>("Last Keypress Code", CTRLM_KEY_CODE_INVALID, "", "last_key_code")),
    last_key_time_flush_(0),
    mask_key_codes_(true),
    key_thread_msgq_(XR_MQ_INVALID)
@@ -178,49 +178,49 @@ bool ctrlm_ir_controller_t::mask_key_codes_get() const {
 }
 
 time_t ctrlm_ir_controller_t::last_key_time_get() {
-   return (time_t)(last_key_time_.get_value());
+   return (time_t)(last_key_time_->get_value());
 }
 
 void ctrlm_ir_controller_t::last_key_time_set(time_t val) {
-   last_key_time_.set_value(val);
+   last_key_time_->set_value(val);
 }
 
 uint16_t ctrlm_ir_controller_t::last_key_code_get() {
-   return (uint16_t)(last_key_code_.get_value());
+   return (uint16_t)(last_key_code_->get_value());
 }
 
 void ctrlm_ir_controller_t::last_key_code_set(uint16_t val) {
-   last_key_code_.set_value(val);
+   last_key_code_->set_value(val);
 }
 
 void ctrlm_ir_controller_t::last_key_time_update() {
-   last_key_time_.set_value((uint64_t)time(NULL));
+   last_key_time_->set_value((uint64_t)time(NULL));
 
    if(this->last_key_time_get() > last_key_time_flush_) {
       last_key_time_flush_ = this->last_key_time_get() + LAST_KEY_DATABASE_FLUSH_INTERVAL;
-      ctrlm_db_attr_write(&last_key_time_);
-      ctrlm_db_attr_write(&last_key_code_);
+      ctrlm_db_attr_write(last_key_time_);
+      ctrlm_db_attr_write(last_key_code_);
    }
 }
 
 void ctrlm_ir_controller_t::process_event_key(uint16_t key_code) {
-   last_key_code_.set_value((uint64_t)key_code);
+   last_key_code_->set_value((uint64_t)key_code);
    last_key_time_update();
 }
 
 void ctrlm_ir_controller_t::db_table_set(std::string table) {
-   last_key_time_.set_table(table);
-   last_key_code_.set_table(table);
+   last_key_time_->set_table(table);
+   last_key_code_->set_table(table);
 }
 
 void ctrlm_ir_controller_t::db_load() {
-   ctrlm_db_attr_read(&last_key_time_);
-   ctrlm_db_attr_read(&last_key_code_);
+   ctrlm_db_attr_read(last_key_time_.get());
+   ctrlm_db_attr_read(last_key_code_.get());
 }
 
 void ctrlm_ir_controller_t::db_store() {
-   ctrlm_db_attr_write(&last_key_time_);
-   ctrlm_db_attr_write(&last_key_code_);
+   ctrlm_db_attr_write(last_key_time_);
+   ctrlm_db_attr_write(last_key_code_);
 }
 
 void ctrlm_ir_controller_t::print_status() {

@@ -126,7 +126,7 @@ typedef struct {
 
 typedef struct {
    ctrlm_db_queue_msg_header_t header;
-   ctrlm_db_attr_t *           attr;
+   std::weak_ptr<ctrlm_db_attr_t> attr;
 } ctrlm_db_queue_msg_write_attr_t;
 
 typedef struct {
@@ -487,10 +487,13 @@ gpointer ctrlm_db_thread(gpointer param) {
             ctrlm_db_write_blob_(blob->table, blob->key, blob->value, blob->length);
             break;
          }
-        case CTRLM_DB_QUEUE_MSG_TYPE_WRITE_ATTR: {  
+        case CTRLM_DB_QUEUE_MSG_TYPE_WRITE_ATTR: {
             ctrlm_db_queue_msg_write_attr_t *attr = (ctrlm_db_queue_msg_write_attr_t *)msg;
             LOG_DEBUG("%s: WRITE ATTR\n", __FUNCTION__);
-            attr->attr->write_db(g_ctrlm_db.handle);
+            if (auto shared_attr_ptr = attr->attr.lock()) {
+               shared_attr_ptr->write_db(g_ctrlm_db.handle);
+            }
+            attr->attr.reset(); delete attr; msg = NULL;
             break;
          }
          case CTRLM_DB_QUEUE_MSG_TYPE_WRITE_FILE: {
@@ -2662,14 +2665,14 @@ void ctrlm_db_voice_write_par_voice_status(bool status) {
    ctrlm_db_write_uint64(CTRLM_DB_TABLE_VOICE, "par_voice_status", (guint64) (status ? 1 : 0));
 }
 
-void ctrlm_db_attr_write(ctrlm_db_attr_t *attr) {
-   ctrlm_db_queue_msg_write_attr_t *msg = (ctrlm_db_queue_msg_write_attr_t *)g_malloc(sizeof(ctrlm_db_queue_msg_write_attr_t));
-   if(msg == NULL) {
+void ctrlm_db_attr_write(std::weak_ptr<ctrlm_db_attr_t> attr) {
+   ctrlm_db_queue_msg_write_attr_t *msg = new (std::nothrow) ctrlm_db_queue_msg_write_attr_t();
+   if (msg == NULL) {
       LOG_ERROR("%s: Out of memory\n", __FUNCTION__);
       return;
    }
    msg->header.type = CTRLM_DB_QUEUE_MSG_TYPE_WRITE_ATTR;
-   msg->attr        = attr;
+   msg->attr.swap(attr);
 
    ctrlm_db_queue_msg_push((gpointer)msg);
 }

@@ -124,9 +124,9 @@ public:
    void                       write_rcu_unpair_event(uint64_t ieee, std::string reason);
    void                       log_rcu_unpair_event();
 
-   ctrlm_ieee_db_addr_t       ieee_address_;
-   ctrlm_uint64_db_attr_t     unpaired_time_;
-   ctrlm_string_db_attr_t     reason_;
+   std::shared_ptr<ctrlm_ieee_db_addr_t>   ieee_address_;
+   std::shared_ptr<ctrlm_uint64_db_attr_t> unpaired_time_;
+   std::shared_ptr<ctrlm_string_db_attr_t> reason_;
 };
 
 

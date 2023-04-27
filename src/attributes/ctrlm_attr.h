@@ -21,6 +21,7 @@
 #include <iostream>
 #include <iomanip>
 #include <string>
+#include <memory>
 
 #define COUT_HEX_MODIFIER std::setfill('0') << std::setw(2) << std::hex
 

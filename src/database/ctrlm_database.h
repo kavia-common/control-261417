@@ -26,6 +26,7 @@
 #include <ctrlm_ipc.h>
 #include <ctrlm_ipc_rcu.h>
 #include "ctrlm_db_attr.h"
+#include <memory>
 
 #ifdef __cplusplus
 extern "C"
@@ -192,7 +193,7 @@ void ctrlm_db_voice_write_device_status(int device, int status);
 void ctrlm_db_voice_write_audio_ducking_beep_enable(bool enable);
 void ctrlm_db_voice_write_par_voice_status(bool status);
 
-void ctrlm_db_attr_write(ctrlm_db_attr_t *attr);
+void ctrlm_db_attr_write(std::weak_ptr<ctrlm_db_attr_t> attr);
 bool ctrlm_db_attr_read(ctrlm_db_attr_t *attr);
 
 #endif

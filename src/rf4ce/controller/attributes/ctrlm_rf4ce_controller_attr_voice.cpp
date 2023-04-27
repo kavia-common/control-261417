@@ -126,7 +126,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_audio_profiles_t::write_ri
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
             LOG_INFO("%s: %s written to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(temp != this->supported_profiles && false == importing) {
-                ctrlm_db_attr_write(this);
+                ctrlm_db_attr_write(shared_from_this());
             }
         } else {
             LOG_ERROR("%s: buffer is wrong size <%d>\n", __FUNCTION__, len);
@@ -265,7 +265,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_voice_statistics_t::write_rib(ctrlm_r
             if((temp_sessions != this->voice_sessions ||
                 temp_tx_time  != this->tx_time) &&
                 false == importing) {
-                ctrlm_db_attr_write(this);
+                ctrlm_db_attr_write(shared_from_this());
             }
         } else {
             LOG_ERROR("%s: buffer is wrong size <%d>\n", __FUNCTION__, len);

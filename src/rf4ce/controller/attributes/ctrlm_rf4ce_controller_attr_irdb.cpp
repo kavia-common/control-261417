@@ -256,7 +256,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_irdb_status_t::write_rib(c
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
             LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(*this != temp) {
-                ctrlm_db_attr_write(this);
+                ctrlm_db_attr_write(shared_from_this());
                 if(this->updated_listener) {
                     LOG_INFO("%s: calling updated listener for %s\n", __FUNCTION__, this->get_name().c_str());
                     this->updated_listener(*this);

@@ -248,7 +248,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_battery_status_t::write_rib(ctrlm_rf4
                 this->update_time = time(NULL); // Update time
                 this->percent     = battery_level_percent(type, hw_version, this->voltage_unloaded);
                 if(importing == false) {
-                    ctrlm_db_attr_write(this);
+                    ctrlm_db_attr_write(shared_from_this());
                 }
                 if(this->listener) {
                     LOG_INFO("%s: Battery Status updated.. alerting milestones object\n", __FUNCTION__);
@@ -318,7 +318,7 @@ bool ctrlm_rf4ce_battery_voltage_large_jump_counter_t::write_db(ctrlm_db_ctx_t c
 ctrlm_rf4ce_battery_milestones_t::ctrlm_rf4ce_battery_milestones_t(ctrlm_obj_network_t *net, ctrlm_controller_id_t id) :
 ctrlm_attr_t("Battery Milestones"),
 ctrlm_db_attr_t(net, id),
-battery_voltage_large_jump_counter(net, id) 
+battery_voltage_large_jump_counter(std::make_shared<ctrlm_rf4ce_battery_voltage_large_jump_counter_t>(net, id))
 {
     if(net) {
         this->network_id = net->network_id_get();
@@ -446,7 +446,7 @@ uint8_t ctrlm_rf4ce_battery_milestones_t::get_loaded_voltage_battery_last_good()
 }
 
 uint8_t ctrlm_rf4ce_battery_milestones_t::get_battery_voltage_large_jump_counter() const {
-    return(this->battery_voltage_large_jump_counter.counter);
+    return(this->battery_voltage_large_jump_counter->counter);
 }
 
 uint8_t ctrlm_rf4ce_battery_milestones_t::get_battery_voltage_large_decline_detected() const {
@@ -479,10 +479,10 @@ void ctrlm_rf4ce_battery_milestones_t::battery_status_updated(const ctrlm_rf4ce_
             batteries_changed = true;
         } else if(is_batteries_large_voltage_jump(status_new.get_voltage_unloaded(), status_old.get_voltage_unloaded())) {
             update_milestones = false;
-            this->battery_voltage_large_jump_counter.counter++;
-            LOG_WARN("%s: The battery voltage had a large increase but we don't consider the batteries to have changed. battery_voltage_large_jump_counter <%u>  Milestones not updated.  Voltage (old:%4.2fv, new:%4.2fv)\n", __FUNCTION__, this->battery_voltage_large_jump_counter.counter, VOLTAGE_CALC(status_old.get_voltage_unloaded()), VOLTAGE_CALC(status_new.get_voltage_unloaded()));
+            this->battery_voltage_large_jump_counter->counter++;
+            LOG_WARN("%s: The battery voltage had a large increase but we don't consider the batteries to have changed. battery_voltage_large_jump_counter <%u>  Milestones not updated.  Voltage (old:%4.2fv, new:%4.2fv)\n", __FUNCTION__, this->battery_voltage_large_jump_counter->counter, VOLTAGE_CALC(status_old.get_voltage_unloaded()), VOLTAGE_CALC(status_new.get_voltage_unloaded()));
             if(false == importing) {
-                ctrlm_db_attr_write(&this->battery_voltage_large_jump_counter);
+                ctrlm_db_attr_write(this->battery_voltage_large_jump_counter);
             }
         } else if(((status_new.get_voltage_unloaded() < status_old.get_voltage_unloaded()) && (status_old.get_voltage_unloaded() > this->battery_last_good_unloaded_voltage)) ||
                 ((status_new.get_voltage_loaded() < status_old.get_voltage_loaded()) && (status_old.get_voltage_loaded() > this->battery_last_good_loaded_voltage))) {
@@ -518,7 +518,7 @@ void ctrlm_rf4ce_battery_milestones_t::battery_status_updated(const ctrlm_rf4ce_
             this->battery_25_percent_unloaded_voltage        = 0;
             this->battery_5_percent_unloaded_voltage         = 0;
             this->battery_0_percent_unloaded_voltage         = 0;
-            this->battery_voltage_large_jump_counter.counter = 0;
+            this->battery_voltage_large_jump_counter->counter = 0;
             this->battery_voltage_large_decline_detected     = 0;
             threshold_counter                                      = 0;
             battery_event                                          = CTRLM_RCU_BATTERY_EVENT_REPLACED;
@@ -582,7 +582,7 @@ void ctrlm_rf4ce_battery_milestones_t::battery_status_updated(const ctrlm_rf4ce_
 
         // Write milestones to DB
         if(false == importing) {
-            ctrlm_db_attr_write(this);
+            ctrlm_db_attr_write(shared_from_this());
             if(send_event) {
                 // Send message to MAIN QUEUE
                 ctrlm_main_queue_msg_rf4ce_battery_milestone_t *msg = (ctrlm_main_queue_msg_rf4ce_battery_milestone_t *)g_malloc(sizeof(ctrlm_main_queue_msg_rf4ce_battery_milestone_t));
@@ -609,7 +609,7 @@ void ctrlm_rf4ce_battery_milestones_t::battery_status_updated(const ctrlm_rf4ce_
             this->battery_0_percent_timestamp, this->battery_0_percent_actual_percent, VOLTAGE_CALC(this->battery_0_percent_unloaded_voltage));
         LOG_INFO("%s: battery_last_good_timestamp <%ld> battery_last_good_percent_<%d%%> battery_last_good_loaded_voltage <%4.2fv> battery_last_good_unloaded_voltage <%4.2fv> battery_voltage_large_jump_counter <%u> battery_voltage_large_decline_detected_<%d> battery_first_write_ <%d>\n",
             __FUNCTION__, this->battery_last_good_timestamp, this->battery_last_good_percent, VOLTAGE_CALC(this->battery_last_good_loaded_voltage), VOLTAGE_CALC(this->battery_last_good_unloaded_voltage),
-            this->battery_voltage_large_jump_counter.counter, this->battery_voltage_large_decline_detected, this->battery_first_write);
+            this->battery_voltage_large_jump_counter->counter, this->battery_voltage_large_decline_detected, this->battery_first_write);
     }
 }
 
@@ -634,7 +634,7 @@ std::string ctrlm_rf4ce_battery_milestones_t::to_string() const {
     ss << "Battery 25%: "     << "ts <" << this->battery_25_percent_timestamp << "> " <<  "bat % <" << (unsigned int)this->battery_25_percent_actual_percent << "> " <<  "unloaded <" << std::setprecision(3) << std::setfill('0') << VOLTAGE_CALC(this->battery_25_percent_unloaded_voltage) << "v>" << std::endl; ss.copyfmt(f);
     ss << "Battery 5%: "      << "ts <" << this->battery_5_percent_timestamp  << "> " <<  "bat % <" << (unsigned int)this->battery_5_percent_actual_percent  << "> " <<  "unloaded <" << std::setprecision(3) << std::setfill('0') << VOLTAGE_CALC(this->battery_5_percent_unloaded_voltage)  << "v>" << std::endl; ss.copyfmt(f);
     ss << "Battery 0%: "      << "ts <" << this->battery_0_percent_timestamp  << "> " <<  "bat % <" << (unsigned int)this->battery_0_percent_actual_percent  << "> " <<  "unloaded <" << std::setprecision(3) << std::setfill('0') << VOLTAGE_CALC(this->battery_0_percent_unloaded_voltage)  << "v>" << std::endl; ss.copyfmt(f);
-    ss << "Large Jump Counter: " << (unsigned int)this->battery_voltage_large_jump_counter.counter << std::endl;
+    ss << "Large Jump Counter: " << (unsigned int)this->battery_voltage_large_jump_counter->counter << std::endl;
     ss << "Large Decline Detected: " << (this->battery_voltage_large_decline_detected > 0 ? "YES" : "NO") << std::endl;   
 
     return(ss.str());
@@ -758,7 +758,7 @@ bool ctrlm_rf4ce_battery_milestones_t::read_db(ctrlm_db_ctx_t ctx) {
     } else {
         LOG_WARN("%s: failed to read <%s - battery_0_percent_unloaded_voltage>\n", __FUNCTION__, this->get_name().c_str());
     }
-    this->battery_voltage_large_jump_counter.read_db(ctx);
+    this->battery_voltage_large_jump_counter->read_db(ctx);
 
     if(ret) {
         LOG_INFO("%s: %s read from database:\n%s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
@@ -850,7 +850,7 @@ bool ctrlm_rf4ce_battery_milestones_t::write_db(ctrlm_db_ctx_t ctx) {
     } else {
         LOG_WARN("%s: failed to write <%s - battery_0_percent_unloaded_voltage>\n", __FUNCTION__, this->get_name().c_str());
     }
-    this->battery_voltage_large_jump_counter.write_db(ctx);
+    this->battery_voltage_large_jump_counter->write_db(ctx);
 
     if(ret) {
         LOG_INFO("%s: %s written to database:\n%s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());

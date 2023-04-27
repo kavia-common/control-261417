@@ -664,67 +664,67 @@ public:
    void metrics_tag_reset();
 
 private:
-   ctrlm_obj_network_rf4ce_t *             obj_network_rf4ce_;
-   bool                                    loading_db_;
-   bool                                    stored_in_db_;
-   void *                                  pairing_data_;
-   unsigned short                          short_address_;
-   ctrlm_rf4ce_result_validation_t         validation_result_; // simple enum type..
-   ctrlm_rcu_configuration_result_t        configuration_result_; // simple enum type..
-   ctrlm_rf4ce_rib_t                       rib_;
-   ctrlm_rf4ce_sw_version_t                version_software_;
-   ctrlm_rf4ce_dsp_version_t               version_dsp_;
-   ctrlm_rf4ce_keyword_model_version_t     version_keyword_model_;
-   ctrlm_rf4ce_arm_version_t               version_arm_;
-   ctrlm_rf4ce_irdb_version_t              version_irdb_;
-   ctrlm_rf4ce_bootloader_version_t        version_bootloader_;
-   ctrlm_rf4ce_golden_version_t            version_golden_;
-   ctrlm_rf4ce_audio_data_version_t        version_audio_data_;
-   ctrlm_rf4ce_hw_version_t                version_hardware_;
-   ctrlm_rf4ce_sw_build_id_t               version_build_id_;
-   ctrlm_rf4ce_dsp_build_id_t              version_dsp_build_id_;
-   ctrlm_rf4ce_battery_status_t            battery_status_;
-   ctrlm_rf4ce_battery_milestones_t        battery_milestones_;
-   ctrlm_rf4ce_voice_command_status_t      voice_command_status_;
-   ctrlm_rf4ce_voice_command_length_t      voice_command_length_;
-   ctrlm_rf4ce_firmware_updated_t          firmware_updated_;
-   ctrlm_rf4ce_controller_audio_profiles_t audio_profiles_ctrl_;
-   ctrlm_rf4ce_voice_statistics_t          voice_statistics_;
-   ctrlm_rf4ce_voice_session_statistics_t  voice_session_statistics_;
-   ctrlm_rf4ce_rib_entries_updated_t       rib_entries_updated_;
-   ctrlm_rf4ce_product_name_t              product_name_;
-   ctrlm_rf4ce_controller_type_t           controller_type_;
-   ctrlm_rf4ce_controller_capabilities_t   capabilities_;
-   guchar                                  download_rate_;
-   ctrlm_rf4ce_controller_irdb_status_t    controller_irdb_status_;
-   gboolean                                controller_irdb_status_is_new_;
-   ctrlm_rf4ce_controller_ir_rf_database_status_t ir_rf_database_status_;
-   controller_reboot_reason_t              reboot_reason_;        // NEXT
-   guchar                                  reboot_voltage_level_; // NEXT
-   guint32                                 reboot_assert_number_; // NEXT
-   time_t                                  reboot_time_;          // NEXT
-   guint16                                 memory_available_;
-   guint16                                 memory_largest_;
-   gboolean                                download_in_progress_;
-   guint16                                 download_image_id_;
-   bool                                    autobind_in_progress_;
-   bool                                    binding_button_in_progress_;
-   bool                                    screen_bind_in_progress_;
-   ctrlm_rcu_binding_type_t                binding_type_;
-   ctrlm_rcu_validation_type_t             validation_type_;
-   ctrlm_rcu_binding_security_type_t       binding_security_type_;
-   ctrlm_rcu_binding_type_t                backup_binding_type_;
-   ctrlm_rcu_validation_type_t             backup_validation_type_;
-   ctrlm_rcu_binding_security_type_t       backup_binding_security_type_;
-   time_t                                  time_last_checkin_for_device_update_;
-   gboolean                                manual_poll_firmware_;
-   gboolean                                manual_poll_audio_data_;
-   ctrlm_rf4ce_device_update_audio_theme_t audio_theme_;
-   ctrlm_rf4ce_controller_memory_dump_t    memory_dump_;
-   bool                                    print_firmware_on_button_press;
-   gboolean                                has_battery_;
-   gboolean                                has_dsp_;
-   gboolean                                battery_first_write_;
+   ctrlm_obj_network_rf4ce_t *                              obj_network_rf4ce_;
+   bool                                                     loading_db_;
+   bool                                                     stored_in_db_;
+   void *                                                   pairing_data_;
+   unsigned short                                           short_address_;
+   ctrlm_rf4ce_result_validation_t                          validation_result_; // simple enum type..
+   ctrlm_rcu_configuration_result_t                         configuration_result_; // simple enum type..
+   ctrlm_rf4ce_rib_t                                        rib_;
+   std::shared_ptr<ctrlm_rf4ce_sw_version_t>                version_software_;
+   std::shared_ptr<ctrlm_rf4ce_dsp_version_t>               version_dsp_;
+   std::shared_ptr<ctrlm_rf4ce_keyword_model_version_t>     version_keyword_model_;
+   std::shared_ptr<ctrlm_rf4ce_arm_version_t>               version_arm_;
+   std::shared_ptr<ctrlm_rf4ce_irdb_version_t>              version_irdb_;
+   std::shared_ptr<ctrlm_rf4ce_bootloader_version_t>        version_bootloader_;
+   std::shared_ptr<ctrlm_rf4ce_golden_version_t>            version_golden_;
+   std::shared_ptr<ctrlm_rf4ce_audio_data_version_t>        version_audio_data_;
+   std::shared_ptr<ctrlm_rf4ce_hw_version_t>                version_hardware_;
+   std::shared_ptr<ctrlm_rf4ce_sw_build_id_t>               version_build_id_;
+   std::shared_ptr<ctrlm_rf4ce_dsp_build_id_t>              version_dsp_build_id_;
+   std::shared_ptr<ctrlm_rf4ce_battery_status_t>            battery_status_;
+   std::shared_ptr<ctrlm_rf4ce_battery_milestones_t>        battery_milestones_;
+   ctrlm_rf4ce_voice_command_status_t                       voice_command_status_;
+   ctrlm_rf4ce_voice_command_length_t                       voice_command_length_;
+   ctrlm_rf4ce_firmware_updated_t                           firmware_updated_;
+   std::shared_ptr<ctrlm_rf4ce_controller_audio_profiles_t> audio_profiles_ctrl_;
+   std::shared_ptr<ctrlm_rf4ce_voice_statistics_t>          voice_statistics_;
+   ctrlm_rf4ce_voice_session_statistics_t                   voice_session_statistics_;
+   ctrlm_rf4ce_rib_entries_updated_t                        rib_entries_updated_;
+   std::shared_ptr<ctrlm_rf4ce_product_name_t>              product_name_;
+   ctrlm_rf4ce_controller_type_t                            controller_type_;
+   std::shared_ptr<ctrlm_rf4ce_controller_capabilities_t>   capabilities_;
+   guchar                                                   download_rate_;
+   std::shared_ptr<ctrlm_rf4ce_controller_irdb_status_t>    controller_irdb_status_;
+   gboolean                                                 controller_irdb_status_is_new_;
+   ctrlm_rf4ce_controller_ir_rf_database_status_t           ir_rf_database_status_;
+   controller_reboot_reason_t                               reboot_reason_;        // NEXT
+   guchar                                                   reboot_voltage_level_; // NEXT
+   guint32                                                  reboot_assert_number_; // NEXT
+   time_t                                                   reboot_time_;          // NEXT
+   guint16                                                  memory_available_;
+   guint16                                                  memory_largest_;
+   gboolean                                                 download_in_progress_;
+   guint16                                                  download_image_id_;
+   bool                                                     autobind_in_progress_;
+   bool                                                     binding_button_in_progress_;
+   bool                                                     screen_bind_in_progress_;
+   ctrlm_rcu_binding_type_t                                 binding_type_;
+   ctrlm_rcu_validation_type_t                              validation_type_;
+   ctrlm_rcu_binding_security_type_t                        binding_security_type_;
+   ctrlm_rcu_binding_type_t                                 backup_binding_type_;
+   ctrlm_rcu_validation_type_t                              backup_validation_type_;
+   ctrlm_rcu_binding_security_type_t                        backup_binding_security_type_;
+   time_t                                                   time_last_checkin_for_device_update_;
+   gboolean                                                 manual_poll_firmware_;
+   gboolean                                                 manual_poll_audio_data_;
+   ctrlm_rf4ce_device_update_audio_theme_t                  audio_theme_;
+   ctrlm_rf4ce_controller_memory_dump_t                     memory_dump_;
+   bool                                                     print_firmware_on_button_press;
+   gboolean                                                 has_battery_;
+   gboolean                                                 has_dsp_;
+   gboolean                                                 battery_first_write_;
 
    gboolean                                configuration_complete_failure_;
 

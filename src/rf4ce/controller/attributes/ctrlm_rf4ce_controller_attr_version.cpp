@@ -149,7 +149,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_sw_version_t::write_rib(ctrlm_rf4ce_r
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
             LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(*this != temp && false == importing) {
-                ctrlm_db_attr_write(this);
+                ctrlm_db_attr_write(shared_from_this());
             }
         } else {
             LOG_ERROR("%s: data is invalid size <%d>\n", __FUNCTION__, len);
@@ -388,7 +388,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_hw_version_t::write_rib(ctrlm_rf4ce_r
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
             LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(*this != temp && false == importing) {
-                ctrlm_db_attr_write(this);
+                ctrlm_db_attr_write(shared_from_this());
             }
         } else {
             LOG_ERROR("%s: data is invalid size <%d>\n", __FUNCTION__, len);
@@ -633,7 +633,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_sw_build_id_t::write_rib(ctrlm_rf4ce_
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
             LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(*this != temp) {
-                ctrlm_db_attr_write(this);
+                ctrlm_db_attr_write(shared_from_this());
             }
         } else {
             LOG_ERROR("%s: data is invalid size <%d>\n", __FUNCTION__, len);
