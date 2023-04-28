@@ -384,6 +384,7 @@ void ctrlm_obj_network_ble_t::hal_init_complete()
 
    // Read IR RF Database from database
    ir_rf_database_.load_db();
+   LOG_INFO("%s:\n%s\n", __PRETTY_FUNCTION__, this->ir_rf_database_.to_string(true).c_str());
 }
 // ------------------------------------------------------------------------------------------------------------------------------------------------------------------
 // END - Main init functions of the BLE Network and HAL
@@ -696,7 +697,6 @@ void ctrlm_obj_network_ble_t::req_process_ir_clear_codes(void *data, int size) {
          LOG_ERROR("%s: Controller doesn't exist!\n", __PRETTY_FUNCTION__);
       } else {
          ir_rf_database_.clear_ir_codes();
-         ir_rf_database_.store_db();
          LOG_INFO("%s:\n%s\n", __PRETTY_FUNCTION__, ir_rf_database_.to_string(true).c_str());
          controllers_[controller_id]->irdb_entry_id_name_set(CTRLM_IRDB_DEV_TYPE_TV, "0");
          controllers_[controller_id]->irdb_entry_id_name_set(CTRLM_IRDB_DEV_TYPE_AVR, "0");

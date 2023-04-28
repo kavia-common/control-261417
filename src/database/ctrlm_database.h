@@ -49,6 +49,7 @@ void ctrlm_db_voice_settings_write(guchar *data, guint32 length);
 void ctrlm_db_voice_settings_read(guchar **data, guint32 *length);
 void ctrlm_db_ir_rf_database_write(ctrlm_key_code_t key_code, guchar *data, guint32 length);
 void ctrlm_db_ir_rf_database_read(ctrlm_key_code_t key_code, guchar **data, guint32 *length);
+void ctrlm_db_ir_rf_database_delete(ctrlm_key_code_t key_code);
 void ctrlm_db_target_irdb_status_write(guchar *data, guint32 length);
 void ctrlm_db_target_irdb_status_read(guchar **data, guint32 *length);
 void ctrlm_db_voice_settings_remove();

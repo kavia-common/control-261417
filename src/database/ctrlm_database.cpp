@@ -612,6 +612,13 @@ void ctrlm_db_ir_rf_database_read(ctrlm_key_code_t key_code, guchar **data, guin
    ctrlm_db_read_blob(CTRLM_DB_TABLE_CTRLMGR, ctrlm_key_code_str(key_code), data, length);
 }
 
+void ctrlm_db_ir_rf_database_delete(ctrlm_key_code_t key_code) {
+   int rc = ctrlm_db_delete(CTRLM_DB_TABLE_CTRLMGR, ctrlm_key_code_str(key_code));
+   if(rc != 0) {
+      LOG_INFO("%s: error deleting key %s\n", __FUNCTION__, ctrlm_key_code_str(key_code));
+   }
+}
+
 void ctrlm_db_target_irdb_status_write(guchar *data, guint32 length) {
    ctrlm_db_write_blob(CTRLM_DB_TABLE_CTRLMGR, CTRLM_DB_TABLE_TARGET_IRDB_STATUS, data, length);
 }

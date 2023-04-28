@@ -25,7 +25,9 @@ ctrlm_ir_rf_db_t::ctrlm_ir_rf_db_t(bool power_toggle_favor_tv, bool power_discre
 }
 
 ctrlm_ir_rf_db_t::~ctrlm_ir_rf_db_t() {
-    this->clear_ir_codes();
+    for(auto itr = this->ir_rf_db.begin(); itr != this->ir_rf_db.end(); itr++) {
+        this->remove_entry(itr->first);
+    }
 }
 
 bool ctrlm_ir_rf_db_t::add_ir_code_entry(ctrlm_ir_rf_db_entry_t *entry, ctrlm_key_code_t key) {
@@ -201,6 +203,7 @@ void ctrlm_ir_rf_db_t::clear_avr_ir_codes() {
 
 void ctrlm_ir_rf_db_t::clear_ir_codes() {
     for(auto itr = this->ir_rf_db.begin(); itr != this->ir_rf_db.end(); itr++) {
+        ctrlm_db_ir_rf_database_delete(itr->first);
         this->remove_entry(itr->first);
     }
 }
