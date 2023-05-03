@@ -407,7 +407,7 @@ typedef enum {
 } ctrlm_ble_state_t;
 
 typedef enum {
-   CTRLM_IR_STATE_IDLE,                    // no activity
+   CTRLM_IR_STATE_IDLE = 0,                // no activity
    CTRLM_IR_STATE_WAITING,                 // IR programming in progress
    CTRLM_IR_STATE_COMPLETE,                // IR programming completed successfully
    CTRLM_IR_STATE_FAILED,                  // IR programming failed
@@ -416,9 +416,9 @@ typedef enum {
 
 typedef enum {
    CTRLM_FMR_DISABLE = 0,
-   CTRLM_FMR_LEVEL_MID = 1,
-   CTRLM_FMR_LEVEL_HIGH = 2,
-   CTRLM_FMR_LEVEL_INVALID = 3
+   CTRLM_FMR_LEVEL_MID ,
+   CTRLM_FMR_LEVEL_HIGH,
+   CTRLM_FMR_LEVEL_INVALID
 } ctrlm_fmr_alarm_level_t;
 
 /// @brief audio capture container settings

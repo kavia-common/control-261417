@@ -162,7 +162,7 @@ static class ctrlm_ble_network_factory_obj_t {
 ctrlm_obj_network_ble_t::ctrlm_obj_network_ble_t(ctrlm_network_type_t type, ctrlm_network_id_t id, const char *name, gboolean mask_key_codes, json_t *json_obj_net, GThread *original_thread) :
    ctrlm_obj_network_t(type, id, name, mask_key_codes, original_thread),
    last_rcu_unpair_metrics_(*this),
-   ir_rf_database_(false) // remotes with both TV & AVR codes, AVR code is favored in the power toggle spot
+   ir_rf_database_(true) // remotes with both TV & AVR codes, TV code is favored in the power toggle spot
 {
    LOG_INFO("ctrlm_obj_network_ble_t constructor - Type (%u) Id (%u) Name (%s)\n", type_, id_, name_.c_str());
    version_                     = "unknown";
@@ -1742,6 +1742,8 @@ ctrlm_controller_id_t ctrlm_obj_network_ble_t::controller_add(ctrlm_hal_ble_rcu_
       if (rcu_data.wakeup_config != 0xFF) { controller->setWakeupConfig(rcu_data.wakeup_config); }
       if (rcu_data.wakeup_custom_list_size != 0) { controller->setWakeupCustomList(rcu_data.wakeup_custom_list, rcu_data.wakeup_custom_list_size); }
       if (rcu_data.num_irdbs_supported != 0) { controller->setSupportedIrdbs(rcu_data.irdbs_supported, rcu_data.num_irdbs_supported); }
+      if (rcu_data.last_wakeup_key != 0xFF) { controller->setLastWakeupKey(rcu_data.last_wakeup_key); }
+
       controller->db_store();
    }
    return id;

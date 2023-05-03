@@ -1568,7 +1568,7 @@ static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_PAIRING_CODE;
     } else if (0 == prop.compare("State")) {
         g_variant_get (value, "u", &uint_variant);
-        rcu_status.state = (ctrlm_ble_state_t)uint_variant;
+        rcu_status.state = (uint_variant >= CTRLM_BLE_STATE_UNKNOWN) ? CTRLM_BLE_STATE_UNKNOWN : (ctrlm_ble_state_t)uint_variant;
         LOG_DEBUG("%s: Item '%s' = <%s>\n", __FUNCTION__, prop.c_str(), ctrlm_ble_utils_RcuStateToString(rcu_status.state));
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_STATE;
     } else if (0 == prop.compare("Upgrading")) {
@@ -1584,12 +1584,12 @@ static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *
     } else if (0 == prop.compare("UnpairReason")) {
         g_variant_get (value, "y", &char_variant);
         LOG_DEBUG("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), char_variant);
-        rcu_status.rcu_data.unpair_reason = (ctrlm_ble_RcuUnpairReason_t)char_variant;
+        rcu_status.rcu_data.unpair_reason = ((uint8_t)char_variant >= CTRLM_BLE_RCU_UNPAIR_REASON_INVALID) ? CTRLM_BLE_RCU_UNPAIR_REASON_INVALID : (ctrlm_ble_RcuUnpairReason_t)char_variant;
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_UNPAIR_REASON;
     } else if (0 == prop.compare("RebootReason")) {
         g_variant_get (value, "y", &char_variant);
         LOG_DEBUG("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), char_variant);
-        rcu_status.rcu_data.reboot_reason = (ctrlm_ble_RcuRebootReason_t)char_variant;
+        rcu_status.rcu_data.reboot_reason = ((uint8_t)char_variant >= CTRLM_BLE_RCU_REBOOT_REASON_INVALID) ? CTRLM_BLE_RCU_REBOOT_REASON_INVALID : (ctrlm_ble_RcuRebootReason_t)char_variant;
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_REBOOT_REASON;
     } else if (0 == prop.compare("LastKeypress")) {
         g_variant_get (value, "y", &char_variant);
