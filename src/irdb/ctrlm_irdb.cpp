@@ -97,6 +97,7 @@ ctrlm_irdb_t::~ctrlm_irdb_t() {
 }
 
 bool comp_autolookup_ranked_list (ctrlm_irdb_autolookup_entry_ranked_t i,ctrlm_irdb_autolookup_entry_ranked_t j) { 
+    // Sort descending order
     return (i.rank > j.rank);
 }
 
@@ -196,11 +197,18 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
 
     // Sort the code lists by the rank value in descending order so that the best codes are listed first in the lists.
     if(ret.count(CTRLM_IRDB_DEV_TYPE_TV) > 0) {
+        // sort, but keep the original order of items that have the same rank
         std::stable_sort(ret[CTRLM_IRDB_DEV_TYPE_TV].begin(), ret[CTRLM_IRDB_DEV_TYPE_TV].end(), comp_autolookup_ranked_list);
+        // delete duplicate entries
+        ret[CTRLM_IRDB_DEV_TYPE_TV].erase( unique( ret[CTRLM_IRDB_DEV_TYPE_TV].begin(), ret[CTRLM_IRDB_DEV_TYPE_TV].end() ), ret[CTRLM_IRDB_DEV_TYPE_TV].end() );
     }
     if(ret.count(CTRLM_IRDB_DEV_TYPE_AVR) > 0) {
+        // sort, but keep the original order of items that have the same rank
         std::stable_sort(ret[CTRLM_IRDB_DEV_TYPE_AVR].begin(), ret[CTRLM_IRDB_DEV_TYPE_AVR].end(), comp_autolookup_ranked_list);
+        // delete duplicate entries
+        ret[CTRLM_IRDB_DEV_TYPE_AVR].erase( unique( ret[CTRLM_IRDB_DEV_TYPE_AVR].begin(), ret[CTRLM_IRDB_DEV_TYPE_AVR].end() ), ret[CTRLM_IRDB_DEV_TYPE_AVR].end() );
     }
+
     return(ret);
 }
 

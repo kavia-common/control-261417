@@ -80,6 +80,10 @@ public:
         this->rank = 0;
     }
 };
+inline bool operator==(const ctrlm_irdb_autolookup_entry_ranked_t& lhs, const ctrlm_irdb_autolookup_entry_ranked_t& rhs) {
+    return (lhs.id.compare(rhs.id) == 0);
+}
+
 typedef std::vector<ctrlm_irdb_autolookup_entry_ranked_t>                          ctrlm_irdb_autolookup_ranked_list_t;
 typedef std::map<ctrlm_irdb_dev_type_t,ctrlm_irdb_autolookup_ranked_list_t> ctrlm_irdb_autolookup_ranked_list_by_type_t;
 // End Autolookup
