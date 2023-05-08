@@ -3054,12 +3054,12 @@ gpointer ctrlm_main_thread(gpointer param) {
                      (net->*dqm->msg_handler.n)(dqm->data, dqm->data_len);
                   } else {               // This occurs when the network_id is "supposed" to be passed in, let's check
                      vector<ctrlm_obj_network_t *> nets;
-                     if(ctrlm_network_id_is_valid(dqm->header.network_id)) { // Valid network id, this is only for one network
-                        nets.push_back(g_ctrlm.networks[dqm->header.network_id]);
-                     } else if(dqm->header.network_id == CTRLM_MAIN_NETWORK_ID_ALL) { // This is for ALL networks, this is still valid
+                     if(dqm->header.network_id == CTRLM_MAIN_NETWORK_ID_ALL) { // This is for ALL networks, this is still valid
                         for(const auto &itr : g_ctrlm.networks) {
                            nets.push_back(itr.second);
                         }
+                     } else if(ctrlm_network_id_is_valid(dqm->header.network_id)) { // Valid network id, this is only for one network
+                        nets.push_back(g_ctrlm.networks[dqm->header.network_id]);
                      } else {
                         if(dqm->header.network_id != CTRLM_MAIN_NETWORK_ID_DSP) {
                            LOG_ERROR("%s: Invalid Network ID! %u\n", __FUNCTION__, dqm->header.network_id);
