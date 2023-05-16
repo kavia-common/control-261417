@@ -21,7 +21,7 @@
 #include "ctrlm_irdb_stub.h"
 #include "ctrlm_irdb_ipc_iarm_thunder.h"
 
-ctrlm_irdb_stub_t::ctrlm_irdb_stub_t(ctrlm_irdb_mode_t mode) : ctrlm_irdb_t(mode) {
+ctrlm_irdb_stub_t::ctrlm_irdb_stub_t(ctrlm_irdb_mode_t mode, bool platform_tv) : ctrlm_irdb_t(mode, platform_tv) {
     LOG_INFO("%s: registering for IARM Thunder calls\n", __FUNCTION__);
     this->ipc = new ctrlm_irdb_ipc_iarm_thunder_t();
     this->ipc->register_ipc();

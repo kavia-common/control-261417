@@ -653,7 +653,12 @@ int main(int argc, char *argv[]) {
 
    #ifdef IRDB_ENABLED
    LOG_INFO("ctrlm_main: create IRDB object\n");
-   g_ctrlm.irdb = ctrlm_irdb_create();
+   #ifdef PLATFORM_TV
+   bool platform_tv = true;
+   #else
+   bool platform_tv = false;
+   #endif
+   g_ctrlm.irdb = ctrlm_irdb_create(platform_tv);
    #endif
 
 #ifdef AUTH_ENABLED

@@ -20,6 +20,6 @@
 #include "ctrlm_irdb_factory.h"
 #include "ctrlm_irdb_stub.h"
 
-ctrlm_irdb_t *ctrlm_irdb_create() {
-    return(new ctrlm_irdb_stub_t(CTRLM_IRDB_MODE_OFFLINE));
+ctrlm_irdb_t *ctrlm_irdb_create(bool platform_tv) {
+    return(new ctrlm_irdb_stub_t(CTRLM_IRDB_MODE_OFFLINE, platform_tv));
 }

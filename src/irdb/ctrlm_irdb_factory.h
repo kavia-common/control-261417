@@ -21,6 +21,6 @@
 #define __CTRLM_IRDB_FACTORY_H__
 #include "ctrlm_irdb.h"
 
-ctrlm_irdb_t *ctrlm_irdb_create();
+ctrlm_irdb_t *ctrlm_irdb_create(bool platform_tv);
 
 #endif

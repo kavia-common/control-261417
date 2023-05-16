@@ -29,14 +29,6 @@
 #include "ctrlm_hal.h"
 #include "ctrlm_ipc_key_codes.h"
 #include "ctrlm_irdb_ipc.h"
-#if   defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
-#include "ctrlm_thunder_plugin_display_settings.h"
-#include "ctrlm_thunder_plugin_cec.h"
-#include "ctrlm_thunder_plugin_cec_source.h"
-#elif defined (PLATFORM_TV) && defined(CTRLM_THUNDER)
-#include "ctrlm_thunder_plugin_hdmi_input.h"
-#include "ctrlm_thunder_plugin_cec_sink.h"
-#endif
 
 typedef enum {
     CTRLM_IRDB_MODE_OFFLINE,
@@ -121,7 +113,7 @@ typedef struct {
 
 class ctrlm_irdb_t {
 public:
-    ctrlm_irdb_t(ctrlm_irdb_mode_t mode);
+    ctrlm_irdb_t(ctrlm_irdb_mode_t mode, bool platform_tv);
     virtual ~ctrlm_irdb_t();
 
     bool                                                get_initialized();
@@ -134,11 +126,7 @@ public:
     virtual bool                                        clear_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id)                                                                        = 0;
     virtual bool                                        can_get_ir_codes_by_autolookup();
     virtual bool                                        initialize_irdb();
-
-#if defined(CTRLM_THUNDER)
-public:
-    virtual void                                  on_thunder_ready();
-#endif
+    virtual void                                        on_thunder_ready();
 
 protected:
     virtual ctrlm_irdb_autolookup_ranked_list_t get_ir_codes_by_infoframe(ctrlm_irdb_dev_type_t &type, unsigned char *infoframe, size_t infoframe_len)                                                    = 0;
@@ -154,29 +142,9 @@ protected:
 
 protected:
     ctrlm_irdb_mode_t mode;
+    bool              platform_tv;
     ctrlm_irdb_ipc_t *ipc;
     volatile gint     initialized;
-
-private:
-#if   defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
-#if   defined(IRDB_HDMI_DISCOVERY)
-    Thunder::DisplaySettings::ctrlm_thunder_plugin_display_settings_t display_settings;
-#endif
-#if   defined(IRDB_CEC_DISCOVERY)
-#if   defined(IRDB_CEC_FLEX2)
-    Thunder::CEC::ctrlm_thunder_plugin_cec_source_t                   cec;
-#else
-    Thunder::CEC::ctrlm_thunder_plugin_cec_t                          cec;
-#endif
-#endif
-#elif defined(PLATFORM_TV) && defined(CTRLM_THUNDER)
-#if   defined(IRDB_HDMI_DISCOVERY)
-    Thunder::HDMIInput::ctrlm_thunder_plugin_hdmi_input_t             hdmi_input;
-#endif
-#if   defined(IRDB_CEC_DISCOVERY)
-    Thunder::CECSink::ctrlm_thunder_plugin_cec_sink_t                 cec_sink;
-#endif
-#endif
 
 };
 

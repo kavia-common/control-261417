@@ -24,7 +24,7 @@
 
 class ctrlm_irdb_stub_t : public ctrlm_irdb_t {
 public:
-    ctrlm_irdb_stub_t(ctrlm_irdb_mode_t mode);
+    ctrlm_irdb_stub_t(ctrlm_irdb_mode_t mode, bool platform_tv);
     ~ctrlm_irdb_stub_t();
 
     ctrlm_irdb_manufacturer_list_t              get_manufacturers(ctrlm_irdb_dev_type_t type, std::string prefix = "");

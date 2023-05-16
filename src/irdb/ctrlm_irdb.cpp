@@ -24,7 +24,37 @@
 #include "ctrlm_utils.h"
 #if defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
 #include "ctrlm_thunder_controller.h"
+#include "ctrlm_thunder_plugin_display_settings.h"
+#include "ctrlm_thunder_plugin_cec.h"
+#include "ctrlm_thunder_plugin_cec_source.h"
+#elif defined (PLATFORM_TV) && defined(CTRLM_THUNDER)
+#include "ctrlm_thunder_plugin_hdmi_input.h"
+#include "ctrlm_thunder_plugin_cec_sink.h"
 #endif
+
+typedef struct {
+#if   defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
+#if   defined(IRDB_HDMI_DISCOVERY)
+   Thunder::DisplaySettings::ctrlm_thunder_plugin_display_settings_t display_settings;
+#endif
+#if   defined(IRDB_CEC_DISCOVERY)
+#if   defined(IRDB_CEC_FLEX2)
+   Thunder::CEC::ctrlm_thunder_plugin_cec_source_t                   cec;
+#else
+   Thunder::CEC::ctrlm_thunder_plugin_cec_t                          cec;
+#endif
+#endif
+#elif defined(PLATFORM_TV) && defined(CTRLM_THUNDER)
+#if   defined(IRDB_HDMI_DISCOVERY)
+   Thunder::HDMIInput::ctrlm_thunder_plugin_hdmi_input_t             hdmi_input;
+#endif
+#if   defined(IRDB_CEC_DISCOVERY)
+   Thunder::CECSink::ctrlm_thunder_plugin_cec_sink_t                 cec_sink;
+#endif
+#endif
+} ctrlm_irdb_global_t;
+
+ctrlm_irdb_global_t g_irdb;
 
 
 ctrlm_irdb_ir_code_set_t::ctrlm_irdb_ir_code_set_t(ctrlm_irdb_dev_type_t type, ctrlm_irdb_ir_entry_id_t id) {
@@ -64,8 +94,9 @@ static void _on_thunder_ready(void *data) {
 }
 #endif
 
-ctrlm_irdb_t::ctrlm_irdb_t(ctrlm_irdb_mode_t mode) {
+ctrlm_irdb_t::ctrlm_irdb_t(ctrlm_irdb_mode_t mode, bool platform_tv) {
     this->mode        = mode;
+    this->platform_tv = platform_tv;
     this->ipc         = NULL;
     this->initialized = 0;
 #if defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
@@ -109,7 +140,7 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
 #if defined(IRDB_HDMI_DISCOVERY)
     // Check EDID data
     std::vector<uint8_t> edid;
-    this->display_settings.get_edid(edid);
+    g_irdb.display_settings.get_edid(edid);
     if(edid.size() > 0) {
         ctrlm_irdb_dev_type_t type = CTRLM_IRDB_DEV_TYPE_INVALID;
         auto ir_codes = this->get_ir_codes_by_edid(type, edid.data(), edid.size());
@@ -129,7 +160,7 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
 #if defined(IRDB_CEC_DISCOVERY)
     // Check CEC data
     std::vector<Thunder::CEC::cec_device_t> cec_devices;
-    this->cec.get_cec_devices(cec_devices);
+    g_irdb.cec.get_cec_devices(cec_devices);
     if(cec_devices.size() > 0) {
         for(auto &itr : cec_devices) {
             ctrlm_irdb_dev_type_t type = CTRLM_IRDB_DEV_TYPE_INVALID;
@@ -152,7 +183,7 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
 #if defined(IRDB_HDMI_DISCOVERY)
     // Check Infoframe data
     std::map<int, std::vector<uint8_t> > infoframes;
-    this->hdmi_input.get_infoframes(infoframes);
+    g_irdb.hdmi_input.get_infoframes(infoframes);
     for(auto &itr : infoframes) {
         if(itr.second.size() > 0) {
             ctrlm_irdb_dev_type_t type = CTRLM_IRDB_DEV_TYPE_INVALID;
@@ -174,7 +205,7 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
 #if defined(IRDB_CEC_DISCOVERY)
     // Check CEC data
     std::vector<Thunder::CEC::cec_device_t> cec_devices;
-    this->cec_sink.get_cec_devices(cec_devices);
+    g_irdb.cec_sink.get_cec_devices(cec_devices);
     if(cec_devices.size() > 0) {
         for(auto &itr : cec_devices) {
             ctrlm_irdb_dev_type_t type = CTRLM_IRDB_DEV_TYPE_INVALID;
@@ -224,13 +255,12 @@ bool ctrlm_irdb_t::get_initialized() {
     return(this->initialized > 0);
 }
 
-#if defined(CTRLM_THUNDER)
 void ctrlm_irdb_t::on_thunder_ready() {
-    #if defined(PLATFORM_STB) && defined(IRDB_CEC_DISCOVERY)
-    if(!this->cec.is_activated()) {
+    #if defined(PLATFORM_STB) && defined(CTRLM_THUNDER) && defined(IRDB_CEC_DISCOVERY)
+    if(!g_irdb.cec.is_activated()) {
         LOG_INFO("%s: CEC Thunder Plugin not activated.. Activating..\n", __FUNCTION__);
-        if(this->cec.activate()) {
-            if(this->cec.enable(true)) {
+        if(g_irdb.cec.activate()) {
+            if(g_irdb.cec.enable(true)) {
                 LOG_INFO("%s: CEC enabled\n", __FUNCTION__);
             } else {
                 LOG_WARN("%s: CEC failed to enable\n", __FUNCTION__);
@@ -241,7 +271,6 @@ void ctrlm_irdb_t::on_thunder_ready() {
     }
     #endif
 }
-#endif
 
 bool ctrlm_irdb_t::_set_ir_codes(ctrlm_network_id_t network_id, ctrlm_controller_id_t controller_id, ctrlm_irdb_ir_code_set_t &ir_codes, ctrlm_irdb_vendor_t vendor) {
     bool ret = false;
