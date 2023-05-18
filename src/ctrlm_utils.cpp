@@ -1273,10 +1273,10 @@ static const map<uint16_t, tuple<const char*, const char*>> ctrlm_ble_key_names 
    {KEY_BATTERY,       {"Battery Low",          "Battery Low"}},
    {KEY_F16,           {"Plus",                 "Plus"}},
    {KEY_F13,           {"Option",               "Option"}},
-   {KEY_F4,            {"Red",                  "Red"}},
-   {KEY_DELETE,        {"Green",                "Green"}},
-   {KEY_INSERT,        {"Yellow",               "Yellow"}},
-   {KEY_END,           {"Blue",                 "Blue"}},
+   {KEY_F4,            {"App 1",                "App 1"}},  // APP key for PLATCO
+   {KEY_INSERT,        {"App 2",                "App 2"}},  // APP key for PLATCO
+   {KEY_END,           {"App 3",                "App 3"}},  // APP key for PLATCO
+   {KEY_DELETE,        {"App 4",                "App 4"}},  // APP key for PLATCO
    {KEY_PAGEUP,        {"Channel+",             "Channel+"}},
    {KEY_PAGEDOWN,      {"Channel-",             "Channel-"}},
    {KEY_F2,            {"Help/Cog",             "Help/Cog"}},
@@ -1288,9 +1288,9 @@ static const map<uint16_t, tuple<const char*, const char*>> ctrlm_ble_key_names 
    {KEY_F3,            {"Search",               "Search"}},
    {KEY_F6,            {"Sky",                  "Sky"}},
    {KEY_F14,           {"Quick Access",         "Quick Access"}},
-   {KEY_KPRIGHTPAREN,  {"App 1",                "App 1"}},
-   {KEY_KPLEFTPAREN,   {"App 2",                "App 2"}},
-   {KEY_KPCOMMA,       {"App 3",                "App 3"}},
+   {KEY_KPRIGHTPAREN,  {"App 1",                "App 1"}}, // APP key for LLAMA
+   {KEY_KPLEFTPAREN,   {"App 2",                "App 2"}}, // APP key for LLAMA
+   {KEY_KPCOMMA,       {"App 3",                "App 3"}}, // APP key for LLAMA
    {KEY_CONNECT,       {"Comcast BLE Pairing",  "Comcast BLE Pairing"}},
    {KEY_BLUETOOTH,     {"Sky BLE Pairing",      "Sky BLE Pairing"}}
 };

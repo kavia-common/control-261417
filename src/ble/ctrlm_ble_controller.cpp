@@ -556,6 +556,8 @@ void ctrlm_obj_controller_ble_t::setSupportedIrdbs(ctrlm_irdb_vendor_t* vendors,
    for (int i = 0; i < num_supported; i++) {
       this->irdbs_supported_.push_back(vendors[i]);
    }
+   LOG_INFO("%s: Controller <%s> IRDBs supported = <%s>\n", __FUNCTION__,
+         ieee_address_get().to_string().c_str(), ctrlm_ble_irdbs_supported_str(getSupportedIrdbs()).c_str());
 }
 
 std::vector<ctrlm_irdb_vendor_t> ctrlm_obj_controller_ble_t::getSupportedIrdbs() const {

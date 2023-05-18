@@ -1634,7 +1634,6 @@ void ctrlm_obj_network_ble_t::ind_process_rcu_status(void *data, int size) {
                   break;
                case CTRLM_HAL_BLE_PROPERTY_IRDBS_SUPPORTED:
                   controller->setSupportedIrdbs(dqm->rcu_data.irdbs_supported, dqm->rcu_data.num_irdbs_supported);
-                  LOG_INFO("%s: Controller <%s> notified IRDBs supported = <%s>\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str(), ctrlm_ble_irdbs_supported_str(controller->getSupportedIrdbs()).c_str());
                   report_status = false;
                   print_status = false;
                   break;
