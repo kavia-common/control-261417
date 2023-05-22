@@ -2670,6 +2670,14 @@ gpointer ctrlm_main_thread(gpointer param) {
                LOG_ERROR("%s: Power State Change msg NULL\n", __FUNCTION__);
                break;
             }
+            
+            dqm->old_state = g_ctrlm.power_state;
+            
+            // Set Power change in Networks
+            for(auto const &itr : g_ctrlm.networks) {
+               itr.second->power_state_change(dqm);
+            }
+
             #ifdef ENABLE_DEEP_SLEEP
             //Deep Sleep may set Networked Standby, may need other power state modifications later
             if(dqm->system) {
@@ -2697,7 +2705,6 @@ gpointer ctrlm_main_thread(gpointer param) {
                break;
             }
 
-            dqm->old_state = g_ctrlm.power_state;
             g_ctrlm.power_state = dqm->new_state;
 
             LOG_INFO("%s: enter power state %s\n", __FUNCTION__, ctrlm_power_state_str(g_ctrlm.power_state));
@@ -2715,11 +2722,6 @@ gpointer ctrlm_main_thread(gpointer param) {
                break;
             }
             #endif
-
-            // Set Power change in Networks
-            for(auto const &itr : g_ctrlm.networks) {
-               itr.second->power_state_change(dqm);
-            }
 
             // Set Power change in DB
             ctrlm_db_power_state_change(dqm);
