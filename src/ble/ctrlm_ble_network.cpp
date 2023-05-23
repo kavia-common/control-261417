@@ -656,9 +656,10 @@ void ctrlm_obj_network_ble_t::req_process_ir_set_code(void *data, int size) {
                   ir_codes[key] = ir_rf_database_.get_ir_code(key)->get_code();
                }
             }
-            // Check if we have both TV & AVR power codes. If so, put the TV in the TV power slot. (this is BLE specific, so had to do this here)
+            // Check if we have both TV & AVR power codes. If so, put the AVR in the AVR power slot, which maps to the secondary power slot on the remote.
+            // TV power code is favored in CTRLM_KEY_CODE_POWER_TOGGLE, which maps to the primary power slot on the remote.
             if(ir_rf_database_.has_entry(CTRLM_KEY_CODE_TV_POWER) && ir_rf_database_.has_entry(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)) {
-               ir_codes[CTRLM_KEY_CODE_TV_POWER] = ir_rf_database_.get_ir_code(CTRLM_KEY_CODE_TV_POWER)->get_code();
+               ir_codes[CTRLM_KEY_CODE_AVR_POWER_TOGGLE] = ir_rf_database_.get_ir_code(CTRLM_KEY_CODE_AVR_POWER_TOGGLE)->get_code();
             }
             ctrlm_hal_ble_IRSetCode_params_t params;
             params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();

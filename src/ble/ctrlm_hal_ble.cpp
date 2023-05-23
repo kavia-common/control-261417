@@ -915,11 +915,10 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_IRSetCode(ctrlm_hal_ble_IRSetCode_pa
             case CTRLM_KEY_CODE_INPUT_SELECT:       //0x34
                 key_code = CTRLM_HAL_BLE_IR_KEY_INPUT;
                 break;
-            case CTRLM_KEY_CODE_TV_POWER:           //0x40
+            case CTRLM_KEY_CODE_AVR_POWER_TOGGLE:   //0x68
                 key_code = CTRLM_HAL_BLE_IR_KEY_POWER_SECONDARY;
                 break;
             case CTRLM_KEY_CODE_POWER_TOGGLE:       //0x6B
-            case CTRLM_KEY_CODE_AVR_POWER_TOGGLE:   //0x68
                 key_code = CTRLM_HAL_BLE_IR_KEY_POWER_PRIMARY;
                 break;
             case CTRLM_KEY_CODE_VOL_UP:             //0x41
