@@ -43,6 +43,9 @@
 #include "ctrlm_voice_endpoint_sdt.h"
 #endif
 
+#define PIPE_READ  (0)
+#define PIPE_WRITE (1)
+
 // Application Interface Implementation
 ctrlm_voice_generic_t::ctrlm_voice_generic_t() : ctrlm_voice_t() {
     LOG_INFO("%s: Constructor\n", __FUNCTION__);
@@ -103,7 +106,16 @@ void ctrlm_voice_generic_t::voice_sdk_close() {
     for(uint32_t group = VOICE_SESSION_GROUP_DEFAULT; group < VOICE_SESSION_GROUP_QTY; group++) {
         if(this->voice_state_src_get((ctrlm_voice_session_group_t)group) != CTRLM_VOICE_STATE_SRC_READY) { // Need to terminate session before destroying endpoints
             LOG_WARN("%s: Voice session in progress.. Terminating..\n", __FUNCTION__);
-            xrsr_session_terminate(voice_device_to_xrsr(this->voice_session[group].voice_device));
+            
+            ctrlm_voice_session_t *session = &this->voice_session[group];
+
+            if(session->audio_pipe[PIPE_WRITE] >= 0) { // close the audio input source
+                LOG_WARN("%s: Closing audio write pipe <%d>\n", __FUNCTION__, session->audio_pipe[PIPE_WRITE]);
+                close(session->audio_pipe[PIPE_WRITE]);
+                session->audio_pipe[PIPE_WRITE] = -1;
+            }
+
+            xrsr_session_terminate(voice_device_to_xrsr(session->voice_device));
         }
     }
 
