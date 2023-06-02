@@ -541,19 +541,23 @@ bool ctrlm_voice_t::voice_configure_config_file_json(json_t *obj_voice, json_t *
 
     #ifdef CTRLM_LOCAL_MIC
     // Read privacy mode state from the DB in case power cycle lost HW GPIO state
-    bool privacy_enabled = this->voice_is_privacy_enabled();
-    if(privacy_enabled != this->vsdk_is_privacy_enabled()) {
-        privacy_enabled ? this->voice_privacy_enable(false) : this->voice_privacy_disable(false);
-    }
-    // Check keyword detector sensitivity value against limits; apply default if out of range.
-    double sensitivity_set = this->vsdk_keyword_sensitivity_limit_check(this->prefs.keyword_sensitivity);
-    if(sensitivity_set != this->prefs.keyword_sensitivity) {
-        xrsr_keyword_config_t kw_config;
-        kw_config.sensitivity = (float)sensitivity_set;
-        if(!xrsr_keyword_config_set(&kw_config)) {
-            LOG_ERROR("%s: error updating keyword config\n", __FUNCTION__);
-        } else {
-            this->prefs.keyword_sensitivity = sensitivity_set;
+    if(this->device_status[CTRLM_VOICE_DEVICE_MICROPHONE] & CTRLM_VOICE_DEVICE_STATUS_DISABLED) {
+        LOG_INFO("%s: voice is disabled, skip privacy\n", __FUNCTION__);
+    } else {
+        bool privacy_enabled = this->voice_is_privacy_enabled();
+        if(privacy_enabled != this->vsdk_is_privacy_enabled()) {
+            privacy_enabled ? this->voice_privacy_enable(false) : this->voice_privacy_disable(false);
+        }
+        // Check keyword detector sensitivity value against limits; apply default if out of range.
+        double sensitivity_set = this->vsdk_keyword_sensitivity_limit_check(this->prefs.keyword_sensitivity);
+        if(sensitivity_set != this->prefs.keyword_sensitivity) {
+            xrsr_keyword_config_t kw_config;
+            kw_config.sensitivity = (float)sensitivity_set;
+            if(!xrsr_keyword_config_set(&kw_config)) {
+                LOG_ERROR("%s: error updating keyword config\n", __FUNCTION__);
+            } else {
+                this->prefs.keyword_sensitivity = sensitivity_set;
+            }
         }
     }
     #endif
@@ -3679,7 +3683,7 @@ void ctrlm_voice_t::voice_device_enable(ctrlm_voice_device_t device, bool db_wri
 
 void ctrlm_voice_t::voice_device_disable(ctrlm_voice_device_t device, bool db_write, bool *update_routes) {
     sem_wait(&this->device_status_semaphore);
-    if(this->device_status[device] & CTRLM_VOICE_DEVICE_STATUS_DISABLED) { // if device IS enabled
+    if(this->device_status[device] & CTRLM_VOICE_DEVICE_STATUS_DISABLED) { // if device IS disabled
         sem_post(&this->device_status_semaphore);
         LOG_WARN("%s: already disabled\n", __FUNCTION__);
         return;
