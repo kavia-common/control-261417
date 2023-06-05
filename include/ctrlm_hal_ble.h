@@ -208,6 +208,12 @@ typedef struct {
 
 typedef struct {
    unsigned long long      ieee_address;
+   ctrlm_irdb_vendor_t     irdbs_supported[CTRLM_HAL_BLE_MAX_IRDBS_SUPPORTED];
+   int                     num_irdbs_supported;
+} ctrlm_hal_ble_IrProtocol_params_t;
+
+typedef struct {
+   unsigned long long      ieee_address;
    ctrlm_fmr_alarm_level_t level;
    uint32_t                duration;   // Currently duration is ignored
 } ctrlm_hal_ble_FindMe_params_t;
@@ -338,6 +344,12 @@ typedef ctrlm_hal_result_t (*ctrlm_hal_ble_req_IRSetCode_t)(ctrlm_hal_ble_IRSetC
 /// @param[in] ieee_address - MAC address of the controller
 typedef ctrlm_hal_result_t (*ctrlm_hal_ble_req_IRClear_t)(ctrlm_hal_ble_IRClear_params_t params);
 
+/// @brief Get the IR protocol support characteristic value
+typedef ctrlm_hal_result_t (*ctrlm_hal_ble_req_GetIrProtocolSupport_t)(ctrlm_hal_ble_IrProtocol_params_t *params);
+
+/// @brief Set the IR protocol control characteristic value
+typedef ctrlm_hal_result_t (*ctrlm_hal_ble_req_SetIrProtocolControl_t)(ctrlm_hal_ble_IrProtocol_params_t params);
+
 /// @brief Trigger FindMe alarm on the remote
 /// @param[in] ieee_address - MAC address of the controller
 /// @param[in] level - (0): Disable the find me signal. (1): Signal the find me beeping at the 'mid' level. (2): Signal the find me beeping at the 'high' level
@@ -417,6 +429,8 @@ typedef struct {
    ctrlm_hal_ble_req_GetAudioStats_t            get_audio_stats;
    ctrlm_hal_ble_req_IRSetCode_t                set_ir_codes;
    ctrlm_hal_ble_req_IRClear_t                  clear_ir_codes;
+   ctrlm_hal_ble_req_GetIrProtocolSupport_t     get_ir_support;
+   ctrlm_hal_ble_req_SetIrProtocolControl_t     set_ir_control;
    ctrlm_hal_ble_req_FindMe_t                   find_me;
    ctrlm_hal_ble_req_SetBLEConnParams_t         set_ble_conn_params;
    ctrlm_hal_ble_req_GetDaemonLogLevels_t       get_daemon_log_levels;

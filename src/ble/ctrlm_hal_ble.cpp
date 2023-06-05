@@ -122,6 +122,9 @@ static void ctrlm_hal_ble_IR_ResultCB(GDBusProxy *proxy, GAsyncResult *res, gpoi
 static ctrlm_hal_result_t ctrlm_hal_ble_req_IRSetCode(ctrlm_hal_ble_IRSetCode_params_t params);
 static ctrlm_hal_result_t ctrlm_hal_ble_req_IRClear(ctrlm_hal_ble_IRClear_params_t params);
 
+static ctrlm_hal_result_t ctrlm_hal_ble_req_GetIrProtocolSupport(ctrlm_hal_ble_IrProtocol_params_t *params);
+static ctrlm_hal_result_t ctrlm_hal_ble_req_SetIrProtocolControl(ctrlm_hal_ble_IrProtocol_params_t params);
+
 static ctrlm_hal_result_t ctrlm_hal_ble_req_FindMe(ctrlm_hal_ble_FindMe_params_t params);
 static ctrlm_hal_result_t ctrlm_hal_ble_req_GetDaemonLogLevel(daemon_logging_t *logging);
 static ctrlm_hal_result_t ctrlm_hal_ble_req_SetDaemonLogLevel(daemon_logging_t logging);
@@ -460,6 +463,8 @@ void *ctrlm_hal_ble_main(ctrlm_hal_ble_main_init_t *main_init_)
         params.get_audio_stats = ctrlm_hal_ble_req_GetAudioStats;
         params.set_ir_codes = ctrlm_hal_ble_req_IRSetCode;
         params.clear_ir_codes = ctrlm_hal_ble_req_IRClear;
+        params.get_ir_support = ctrlm_hal_ble_req_GetIrProtocolSupport;
+        params.set_ir_control = ctrlm_hal_ble_req_SetIrProtocolControl;
         params.find_me = ctrlm_hal_ble_req_FindMe;
         params.set_ble_conn_params = ctrlm_hal_ble_req_SetBLEConnParams;
         params.get_daemon_log_levels = ctrlm_hal_ble_req_GetDaemonLogLevel;
@@ -1001,6 +1006,96 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_IRClear(ctrlm_hal_ble_IRClear_params
     return ret;
 }
 
+static ctrlm_hal_result_t ctrlm_hal_ble_req_GetIrProtocolSupport(ctrlm_hal_ble_IrProtocol_params_t *params)
+{
+    LOG_INFO("%s: Enter...\n", __FUNCTION__);
+    ctrlm_hal_result_t ret = CTRLM_HAL_RESULT_SUCCESS;
+
+    GVariant  *reply = NULL;
+    GError *error = NULL;
+    GDBusProxy *gdbus_proxy = NULL;
+
+    gdbus_proxy = g_dbus_proxy_new_for_bus_sync (   G_BUS_TYPE_SYSTEM,
+                                                    G_DBUS_PROXY_FLAGS_NONE,
+                                                    NULL,
+                                                    CTRLM_HAL_BLE_SKY_RCU_DBUS_NAME,
+                                                    ctrlm_ble_utils_BuildDBusDeviceObjectPath(CTRLM_HAL_BLE_SKY_RCU_DBUS_OBJECT_PATH_BASE, params->ieee_address).c_str(),
+                                                    CTRLM_HAL_BLE_SKY_RCU_DBUS_INTERFACE_PROPERTIES,
+                                                    NULL,
+                                                    &error );
+
+    if (NULL == gdbus_proxy) {
+        LOG_ERROR ("%s, %d: NULL == gdbus_proxy, error = <%s>\n", __FUNCTION__, __LINE__, (error == NULL) ? "" : error->message);
+        g_clear_error (&error);
+        return CTRLM_HAL_RESULT_ERROR;
+    } else {
+        if (CTRLM_HAL_RESULT_SUCCESS == (ret = ctrlm_hal_ble_GetDbusProperty(gdbus_proxy, CTRLM_HAL_BLE_SKY_RCU_DBUS_INTERFACE_DEVICE, "IrSupport", &reply))) {
+            guint8 ir_protocol_ = 0;
+            GVariant  *v = NULL;
+            g_variant_get (reply, "(v)", &v);
+            g_variant_get (v, "y", &ir_protocol_);
+
+            // Get supported vendor types from IR protocol bitmask value
+            params->num_irdbs_supported = 0;
+            for (int bit = 0; bit < 8; bit++) {
+                if (ir_protocol_ & (0x1 << bit)) {
+                    auto it = irdbVendorMap.find(0x1 << bit);
+                    ctrlm_irdb_vendor_t vendor = (it != irdbVendorMap.end()) ? it->second : CTRLM_IRDB_VENDOR_INVALID;
+                    params->irdbs_supported[params->num_irdbs_supported] = vendor;
+                    params->num_irdbs_supported++;
+                }
+            }
+        }
+    }
+
+    if (NULL != reply) { g_variant_unref(reply); }
+    g_object_unref(gdbus_proxy);
+
+    return ret;
+}
+
+static ctrlm_hal_result_t ctrlm_hal_ble_req_SetIrProtocolControl(ctrlm_hal_ble_IrProtocol_params_t params)
+{
+    LOG_INFO("%s: Enter...\n", __FUNCTION__);
+    ctrlm_hal_result_t ret = CTRLM_HAL_RESULT_SUCCESS;
+
+    GVariant  *reply = NULL;
+    GError *error = NULL;
+    GDBusProxy *gdbus_proxy = NULL;
+
+    gdbus_proxy = g_dbus_proxy_new_for_bus_sync (   G_BUS_TYPE_SYSTEM,
+                                                    G_DBUS_PROXY_FLAGS_NONE,
+                                                    NULL,
+                                                    CTRLM_HAL_BLE_SKY_RCU_DBUS_NAME,
+                                                    ctrlm_ble_utils_BuildDBusDeviceObjectPath(CTRLM_HAL_BLE_SKY_RCU_DBUS_OBJECT_PATH_BASE, params.ieee_address).c_str(),
+                                                    CTRLM_HAL_BLE_SKY_RCU_DBUS_INTERFACE_PROPERTIES,
+                                                    NULL,
+                                                    &error );
+
+    if (NULL == gdbus_proxy) {
+        LOG_ERROR ("%s, %d: NULL == gdbus_proxy, error = <%s>\n", __FUNCTION__, __LINE__, (error == NULL) ? "" : error->message);
+        g_clear_error (&error);
+        return CTRLM_HAL_RESULT_ERROR;
+    } else {
+        // Convert from vendor type to IR control bitmask value
+        if ( (0 == params.num_irdbs_supported) || (NULL == params.irdbs_supported) ) {
+            LOG_ERROR("%s: Invalid IR control value..\n", __FUNCTION__);
+            g_clear_error (&error);
+            return CTRLM_HAL_RESULT_ERROR;
+        }
+
+        ret = ctrlm_hal_ble_SetDbusProperty(gdbus_proxy,
+                                            CTRLM_HAL_BLE_SKY_RCU_DBUS_INTERFACE_DEVICE,
+                                            "IrSupport",
+                                            g_variant_new("y", (guint8)ctrlm_hal_ble_VendorToIrControlBitmask(params.irdbs_supported[0])) );
+    }
+
+    if (NULL != reply) { g_variant_unref(reply); }
+    g_object_unref(gdbus_proxy);
+
+    return ret;
+}
+
 static ctrlm_hal_result_t ctrlm_hal_ble_req_FindMe(ctrlm_hal_ble_FindMe_params_t params)
 {
     LOG_INFO("%s: Enter...\n", __FUNCTION__);
@@ -1245,6 +1340,7 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_GetRcuUnpairReason(ctrlm_hal_ble_Get
 
     return ret;
 }
+
 static ctrlm_hal_result_t ctrlm_hal_ble_req_GetRcuRebootReason(ctrlm_hal_ble_GetRcuRebootReason_params_t *params)
 {
     LOG_INFO("%s: Enter...\n", __FUNCTION__);

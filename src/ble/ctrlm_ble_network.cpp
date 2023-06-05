@@ -323,6 +323,8 @@ void ctrlm_obj_network_ble_t::hal_init_confirm(ctrlm_hal_ble_cfm_init_params_t p
    hal_api_get_audio_stats_            = params.get_audio_stats;
    hal_api_set_ir_codes_               = params.set_ir_codes;
    hal_api_clear_ir_codes_             = params.clear_ir_codes;
+   hal_api_get_ir_protocol_support_    = params.get_ir_support;
+   hal_api_set_ir_protocol_control_    = params.set_ir_control;
    hal_api_find_me_                    = params.find_me;
    hal_api_set_ble_conn_params_        = params.set_ble_conn_params;
    hal_api_get_daemon_log_levels_      = params.get_daemon_log_levels;
@@ -683,6 +685,8 @@ void ctrlm_obj_network_ble_t::req_process_ir_set_code(void *data, int size) {
       sem_post(dqm->semaphore);
    }
 }
+
+
 void ctrlm_obj_network_ble_t::req_process_ir_clear_codes(void *data, int size) {
    LOG_DEBUG("%s: Enter...\n", __PRETTY_FUNCTION__);
    THREAD_ID_VALIDATE();
@@ -714,6 +718,90 @@ void ctrlm_obj_network_ble_t::req_process_ir_clear_codes(void *data, int size) {
             }
          } else {
             LOG_FATAL("%s: hal_api_clear_ir_codes_ is NULL!\n", __PRETTY_FUNCTION__);
+         }
+      }
+   }
+   if(dqm->semaphore) {
+      sem_post(dqm->semaphore);
+   }
+}
+
+
+void ctrlm_obj_network_ble_t::req_process_get_ir_protocol_support(void *data, int size) {
+   LOG_DEBUG("%s: Enter...\n", __PRETTY_FUNCTION__);
+   THREAD_ID_VALIDATE();
+   ctrlm_main_queue_msg_ir_protocol_characteristic_t *dqm = (ctrlm_main_queue_msg_ir_protocol_characteristic_t *)data;
+
+   g_assert(dqm);
+   g_assert(size == sizeof(ctrlm_main_queue_msg_ir_protocol_characteristic_t));
+
+   dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR;
+
+   if (!ready_) {
+      LOG_FATAL("%s: Network is not ready!\n", __PRETTY_FUNCTION__);
+   } else {
+      ctrlm_controller_id_t controller_id = dqm->params->controller_id;
+
+      if (!controller_exists(controller_id)) {
+         LOG_ERROR("%s: Controller doesn't exist!\n", __PRETTY_FUNCTION__);
+         dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
+      } else {
+         ctrlm_hal_ble_IrProtocol_params_t params;
+         params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
+         if (hal_api_get_ir_protocol_support_) {
+            if (CTRLM_HAL_RESULT_SUCCESS == hal_api_get_ir_protocol_support_(&params)) {
+               dqm->params->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
+               dqm->params->num_irdbs_supported = params.num_irdbs_supported;
+               for (int i = 0; i < params.num_irdbs_supported; i++) {
+                  dqm->params->irdbs_supported[i]  = params.irdbs_supported[i];
+               }
+            }
+         } else {
+            LOG_FATAL("%s: hal_api_get_ir_protocol_support_ is NULL!\n", __PRETTY_FUNCTION__);
+         }
+      }
+   }
+   if(dqm->semaphore) {
+      sem_post(dqm->semaphore);
+   }
+}
+
+
+void ctrlm_obj_network_ble_t::req_process_set_ir_protocol_control(void *data, int size) {
+   LOG_DEBUG("%s: Enter...\n", __PRETTY_FUNCTION__);
+   THREAD_ID_VALIDATE();
+   ctrlm_main_queue_msg_ir_protocol_characteristic_t *dqm = (ctrlm_main_queue_msg_ir_protocol_characteristic_t *)data;
+
+   g_assert(dqm);
+   g_assert(size == sizeof(ctrlm_main_queue_msg_ir_protocol_characteristic_t));
+
+   dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR;
+
+   if (!ready_) {
+      LOG_FATAL("%s: Network is not ready!\n", __PRETTY_FUNCTION__);
+   } else {
+      ctrlm_controller_id_t controller_id = dqm->params->controller_id;
+
+      if (!controller_exists(controller_id)) {
+         LOG_ERROR("%s: Controller doesn't exist!\n", __PRETTY_FUNCTION__);
+         dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
+      } else if ( (0 == dqm->params->num_irdbs_supported) || (NULL == dqm->params->irdbs_supported) ) {
+         LOG_ERROR("%s: IR protocol control value is NULL!\n", __FUNCTION__);
+         dqm->params->result = CTRLM_IARM_CALL_RESULT_ERROR_INVALID_PARAMETER;
+      } else {
+         ctrlm_hal_ble_IrProtocol_params_t params;
+         params.ieee_address = controllers_[controller_id]->ieee_address_get().get_value();
+         params.num_irdbs_supported = dqm->params->num_irdbs_supported;
+         for (int i = 0; i < params.num_irdbs_supported; i++) {
+            params.irdbs_supported[i] = dqm->params->irdbs_supported[i];
+         }
+
+         if (hal_api_set_ir_protocol_control_) {
+            if (CTRLM_HAL_RESULT_SUCCESS == hal_api_set_ir_protocol_control_(params)) {
+               dqm->params->result = CTRLM_IARM_CALL_RESULT_SUCCESS;
+            }
+         } else {
+            LOG_FATAL("%s: hal_api_set_ir_protocol_control_ is NULL!\n", __PRETTY_FUNCTION__);
          }
       }
    }

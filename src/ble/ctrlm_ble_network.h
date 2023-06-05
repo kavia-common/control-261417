@@ -82,6 +82,12 @@ typedef struct {
 } ctrlm_main_queue_msg_continue_upgrade_t;
 
 typedef struct {
+   ctrlm_main_queue_msg_header_t             header;
+   ctrlm_iarm_call_IrProtocol_params_t       *params;
+   sem_t *                                   semaphore;
+} ctrlm_main_queue_msg_ir_protocol_characteristic_t;
+
+typedef struct {
    std::string                   product_name;
    std::string                   path;
    std::string                   image_filename;
@@ -171,6 +177,8 @@ public:
    void                          req_process_send_rcu_action(void *data, int size);
    void                          req_process_write_rcu_wakeup_config(void *data, int size);
    void                          req_process_check_for_stale_remote(void *data, int size);
+   void                          req_process_get_ir_protocol_support(void *data, int size);
+   void                          req_process_set_ir_protocol_control(void *data, int size);
 
    virtual void                  req_process_network_managed_upgrade(void *data, int size);
    virtual void                  req_process_upgrade_controllers(void *data, int size);
@@ -212,6 +220,8 @@ private:
    ctrlm_hal_ble_req_GetAudioStats_t         hal_api_get_audio_stats_;
    ctrlm_hal_ble_req_IRSetCode_t             hal_api_set_ir_codes_;
    ctrlm_hal_ble_req_IRClear_t               hal_api_clear_ir_codes_;
+   ctrlm_hal_ble_req_GetIrProtocolSupport_t  hal_api_get_ir_protocol_support_;
+   ctrlm_hal_ble_req_SetIrProtocolControl_t  hal_api_set_ir_protocol_control_;
    ctrlm_hal_ble_req_FindMe_t                hal_api_find_me_;
    ctrlm_hal_ble_req_SetBLEConnParams_t      hal_api_set_ble_conn_params_;
    ctrlm_hal_ble_req_GetDaemonLogLevels_t    hal_api_get_daemon_log_levels_;

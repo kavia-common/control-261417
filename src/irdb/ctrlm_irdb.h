@@ -25,7 +25,6 @@
 #include <map>
 #include <utility>
 #include <semaphore.h>
-#include <glib.h>
 #include "ctrlm_hal.h"
 #include "ctrlm_ipc_key_codes.h"
 #include "ctrlm_irdb_ipc.h"
@@ -144,7 +143,7 @@ protected:
     ctrlm_irdb_mode_t mode;
     bool              platform_tv;
     ctrlm_irdb_ipc_t *ipc;
-    volatile gint     initialized;
+    volatile int      initialized;
 
 };
 
