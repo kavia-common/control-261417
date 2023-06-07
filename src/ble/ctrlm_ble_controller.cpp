@@ -65,14 +65,14 @@ ctrlm_obj_controller_ble_t::ctrlm_obj_controller_ble_t(ctrlm_controller_id_t con
    ctrlm_obj_controller_t(controller_id, network, ieee_address),
    obj_network_ble_(&network),
    controller_type_(BLE_CONTROLLER_TYPE_UNKNOWN),
-   product_name_("Product Name", "UNKNOWN", &network, controller_id, "controller_name"),
-   serial_number_("Serial Number", "UNKNOWN", &network, controller_id, "serial_number"),
-   manufacturer_("Manufacturer", "UNKNOWN", &network, controller_id, "controller_manufacturer"),
-   model_("Model", "UNKNOWN", &network, controller_id, "controller_model"),
-   fw_revision_("Firmware Revision", "UNKNOWN", &network, controller_id, "fw_revision"),
-   sw_revision_(&network, controller_id),
-   hw_revision_(&network, controller_id),
-   battery_percent_("Battery Percentage", 0xFF, &network, controller_id, "battery_percent"),
+   product_name_(std::make_shared<ctrlm_string_db_attr_t>("Product Name", "UNKNOWN", &network, controller_id, "controller_name")),
+   serial_number_(std::make_shared<ctrlm_string_db_attr_t>("Serial Number", "UNKNOWN", &network, controller_id, "serial_number")),
+   manufacturer_(std::make_shared<ctrlm_string_db_attr_t>("Manufacturer", "UNKNOWN", &network, controller_id, "controller_manufacturer")),
+   model_(std::make_shared<ctrlm_string_db_attr_t>("Model", "UNKNOWN", &network, controller_id, "controller_model")),
+   fw_revision_(std::make_shared<ctrlm_string_db_attr_t>("Firmware Revision", "UNKNOWN", &network, controller_id, "fw_revision")),
+   sw_revision_(std::make_shared<ctrlm_ble_sw_version_t>(&network, controller_id)),
+   hw_revision_(std::make_shared<ctrlm_ble_hw_version_t>(&network, controller_id)),
+   battery_percent_(std::make_shared<ctrlm_uint64_db_attr_t>("Battery Percentage", 0xFF, &network, controller_id, "battery_percent")),
    device_minor_id_(0),
    upgrade_in_progress_(false),
    upgrade_attempted_(false),
@@ -89,9 +89,9 @@ ctrlm_obj_controller_ble_t::ctrlm_obj_controller_ble_t(ctrlm_controller_id_t con
    LOG_INFO("%s: constructor - controller id <%u>\n", __FUNCTION__, controller_id);
 
    // Read from config file
-   voice_metrics_.read_config();
-   ieee_address_.set_num_bytes(6);
-   last_key_time_.set_key("last_key_time");
+   voice_metrics_->read_config();
+   ieee_address_->set_num_bytes(6);
+   last_key_time_->set_key("last_key_time");
 }
 
 ctrlm_obj_controller_ble_t::ctrlm_obj_controller_ble_t() {
@@ -111,54 +111,54 @@ void ctrlm_obj_controller_ble_t::db_destroy() {
 }
 
 void ctrlm_obj_controller_ble_t::db_load() {
-   ctrlm_db_attr_read(&ieee_address_);
-   ctrlm_db_attr_read(&voice_metrics_);
-   ctrlm_db_attr_read(&product_name_);
+   ctrlm_db_attr_read(ieee_address_.get());
+   ctrlm_db_attr_read(voice_metrics_.get());
+   ctrlm_db_attr_read(product_name_.get());
    setTypeFromProductName();
-   ctrlm_db_attr_read(&manufacturer_);
-   ctrlm_db_attr_read(&model_);
-   ctrlm_db_attr_read(&fw_revision_);
-   ctrlm_db_attr_read(&serial_number_);
-   ctrlm_db_attr_read(&sw_revision_);
-   ctrlm_db_attr_read(&hw_revision_);
-   ctrlm_db_attr_read(&battery_percent_);
-   ctrlm_db_attr_read(&time_binding_);
-   ctrlm_db_attr_read(&last_key_time_);
-   ctrlm_db_attr_read(&last_key_code_);
-   ctrlm_db_attr_read(&irdb_entry_id_name_tv_);
-   ctrlm_db_attr_read(&irdb_entry_id_name_avr_);
-   ctrlm_db_attr_read(&ota_failure_cnt_from_last_success_);
+   ctrlm_db_attr_read(manufacturer_.get());
+   ctrlm_db_attr_read(model_.get());
+   ctrlm_db_attr_read(fw_revision_.get());
+   ctrlm_db_attr_read(serial_number_.get());
+   ctrlm_db_attr_read(sw_revision_.get());
+   ctrlm_db_attr_read(hw_revision_.get());
+   ctrlm_db_attr_read(battery_percent_.get());
+   ctrlm_db_attr_read(time_binding_.get());
+   ctrlm_db_attr_read(last_key_time_.get());
+   ctrlm_db_attr_read(last_key_code_.get());
+   ctrlm_db_attr_read(irdb_entry_id_name_tv_.get());
+   ctrlm_db_attr_read(irdb_entry_id_name_avr_.get());
+   ctrlm_db_attr_read(ota_failure_cnt_from_last_success_.get());
    ctrlm_db_ble_read_ota_failure_type_z_count(network_id_get(), controller_id_get(), ota_failure_type_z_cnt_);
 
-   LOG_INFO("%s: Controller %s <%s> OTA total failures since last successful upgrade = %d\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str(), ota_failure_cnt_from_last_success_.get_value());
-   LOG_INFO("%s: Controller %s <%s> OTA type Z failure count = %d.... is %s\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str(), ota_failure_type_z_cnt_get(), is_controller_type_z() ? "TYPE Z" : "NOT TYPE Z");
+   LOG_INFO("%s: Controller %s <%s> OTA total failures since last successful upgrade = %d\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str(), ota_failure_cnt_from_last_success_->get_value());
+   LOG_INFO("%s: Controller %s <%s> OTA type Z failure count = %d.... is %s\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str(), ota_failure_type_z_cnt_get(), is_controller_type_z() ? "TYPE Z" : "NOT TYPE Z");
 
    stored_in_db_ = true;
 }
 
 void ctrlm_obj_controller_ble_t::db_store() {
-   ctrlm_db_attr_write(&ieee_address_);
-   ctrlm_db_attr_write(&voice_metrics_);
-   ctrlm_db_attr_write(&product_name_);
-   ctrlm_db_attr_write(&manufacturer_);
-   ctrlm_db_attr_write(&model_);
-   ctrlm_db_attr_write(&fw_revision_);
-   ctrlm_db_attr_write(&serial_number_);
-   ctrlm_db_attr_write(&sw_revision_);
-   ctrlm_db_attr_write(&hw_revision_);
-   ctrlm_db_attr_write(&battery_percent_);
-   ctrlm_db_attr_write(&time_binding_);
-   ctrlm_db_attr_write(&last_key_time_);
-   ctrlm_db_attr_write(&last_key_code_);
-   ctrlm_db_attr_write(&irdb_entry_id_name_tv_);
-   ctrlm_db_attr_write(&irdb_entry_id_name_avr_);
+   ctrlm_db_attr_write(ieee_address_);
+   ctrlm_db_attr_write(voice_metrics_);
+   ctrlm_db_attr_write(product_name_);
+   ctrlm_db_attr_write(manufacturer_);
+   ctrlm_db_attr_write(model_);
+   ctrlm_db_attr_write(fw_revision_);
+   ctrlm_db_attr_write(serial_number_);
+   ctrlm_db_attr_write(sw_revision_);
+   ctrlm_db_attr_write(hw_revision_);
+   ctrlm_db_attr_write(battery_percent_);
+   ctrlm_db_attr_write(time_binding_);
+   ctrlm_db_attr_write(last_key_time_);
+   ctrlm_db_attr_write(last_key_code_);
+   ctrlm_db_attr_write(irdb_entry_id_name_tv_);
+   ctrlm_db_attr_write(irdb_entry_id_name_avr_);
 }
 
 void ctrlm_obj_controller_ble_t::validation_result_set(ctrlm_ble_result_validation_t validation_result) {
    if(CTRLM_BLE_RESULT_VALIDATION_SUCCESS == validation_result) {
       validation_result_ = validation_result;
-      time_binding_.set_value((uint64_t)time(NULL));
-      last_key_time_.set_value((uint64_t)time(NULL));
+      time_binding_->set_value((uint64_t)time(NULL));
+      last_key_time_->set_value((uint64_t)time(NULL));
       db_store();
       return;
    }
@@ -186,7 +186,7 @@ std::string ctrlm_obj_controller_ble_t::controller_type_str_get(void) {
 }
 
 void ctrlm_obj_controller_ble_t::setTypeFromProductName() {
-   string name = product_name_.to_string();
+   string name = product_name_->to_string();
    if (name.find(BROADCAST_PRODUCT_NAME_PR1) != std::string::npos) {
       controller_type_ = BLE_CONTROLLER_TYPE_PR1;
    } else if (name.find(BROADCAST_PRODUCT_NAME_EC302) != std::string::npos) {
@@ -248,92 +248,92 @@ bool ctrlm_obj_controller_ble_t::getConnected() {
 
 void ctrlm_obj_controller_ble_t::setSerialNumber(string sn, bool write_to_db) {
    LOG_DEBUG("%s: Controller %u set serial number to %s\n", __FUNCTION__, controller_id_get(), sn.c_str());
-   serial_number_.set_value(sn);
+   serial_number_->set_value(sn);
    if (write_to_db) {
-      ctrlm_db_attr_write(&serial_number_);
+      ctrlm_db_attr_write(serial_number_);
    }
 }
 string ctrlm_obj_controller_ble_t::getSerialNumber() {
-   return serial_number_.to_string();
+   return serial_number_->to_string();
 }
 
 void ctrlm_obj_controller_ble_t::setName(string controller_name, bool write_to_db) {
    LOG_DEBUG("%s: Controller %u set name to %s\n", __FUNCTION__, controller_id_get(), controller_name.c_str());
-   product_name_.set_value(controller_name);
+   product_name_->set_value(controller_name);
    setTypeFromProductName();
    if (write_to_db) {
-      ctrlm_db_attr_write(&product_name_);
+      ctrlm_db_attr_write(product_name_);
    }
 }
 
 string ctrlm_obj_controller_ble_t::getName() {
-   return product_name_.to_string();
+   return product_name_->to_string();
 }
 
 void ctrlm_obj_controller_ble_t::setManufacturer(string controller_manufacturer, bool write_to_db) {
    LOG_DEBUG("%s: Controller %u set manufacturer to %s\n", __FUNCTION__, controller_id_get(), controller_manufacturer.c_str());
-   manufacturer_.set_value(controller_manufacturer);
+   manufacturer_->set_value(controller_manufacturer);
    if (write_to_db) {
-      ctrlm_db_attr_write(&manufacturer_);
+      ctrlm_db_attr_write(manufacturer_);
    }
 }
 string ctrlm_obj_controller_ble_t::getManufacturer() {
-   return manufacturer_.to_string();
+   return manufacturer_->to_string();
 }
 
 void ctrlm_obj_controller_ble_t::setModel(string controller_model, bool write_to_db) {
    LOG_DEBUG("%s: Controller %u set model to %s\n", __FUNCTION__, controller_id_get(), controller_model.c_str());
-   model_.set_value(controller_model);
+   model_->set_value(controller_model);
    if (write_to_db) {
-      ctrlm_db_attr_write(&model_);
+      ctrlm_db_attr_write(model_);
    }
 }
 string ctrlm_obj_controller_ble_t::getModel() {
-   return model_.to_string();
+   return model_->to_string();
 }
 
 void ctrlm_obj_controller_ble_t::setFwRevision(string rev, bool write_to_db) {
    LOG_DEBUG("%s: Controller %u set FW Revision to %s\n", __FUNCTION__, controller_id_get(), rev.c_str());
-   fw_revision_.set_value(rev);
+   fw_revision_->set_value(rev);
    if (write_to_db) {
-      ctrlm_db_attr_write(&fw_revision_);
+      ctrlm_db_attr_write(fw_revision_);
    }
 }
 string ctrlm_obj_controller_ble_t::getFwRevision() {
-   return fw_revision_.to_string();
+   return fw_revision_->to_string();
 }
 
 void ctrlm_obj_controller_ble_t::setHwRevision(string rev, bool write_to_db) {
    LOG_DEBUG("%s: Controller %u set HW Revision to %s\n", __FUNCTION__, controller_id_get(), rev.c_str());
-   hw_revision_.from_string(rev);
+   hw_revision_->from_string(rev);
    if (write_to_db) {
-      ctrlm_db_attr_write(&hw_revision_);
+      ctrlm_db_attr_write(hw_revision_);
    }
 }
 ctrlm_ble_hw_version_t ctrlm_obj_controller_ble_t::getHwRevision() {
-   return hw_revision_;
+   return *hw_revision_;
 }
 
 void ctrlm_obj_controller_ble_t::setSwRevision(string rev, bool write_to_db) {
    LOG_DEBUG("%s: Controller %u set SW Revision to %s\n", __FUNCTION__, controller_id_get(), rev.c_str());
-   sw_revision_.from_string(rev);
+   sw_revision_->from_string(rev);
    if (write_to_db) {
-      ctrlm_db_attr_write(&sw_revision_);
+      ctrlm_db_attr_write(sw_revision_);
    }
 }
 ctrlm_ble_sw_version_t ctrlm_obj_controller_ble_t::getSwRevision() {
-   return sw_revision_;
+   return *sw_revision_;
 }
 
 void ctrlm_obj_controller_ble_t::setBatteryPercent(uint8_t percent, bool write_to_db) {
    LOG_DEBUG("%s: Controller %u set battery level percentage to %u\%\n", __FUNCTION__, controller_id_get(), percent);
-   battery_percent_.set_value(percent);
+   battery_percent_->set_value(percent);
    if (write_to_db) {
-      ctrlm_db_attr_write(&battery_percent_);
+      ctrlm_db_attr_write(battery_percent_);
    }
 }
 uint8_t ctrlm_obj_controller_ble_t::getBatteryPercent() {
-   return (uint8_t)(battery_percent_.get_value() & 0xFF);
+   return (uint8_t)(battery_percent_->get_value() & 0xFF);
 }
 
 bool ctrlm_obj_controller_ble_t::swUpgradeRequired(ctrlm_sw_version_t newVersion, bool force) {
@@ -341,8 +341,8 @@ bool ctrlm_obj_controller_ble_t::swUpgradeRequired(ctrlm_sw_version_t newVersion
       return false;
    } else {
       bool required = false;
-      if (sw_revision_ == newVersion) {
-         LOG_WARN("%s: Controller <%s> already has requested software installed\n", __FUNCTION__, ieee_address_.to_string().c_str());
+      if (*sw_revision_ == newVersion) {
+         LOG_WARN("%s: Controller <%s> already has requested software installed\n", __FUNCTION__, ieee_address_->to_string().c_str());
          ota_clear_all_failure_counters();
       } else if (upgrade_attempted_) {
          // A type Z OTA failure is recognized by the OTA downloading 100% and completing successfully,
@@ -353,12 +353,12 @@ bool ctrlm_obj_controller_ble_t::swUpgradeRequired(ctrlm_sw_version_t newVersion
       } else if (force) {
          // force flag is true and versions aren't equal, need upgrade
          required = true;
-      } else if (sw_revision_ < newVersion) {
+      } else if (*sw_revision_ < newVersion) {
          // Current rev is older and we haven't attempted an upgrade on this controller this session, so need upgrade
          required = true;
       }
       LOG_DEBUG("%s: Controller %u: current rev = <%s>, new rev = <%s>, force = <%s>, upgrade_attempted_ = <%s>, required = <%s>\n", __FUNCTION__, 
-            controller_id_get(), sw_revision_.to_string().c_str(), newVersion.to_string().c_str(), force ? "TRUE" : "FALSE", upgrade_attempted_ ? "TRUE" : "FALSE", required ? "TRUE" : "FALSE");
+            controller_id_get(), sw_revision_->to_string().c_str(), newVersion.to_string().c_str(), force ? "TRUE" : "FALSE", upgrade_attempted_ ? "TRUE" : "FALSE", required ? "TRUE" : "FALSE");
       return required;
    }
 }
@@ -383,12 +383,12 @@ bool ctrlm_obj_controller_ble_t::getUpgradeInProgress(void) {
 
 bool ctrlm_obj_controller_ble_t::needsBLEConnParamUpdateBeforeOTA(ctrlm_hal_ble_connection_params_t &connParams) {
    ctrlm_sw_version_t version_supported(string("5103.3.2"));
-   if ( (controller_type_ == BLE_CONTROLLER_TYPE_LC103) && (sw_revision_ < version_supported) ) {
+   if ( (controller_type_ == BLE_CONTROLLER_TYPE_LC103) && (*sw_revision_ < version_supported) ) {
       connParams.minInterval = 7.5;
       connParams.maxInterval = 7.5;
       connParams.latency = 0;
       connParams.supvTimeout = 15000;
-      LOG_WARN("%s: Controller <%s> is running a software version that requires a BLE connection parameter update before an OTA.\n", __FUNCTION__, ieee_address_.to_string().c_str());
+      LOG_WARN("%s: Controller <%s> is running a software version that requires a BLE connection parameter update before an OTA.\n", __FUNCTION__, ieee_address_->to_string().c_str());
       return true;
    }
    return false;
@@ -396,7 +396,7 @@ bool ctrlm_obj_controller_ble_t::needsBLEConnParamUpdateBeforeOTA(ctrlm_hal_ble_
 
 bool ctrlm_obj_controller_ble_t::getUpgradePauseSupported(void) {
    ctrlm_sw_version_t version_supported(string("5103.2.4"));
-   if ( (controller_type_ == BLE_CONTROLLER_TYPE_LC103) && (sw_revision_ < version_supported) ) {
+   if ( (controller_type_ == BLE_CONTROLLER_TYPE_LC103) && (*sw_revision_ < version_supported) ) {
       return false;
    }
    return true;
@@ -412,7 +412,7 @@ bool ctrlm_obj_controller_ble_t::getUpgradePaused() {
 
 void ctrlm_obj_controller_ble_t::setUpgradeError(std::string error_str) {
    ctrlm_sw_version_t version_supported(string("5103.2.4"));
-   if ( (controller_type_ == BLE_CONTROLLER_TYPE_LC103) && (sw_revision_ < version_supported) ) {
+   if ( (controller_type_ == BLE_CONTROLLER_TYPE_LC103) && (*sw_revision_ < version_supported) ) {
       if (error_str.find("Timeout was reached") != std::string::npos) {
          LOG_WARN("%s: Controller %u received timeout error from OTA attempt, it may be in stuck state.\n", __FUNCTION__, controller_id_get());
          upgrade_stuck_ = true;
@@ -426,15 +426,15 @@ bool ctrlm_obj_controller_ble_t::getUpgradeStuck() {
 
 void ctrlm_obj_controller_ble_t::ota_failure_cnt_incr() {
    ctrlm_obj_controller_t::ota_failure_cnt_incr();
-   ctrlm_db_attr_write(&ota_failure_cnt_from_last_success_);
-   LOG_DEBUG("%s: Controller %s <%s> OTA failure count since last successful upgrade = %d\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str(), ota_failure_cnt_from_last_success_.get_value());
+   ctrlm_db_attr_write(ota_failure_cnt_from_last_success_);
+   LOG_DEBUG("%s: Controller %s <%s> OTA failure count since last successful upgrade = %d\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str(), ota_failure_cnt_from_last_success_->get_value());
 }
 
 void ctrlm_obj_controller_ble_t::ota_clear_all_failure_counters() {
    ctrlm_obj_controller_t::ota_clear_all_failure_counters();
    upgrade_stuck_ = false;
-   ctrlm_db_attr_write(&ota_failure_cnt_from_last_success_);
-   LOG_DEBUG("%s: Controller %s <%s> OTA failure count since last successful upgrade reset to 0.\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str());
+   ctrlm_db_attr_write(ota_failure_cnt_from_last_success_);
+   LOG_DEBUG("%s: Controller %s <%s> OTA failure count since last successful upgrade reset to 0.\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str());
 }
 
 void ctrlm_obj_controller_ble_t::ota_failure_cnt_session_clear() {
@@ -447,16 +447,16 @@ void ctrlm_obj_controller_ble_t::ota_failure_type_z_cnt_set(uint8_t ota_failures
       return ;
    }
    if (ota_failure_type_z_cnt_get() < ota_failures) {
-      LOG_WARN("%s: Controller %s <%s> type Z OTA failure suspected, incrementing counter.\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str());
+      LOG_WARN("%s: Controller %s <%s> type Z OTA failure suspected, incrementing counter.\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str());
    }
    bool is_type_z_before = is_controller_type_z();
    ctrlm_obj_controller_t::ota_failure_type_z_cnt_set(ota_failures);
    bool is_type_z_after = is_controller_type_z();
    if (is_type_z_before != is_type_z_after) {
-      XLOGD_TELEMETRY("%s: Controller %s <%s> switched from %s to %s\n",__FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str(), is_type_z_before ? "TYPE Z" : "NOT TYPE Z", is_type_z_after ? "TYPE Z" : "NOT TYPE Z");
+      XLOGD_TELEMETRY("%s: Controller %s <%s> switched from %s to %s\n",__FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str(), is_type_z_before ? "TYPE Z" : "NOT TYPE Z", is_type_z_after ? "TYPE Z" : "NOT TYPE Z");
    }
    ctrlm_db_ble_write_ota_failure_type_z_count(network_id_get(), controller_id_get(), ota_failure_type_z_cnt_get());
-   LOG_INFO("%s: Controller %s <%s> OTA type Z failure count updated to %d.... is %s\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_.to_string().c_str(), ota_failure_type_z_cnt_get(), is_controller_type_z() ? "TYPE Z" : "NOT TYPE Z");
+   LOG_INFO("%s: Controller %s <%s> OTA type Z failure count updated to %d.... is %s\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str(), ota_failure_type_z_cnt_get(), is_controller_type_z() ? "TYPE Z" : "NOT TYPE Z");
 }
 
 uint8_t ctrlm_obj_controller_ble_t::ota_failure_type_z_cnt_get(void) const {
@@ -589,30 +589,30 @@ void ctrlm_obj_controller_ble_t::getStatus(ctrlm_controller_status_t *status) {
    }
 
    //If the day has changed, store the values related to today and yesterday
-   voice_metrics_.process_time(true);
+   voice_metrics_->process_time(true);
 
-   status->ieee_address                                         = ieee_address_.get_value();
-   status->time_binding                                         = time_binding_.get_value();
+   status->ieee_address                                         = ieee_address_->get_value();
+   status->time_binding                                         = time_binding_->get_value();
    status->time_last_key                                        = this->last_key_time_get();
    status->last_key_status                                      = last_key_status_;
    status->last_key_code                                        = (ctrlm_key_code_t)this->last_key_code_get();
-   status->voice_cmd_count_today                                = voice_metrics_.get_commands_today();
-   status->voice_cmd_count_yesterday                            = voice_metrics_.get_commands_yesterday();
-   status->voice_cmd_short_today                                = voice_metrics_.get_short_commands_today();
-   status->voice_cmd_short_yesterday                            = voice_metrics_.get_short_commands_yesterday();
-   status->voice_packets_sent_today                             = voice_metrics_.get_packets_sent_today();
-   status->voice_packets_sent_yesterday                         = voice_metrics_.get_packets_sent_yesterday();
-   status->voice_packets_lost_today                             = voice_metrics_.get_packets_lost_today();
-   status->voice_packets_lost_yesterday                         = voice_metrics_.get_packets_lost_yesterday();
-   status->voice_packet_loss_average_today                      = voice_metrics_.get_average_packet_loss_today();
-   status->voice_packet_loss_average_yesterday                  = voice_metrics_.get_average_packet_loss_yesterday();
-   status->utterances_exceeding_packet_loss_threshold_today     = voice_metrics_.get_packet_loss_exceeding_threshold_today();
-   status->utterances_exceeding_packet_loss_threshold_yesterday = voice_metrics_.get_packet_loss_exceeding_threshold_yesterday();
+   status->voice_cmd_count_today                                = voice_metrics_->get_commands_today();
+   status->voice_cmd_count_yesterday                            = voice_metrics_->get_commands_yesterday();
+   status->voice_cmd_short_today                                = voice_metrics_->get_short_commands_today();
+   status->voice_cmd_short_yesterday                            = voice_metrics_->get_short_commands_yesterday();
+   status->voice_packets_sent_today                             = voice_metrics_->get_packets_sent_today();
+   status->voice_packets_sent_yesterday                         = voice_metrics_->get_packets_sent_yesterday();
+   status->voice_packets_lost_today                             = voice_metrics_->get_packets_lost_today();
+   status->voice_packets_lost_yesterday                         = voice_metrics_->get_packets_lost_yesterday();
+   status->voice_packet_loss_average_today                      = voice_metrics_->get_average_packet_loss_today();
+   status->voice_packet_loss_average_yesterday                  = voice_metrics_->get_average_packet_loss_yesterday();
+   status->utterances_exceeding_packet_loss_threshold_today     = voice_metrics_->get_packet_loss_exceeding_threshold_today();
+   status->utterances_exceeding_packet_loss_threshold_yesterday = voice_metrics_->get_packet_loss_exceeding_threshold_yesterday();
 
-   safec_rc = strncpy_s(status->manufacturer, sizeof(status->manufacturer), manufacturer_.to_string().c_str(),CTRLM_RCU_MAX_MANUFACTURER_LENGTH-1);
+   safec_rc = strncpy_s(status->manufacturer, sizeof(status->manufacturer), manufacturer_->to_string().c_str(),CTRLM_RCU_MAX_MANUFACTURER_LENGTH-1);
    ERR_CHK(safec_rc);
    status->manufacturer[CTRLM_RCU_MAX_MANUFACTURER_LENGTH - 1] = '\0';
-   safec_rc = strncpy_s(status->type, sizeof(status->type), product_name_.to_string().c_str(), CTRLM_RCU_MAX_USER_STRING_LENGTH - 1);
+   safec_rc = strncpy_s(status->type, sizeof(status->type), product_name_->to_string().c_str(), CTRLM_RCU_MAX_USER_STRING_LENGTH - 1);
    ERR_CHK(safec_rc);
    status->type[CTRLM_RCU_MAX_USER_STRING_LENGTH - 1] = '\0';
 
@@ -627,7 +627,7 @@ void ctrlm_obj_controller_ble_t::print_status() {
    errno_t safec_rc = -1;
 
    // Format time strings
-   if(time_binding_.get_value() == 0) {
+   if(time_binding_->get_value() == 0) {
       safec_rc = strcpy_s(time_binding_str, sizeof(time_binding_str), "NEVER");
       ERR_CHK(safec_rc);
    } else {
@@ -649,18 +649,18 @@ void ctrlm_obj_controller_ble_t::print_status() {
 
    LOG_WARN("------------------------------------------------------------\n");
    LOG_INFO("%s: Controller ID                : %u\n", __FUNCTION__, controller_id_get());
-   LOG_INFO("%s: Friendly Name                : %s\n", __FUNCTION__, product_name_.to_string().c_str());
+   LOG_INFO("%s: Friendly Name                : %s\n", __FUNCTION__, product_name_->to_string().c_str());
    LOG_INFO("%s: OTA Product Name             : %s\n", __FUNCTION__, ota_product_name.c_str());
-   LOG_INFO("%s: Manufacturer                 : %s\n", __FUNCTION__, manufacturer_.to_string().c_str());
-   LOG_INFO("%s: Model                        : %s\n", __FUNCTION__, model_.to_string().c_str());
-   LOG_INFO("%s: MAC Address                  : %s\n", __FUNCTION__, ieee_address_.to_string().c_str());
+   LOG_INFO("%s: Manufacturer                 : %s\n", __FUNCTION__, manufacturer_->to_string().c_str());
+   LOG_INFO("%s: Model                        : %s\n", __FUNCTION__, model_->to_string().c_str());
+   LOG_INFO("%s: MAC Address                  : %s\n", __FUNCTION__, ieee_address_->to_string().c_str());
    LOG_INFO("%s: Device Minor ID              : %d\n", __FUNCTION__, device_minor_id_);
    LOG_INFO("%s: Connected                    : %s\n", __FUNCTION__, (connected_==true) ? "true" : "false");
    LOG_INFO("%s: Battery Level                : %u%%\n", __FUNCTION__, getBatteryPercent());
-   LOG_INFO("%s: HW Revision                  : %s\n", __FUNCTION__, hw_revision_.to_string().c_str());
-   LOG_INFO("%s: FW Revision                  : %s\n", __FUNCTION__, fw_revision_.to_string().c_str());
-   LOG_INFO("%s: SW Revision                  : %s\n", __FUNCTION__, sw_revision_.to_string().c_str());
-   LOG_INFO("%s: Serial Number                : %s\n", __FUNCTION__, serial_number_.to_string().c_str());
+   LOG_INFO("%s: HW Revision                  : %s\n", __FUNCTION__, hw_revision_->to_string().c_str());
+   LOG_INFO("%s: FW Revision                  : %s\n", __FUNCTION__, fw_revision_->to_string().c_str());
+   LOG_INFO("%s: SW Revision                  : %s\n", __FUNCTION__, sw_revision_->to_string().c_str());
+   LOG_INFO("%s: Serial Number                : %s\n", __FUNCTION__, serial_number_->to_string().c_str());
    LOG_INFO("%s:\n", __FUNCTION__);
    LOG_INFO("%s: Bound Time                   : %s\n", __FUNCTION__, time_binding_str);
    LOG_INFO("%s:\n", __FUNCTION__);
@@ -673,10 +673,10 @@ void ctrlm_obj_controller_ble_t::print_status() {
    LOG_INFO("%s: Wakeup Config Custom List    : %s\n", __FUNCTION__, wakeupCustomListToString().c_str());
    }
    LOG_INFO("%s:\n", __FUNCTION__);
-   LOG_INFO("%s: Programmed TV IRDB Code      : %s\n", __FUNCTION__, irdb_entry_id_name_tv_.to_string().c_str());
-   LOG_INFO("%s: Programmed AVR IRDB Code     : %s\n", __FUNCTION__, irdb_entry_id_name_avr_.to_string().c_str());
+   LOG_INFO("%s: Programmed TV IRDB Code      : %s\n", __FUNCTION__, irdb_entry_id_name_tv_->to_string().c_str());
+   LOG_INFO("%s: Programmed AVR IRDB Code     : %s\n", __FUNCTION__, irdb_entry_id_name_avr_->to_string().c_str());
    LOG_INFO("%s:\n", __FUNCTION__);
-   voice_metrics_.print(__FUNCTION__);
+   voice_metrics_->print(__FUNCTION__);
    LOG_WARN("------------------------------------------------------------\n");
 }
 

@@ -149,42 +149,42 @@ public:
    void                             print_status();
 
 private:
-   ctrlm_obj_network_ble_t         *obj_network_ble_;
-   ctrlm_ble_controller_type_t      controller_type_;
-   ctrlm_string_db_attr_t           product_name_;
-   ctrlm_string_db_attr_t           serial_number_;
-   ctrlm_string_db_attr_t           manufacturer_;
-   ctrlm_string_db_attr_t           model_;
-   ctrlm_string_db_attr_t           fw_revision_;
-   ctrlm_ble_sw_version_t           sw_revision_;
-   ctrlm_ble_hw_version_t           hw_revision_;
-   ctrlm_uint64_db_attr_t           battery_percent_;
-   int                              device_minor_id_;
+   ctrlm_obj_network_ble_t                *obj_network_ble_;
+   ctrlm_ble_controller_type_t             controller_type_;
+   std::shared_ptr<ctrlm_string_db_attr_t> product_name_;
+   std::shared_ptr<ctrlm_string_db_attr_t> serial_number_;
+   std::shared_ptr<ctrlm_string_db_attr_t> manufacturer_;
+   std::shared_ptr<ctrlm_string_db_attr_t> model_;
+   std::shared_ptr<ctrlm_string_db_attr_t> fw_revision_;
+   std::shared_ptr<ctrlm_ble_sw_version_t> sw_revision_;
+   std::shared_ptr<ctrlm_ble_hw_version_t> hw_revision_;
+   std::shared_ptr<ctrlm_uint64_db_attr_t> battery_percent_;
+   int                                     device_minor_id_;
 
-   bool                             upgrade_in_progress_;
-   bool                             upgrade_attempted_;
-   bool                             upgrade_paused_;
-   bool                             upgrade_stuck_;
+   bool                                    upgrade_in_progress_;
+   bool                                    upgrade_attempted_;
+   bool                                    upgrade_paused_;
+   bool                                    upgrade_stuck_;
 
-   int                              ir_code_;
+   int                                     ir_code_;
 
-   uint8_t                          audio_gain_level_;
-   uint32_t                         audio_codecs_;
-   bool                             audio_streaming_;
+   uint8_t                                 audio_gain_level_;
+   uint32_t                                audio_codecs_;
+   bool                                    audio_streaming_;
 
-   unsigned int                     touch_mode_;
-   bool                             touch_mode_settable_;
+   unsigned int                            touch_mode_;
+   bool                                    touch_mode_settable_;
 
-   bool                             stored_in_db_;
-   bool                             connected_;
-   ctrlm_ble_result_validation_t    validation_result_;
+   bool                                    stored_in_db_;
+   bool                                    connected_;
+   ctrlm_ble_result_validation_t           validation_result_;
 
-   uint16_t                         last_wakeup_key_code_;
+   uint16_t                                last_wakeup_key_code_;
 
-   ctrlm_rcu_wakeup_config_t        wakeup_config_;
-   std::vector<uint16_t>            wakeup_custom_list_;
+   ctrlm_rcu_wakeup_config_t               wakeup_config_;
+   std::vector<uint16_t>                   wakeup_custom_list_;
 
-   std::vector<ctrlm_irdb_vendor_t> irdbs_supported_;
+   std::vector<ctrlm_irdb_vendor_t>        irdbs_supported_;
 };
 
 // End Class ctrlm_obj_controller_ble_t

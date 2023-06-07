@@ -91,17 +91,17 @@ private:
     */
    ctrlm_ir_controller_t();
 
-   ctrlm_uint64_db_attr_t     last_key_time_;
-   ctrlm_uint64_db_attr_t     last_key_code_;
-   time_t                     last_key_time_flush_;
+   std::shared_ptr<ctrlm_uint64_db_attr_t> last_key_time_;
+   std::shared_ptr<ctrlm_uint64_db_attr_t> last_key_code_;
+   time_t                                  last_key_time_flush_;
 
-   bool                       mask_key_codes_;
+   bool                                    mask_key_codes_;
 
-   bool                       enable_key_thread_;
-   std::string                input_device_path_;
-   std::string                input_device_name_;
-   ctrlm_thread_t             key_thread_;
-   xr_mq_t                    key_thread_msgq_;
+   bool                                    enable_key_thread_;
+   std::string                             input_device_path_;
+   std::string                             input_device_name_;
+   ctrlm_thread_t                          key_thread_;
+   xr_mq_t                                 key_thread_msgq_;
 };
 
 // End Class ctrlm_ir_controller_t

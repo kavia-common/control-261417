@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include "ctrlm.h"
+#include <memory>
 
 typedef void* ctrlm_db_ctx_t;
 
@@ -29,7 +30,7 @@ typedef void* ctrlm_db_ctx_t;
  * 
  * This class is the interface for Database Attributes
  */
-class ctrlm_db_attr_t {
+class ctrlm_db_attr_t : public std::enable_shared_from_this<ctrlm_db_attr_t> {
 public:
     /**
      * ControlMgr DB Attribute Constructor (TABLE)

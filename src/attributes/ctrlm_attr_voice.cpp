@@ -91,7 +91,7 @@ void ctrlm_voice_metrics_t::process_time(bool write_db) {
       LOG_INFO("%s: %s - day has changed by %u\n", __FUNCTION__, this->get_name().c_str(), day_change);
 
       if(write_db) {
-          ctrlm_db_attr_write(this);
+          ctrlm_db_attr_write(shared_from_this());
       }
    }
 }
@@ -108,13 +108,13 @@ void ctrlm_voice_metrics_t::add_packets(uint32_t sent, uint32_t lost) {
 void ctrlm_voice_metrics_t::increment_voice_count(uint32_t sent, uint32_t lost) {
     this->voice_cmd_count_today++;
     this->add_packets(sent, lost);
-    ctrlm_db_attr_write(this);
+    ctrlm_db_attr_write(shared_from_this());
 }
 
 void ctrlm_voice_metrics_t::increment_short_voice_count(uint32_t sent, uint32_t lost) {
     this->voice_cmd_short_today++;
     this->add_packets(sent, lost);
-    ctrlm_db_attr_write(this);
+    ctrlm_db_attr_write(shared_from_this());
 }
 
 uint32_t ctrlm_voice_metrics_t::get_commands_today() const {

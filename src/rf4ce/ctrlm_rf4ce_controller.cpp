@@ -81,31 +81,31 @@ ctrlm_obj_controller_rf4ce_t::ctrlm_obj_controller_rf4ce_t(ctrlm_controller_id_t
    validation_result_(result_validation),
    configuration_result_(result_configuration),
    rib_(),
-   version_software_(&network, controller_id),
-   version_dsp_(&network, controller_id),
-   version_keyword_model_(&network, controller_id),
-   version_arm_(&network, controller_id),
-   version_irdb_(&network, controller_id),
-   version_bootloader_(&network, controller_id),
-   version_golden_(&network, controller_id),
-   version_audio_data_(&network, controller_id),
-   version_hardware_(&network, this, controller_id),
-   version_build_id_(&network, controller_id),
-   version_dsp_build_id_(&network, controller_id),
-   battery_status_(&network, this, controller_id),
-   battery_milestones_(&network, controller_id),
+   version_software_(std::make_shared<ctrlm_rf4ce_sw_version_t>(&network, controller_id)),
+   version_dsp_(std::make_shared<ctrlm_rf4ce_dsp_version_t>(&network, controller_id)),
+   version_keyword_model_(std::make_shared<ctrlm_rf4ce_keyword_model_version_t>(&network, controller_id)),
+   version_arm_(std::make_shared<ctrlm_rf4ce_arm_version_t>(&network, controller_id)),
+   version_irdb_(std::make_shared<ctrlm_rf4ce_irdb_version_t>(&network, controller_id)),
+   version_bootloader_(std::make_shared<ctrlm_rf4ce_bootloader_version_t>(&network, controller_id)),
+   version_golden_(std::make_shared<ctrlm_rf4ce_golden_version_t>(&network, controller_id)),
+   version_audio_data_(std::make_shared<ctrlm_rf4ce_audio_data_version_t>(&network, controller_id)),
+   version_hardware_(std::make_shared<ctrlm_rf4ce_hw_version_t>(&network, this, controller_id)),
+   version_build_id_(std::make_shared<ctrlm_rf4ce_sw_build_id_t>(&network, controller_id)),
+   version_dsp_build_id_(std::make_shared<ctrlm_rf4ce_dsp_build_id_t>(&network, controller_id)),
+   battery_status_(std::make_shared<ctrlm_rf4ce_battery_status_t>(&network, this, controller_id)),
+   battery_milestones_(std::make_shared<ctrlm_rf4ce_battery_milestones_t>(&network, controller_id)),
    voice_command_status_(this),
    voice_command_length_(),
    firmware_updated_(RF4CE_FIRMWARE_UPDATED_NO),
-   audio_profiles_ctrl_(&network, controller_id),
-   voice_statistics_(&network, controller_id),
+   audio_profiles_ctrl_(std::make_shared<ctrlm_rf4ce_controller_audio_profiles_t>(&network, controller_id)),
+   voice_statistics_(std::make_shared<ctrlm_rf4ce_voice_statistics_t>(&network, controller_id)),
    voice_session_statistics_(network.network_id_get(), controller_id),
    rib_entries_updated_(),
-   product_name_(&network, controller_id),
+   product_name_(std::make_shared<ctrlm_rf4ce_product_name_t>(&network, controller_id)),
    controller_type_(RF4CE_CONTROLLER_TYPE_UNKNOWN),
-   capabilities_(&network, controller_id),
+   capabilities_(std::make_shared<ctrlm_rf4ce_controller_capabilities_t>(&network, controller_id)),
    download_rate_(DOWNLOAD_RATE_BACKGROUND),
-   controller_irdb_status_(&network, controller_id),
+   controller_irdb_status_(std::make_shared<ctrlm_rf4ce_controller_irdb_status_t>(&network, controller_id)),
    controller_irdb_status_is_new_(false),
    ir_rf_database_status_(this),
    reboot_reason_(CONTROLLER_REBOOT_OTHER),
@@ -177,11 +177,11 @@ ctrlm_obj_controller_rf4ce_t::ctrlm_obj_controller_rf4ce_t(ctrlm_controller_id_t
    has_dsp_                                                   = false;
    
    // Battery milestones change when battery status is updated
-   battery_status_.set_updated_listener(std::bind(&ctrlm_rf4ce_battery_milestones_t::battery_status_updated, &battery_milestones_, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3));
+   battery_status_->set_updated_listener(std::bind(&ctrlm_rf4ce_battery_milestones_t::battery_status_updated, battery_milestones_.get(), std::placeholders::_1, std::placeholders::_2, std::placeholders::_3));
    // target IRDB status needs to be updated when controller IRDB status changes
-   controller_irdb_status_.set_updated_listener(std::bind(&ctrlm_obj_controller_rf4ce_t::controller_irdb_status_updated, this, std::placeholders::_1));
+   controller_irdb_status_->set_updated_listener(std::bind(&ctrlm_obj_controller_rf4ce_t::controller_irdb_status_updated, this, std::placeholders::_1));
    // controller needs to update some internal variables dependent on product name
-   product_name_.set_updated_listener(std::bind(&ctrlm_obj_controller_rf4ce_t::controller_product_name_updated, this, std::placeholders::_1));
+   product_name_->set_updated_listener(std::bind(&ctrlm_obj_controller_rf4ce_t::controller_product_name_updated, this, std::placeholders::_1));
    // rib entries updated gets changed when voice command length is updated
    voice_command_length_.set_updated_listener(std::bind(&ctrlm_rf4ce_rib_entries_updated_t::voice_command_length_updated, &rib_entries_updated_, std::placeholders::_1));
 
@@ -206,7 +206,7 @@ ctrlm_obj_controller_rf4ce_t::ctrlm_obj_controller_rf4ce_t(ctrlm_controller_id_t
    ERR_CHK(safec_rc);
 
    // Read from config file (will seperate to seperate function if list grows)
-   voice_metrics_.read_config();
+   voice_metrics_->read_config();
 
    // Configure RIB
    this->configure_rib();
@@ -316,15 +316,15 @@ void ctrlm_obj_controller_rf4ce_t::user_string_set(guchar *user_string) {
       name = "XR5-40";
    }
 
-   product_name_.set_product_name(name);
+   product_name_->set_product_name(name);
 }
 
 std::string ctrlm_obj_controller_rf4ce_t::product_name_get(void) const {
-   return (product_name_.to_string());
+   return (product_name_->to_string());
 }
 
 const ctrlm_rf4ce_battery_status_t& ctrlm_obj_controller_rf4ce_t::battery_status_get() const {
-   return battery_status_;
+   return *battery_status_;
 }
 
 void ctrlm_obj_controller_rf4ce_t::autobind_in_progress_set(bool in_progress) {
@@ -360,11 +360,11 @@ ctrlm_rcu_binding_type_t ctrlm_obj_controller_rf4ce_t::binding_type_get(void) {
 }
 
 void ctrlm_obj_controller_rf4ce_t::last_key_time_update(void) {
-   last_key_time_.set_value((uint64_t)time(NULL));
+   last_key_time_->set_value((uint64_t)time(NULL));
    if(validation_result_ == CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS && this->last_key_time_get() > last_key_time_flush_) {
       LOG_INFO("%s: Flush last key press to the DB\n", __FUNCTION__);
-      ctrlm_db_attr_write(&last_key_time_);
-      ctrlm_db_attr_write(&last_key_code_);
+      ctrlm_db_attr_write(last_key_time_);
+      ctrlm_db_attr_write(last_key_code_);
 
       last_key_time_flush_ = this->last_key_time_get() + LAST_KEY_DATABASE_FLUSH_INTERVAL;
    }
@@ -455,86 +455,86 @@ void ctrlm_obj_controller_rf4ce_t::rf4ce_controller_status(ctrlm_controller_stat
    ERR_CHK(safec_rc);
 
    //If the day has changed, store the values related to today and yesterday
-   voice_metrics_.process_time(true);
+   voice_metrics_->process_time(true);
 
-   status->ieee_address                                         = ieee_address_.get_value();
+   status->ieee_address                                         = ieee_address_->get_value();
    status->short_address                                        = short_address_;
-   status->time_binding                                         = time_binding_.get_value();
+   status->time_binding                                         = time_binding_->get_value();
    status->binding_type                                         = binding_type_;
    status->validation_type                                      = validation_type_;
    status->security_type                                        = binding_security_type_;
-   status->command_count                                        = battery_status_.get_codes_txd_rf();
+   status->command_count                                        = battery_status_->get_codes_txd_rf();
    status->link_quality                                         = 0;
    status->link_quality_percent                                 = (status->link_quality * 100) / 255;
    status->time_last_key                                        = this->last_key_time_get();
    status->last_key_status                                      = last_key_status_;
    status->last_key_code                                        = (ctrlm_key_code_t)this->last_key_code_get();
-   status->voice_cmd_count_today                                = voice_metrics_.get_commands_today();
-   status->voice_cmd_count_yesterday                            = voice_metrics_.get_commands_yesterday();
-   status->voice_cmd_short_today                                = voice_metrics_.get_short_commands_today();
-   status->voice_cmd_short_yesterday                            = voice_metrics_.get_short_commands_yesterday();
-   status->voice_packets_sent_today                             = voice_metrics_.get_packets_sent_today();
-   status->voice_packets_sent_yesterday                         = voice_metrics_.get_packets_sent_yesterday();
-   status->voice_packets_lost_today                             = voice_metrics_.get_packets_lost_today();
-   status->voice_packets_lost_yesterday                         = voice_metrics_.get_packets_lost_yesterday();
-   status->voice_packet_loss_average_today                      = voice_metrics_.get_average_packet_loss_today();
-   status->voice_packet_loss_average_yesterday                  = voice_metrics_.get_average_packet_loss_yesterday();
-   status->utterances_exceeding_packet_loss_threshold_today     = voice_metrics_.get_packet_loss_exceeding_threshold_today();
-   status->utterances_exceeding_packet_loss_threshold_yesterday = voice_metrics_.get_packet_loss_exceeding_threshold_yesterday();
+   status->voice_cmd_count_today                                = voice_metrics_->get_commands_today();
+   status->voice_cmd_count_yesterday                            = voice_metrics_->get_commands_yesterday();
+   status->voice_cmd_short_today                                = voice_metrics_->get_short_commands_today();
+   status->voice_cmd_short_yesterday                            = voice_metrics_->get_short_commands_yesterday();
+   status->voice_packets_sent_today                             = voice_metrics_->get_packets_sent_today();
+   status->voice_packets_sent_yesterday                         = voice_metrics_->get_packets_sent_yesterday();
+   status->voice_packets_lost_today                             = voice_metrics_->get_packets_lost_today();
+   status->voice_packets_lost_yesterday                         = voice_metrics_->get_packets_lost_yesterday();
+   status->voice_packet_loss_average_today                      = voice_metrics_->get_average_packet_loss_today();
+   status->voice_packet_loss_average_yesterday                  = voice_metrics_->get_average_packet_loss_yesterday();
+   status->utterances_exceeding_packet_loss_threshold_today     = voice_metrics_->get_packet_loss_exceeding_threshold_today();
+   status->utterances_exceeding_packet_loss_threshold_yesterday = voice_metrics_->get_packet_loss_exceeding_threshold_yesterday();
    status->firmware_updated                                     = firmware_updated_;
 
-   safec_rc = strcpy_s(status->manufacturer, sizeof(status->manufacturer), version_hardware_.get_manufacturer_name().c_str());
+   safec_rc = strcpy_s(status->manufacturer, sizeof(status->manufacturer), version_hardware_->get_manufacturer_name().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->chipset, sizeof(status->chipset), product_name_.get_predicted_chipset().c_str());
+   safec_rc = strcpy_s(status->chipset, sizeof(status->chipset), product_name_->get_predicted_chipset().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_build_id, sizeof(status->version_build_id), version_build_id_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_build_id, sizeof(status->version_build_id), version_build_id_->to_string().c_str());
    ERR_CHK(safec_rc);
    status->version_build_id[CTRLM_RCU_VERSION_LENGTH-1] = '\0';
 
-   safec_rc = strcpy_s(status->version_dsp_build_id, sizeof(status->version_dsp_build_id), version_dsp_build_id_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_dsp_build_id, sizeof(status->version_dsp_build_id), version_dsp_build_id_->to_string().c_str());
    ERR_CHK(safec_rc);
    status->version_dsp_build_id[CTRLM_RCU_VERSION_LENGTH-1] = '\0';
 
-   safec_rc = strcpy_s(status->version_software, sizeof(status->version_software), version_software_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_software, sizeof(status->version_software), version_software_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_dsp, sizeof(status->version_dsp), version_dsp_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_dsp, sizeof(status->version_dsp), version_dsp_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_keyword_model, sizeof(status->version_keyword_model), version_keyword_model_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_keyword_model, sizeof(status->version_keyword_model), version_keyword_model_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_arm, sizeof(status->version_arm), version_arm_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_arm, sizeof(status->version_arm), version_arm_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_hardware, sizeof(status->version_arm), version_hardware_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_hardware, sizeof(status->version_arm), version_hardware_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_irdb, sizeof(status->version_irdb), version_irdb_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_irdb, sizeof(status->version_irdb), version_irdb_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_bootloader, sizeof(status->version_bootloader), version_bootloader_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_bootloader, sizeof(status->version_bootloader), version_bootloader_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_golden, sizeof(status->version_golden), version_golden_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_golden, sizeof(status->version_golden), version_golden_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->version_audio_data, sizeof(status->version_audio_data), version_audio_data_.to_string().c_str());
+   safec_rc = strcpy_s(status->version_audio_data, sizeof(status->version_audio_data), version_audio_data_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strncpy_s(status->type, sizeof(status->type),product_name_.to_string().c_str(), CTRLM_RCU_MAX_USER_STRING_LENGTH-1);
+   safec_rc = strncpy_s(status->type, sizeof(status->type),product_name_->to_string().c_str(), CTRLM_RCU_MAX_USER_STRING_LENGTH-1);
    ERR_CHK(safec_rc);
    status->type[CTRLM_RCU_MAX_USER_STRING_LENGTH - 1] = '\0';
 
-   if(controller_irdb_status_.is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_TYPE)) {
+   if(controller_irdb_status_->is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_TYPE)) {
       status->ir_db_type = CTRLM_RCU_IR_DB_TYPE_REMOTEC;
    } else {
       status->ir_db_type = CTRLM_RCU_IR_DB_TYPE_UEI;
    }
 
-   if(controller_irdb_status_.is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::LOAD_5_DIGIT_CODE_SUPPORT)) {
+   if(controller_irdb_status_->is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::LOAD_5_DIGIT_CODE_SUPPORT)) {
       status->ir_db_code_download_supported = true;
    } else {
       status->ir_db_code_download_supported = false;
@@ -546,34 +546,34 @@ void ctrlm_obj_controller_rf4ce_t::rf4ce_controller_status(ctrlm_controller_stat
    safec_rc = strcpy_s(status->ir_db_code_avr, sizeof(status->ir_db_code_avr),"00000");
    ERR_CHK(safec_rc);
 
-   if(controller_irdb_status_.is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::NO_IR_PROGRAMMED)) {
+   if(controller_irdb_status_->is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::NO_IR_PROGRAMMED)) {
       status->ir_db_state = CTRLM_RCU_IR_DB_STATE_NO_CODES;
-   } else if(controller_irdb_status_.is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_RF_DB)) {
+   } else if(controller_irdb_status_->is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_RF_DB)) {
       status->ir_db_state = CTRLM_RCU_IR_DB_STATE_IR_RF_DB_CODES;
-   } else if(controller_irdb_status_.is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_CODE_TV) &&
-             controller_irdb_status_.is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_CODE_AVR)) {
+   } else if(controller_irdb_status_->is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_CODE_TV) &&
+             controller_irdb_status_->is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_CODE_AVR)) {
       status->ir_db_state = CTRLM_RCU_IR_DB_STATE_TV_AVR_CODES;
-      safec_rc = strcpy_s(status->ir_db_code_tv, sizeof(status->ir_db_code_tv),controller_irdb_status_.get_tv_code_str().c_str());
+      safec_rc = strcpy_s(status->ir_db_code_tv, sizeof(status->ir_db_code_tv),controller_irdb_status_->get_tv_code_str().c_str());
       ERR_CHK(safec_rc);
 
-      safec_rc = strcpy_s(status->ir_db_code_avr, sizeof(status->ir_db_code_avr),controller_irdb_status_.get_avr_code_str().c_str());
+      safec_rc = strcpy_s(status->ir_db_code_avr, sizeof(status->ir_db_code_avr),controller_irdb_status_->get_avr_code_str().c_str());
       ERR_CHK(safec_rc);
-   } else if(controller_irdb_status_.is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_CODE_TV)) {
+   } else if(controller_irdb_status_->is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_CODE_TV)) {
       status->ir_db_state = CTRLM_RCU_IR_DB_STATE_TV_CODE;
-      safec_rc = strcpy_s(status->ir_db_code_tv, sizeof(status->ir_db_code_tv),controller_irdb_status_.get_tv_code_str().c_str());
+      safec_rc = strcpy_s(status->ir_db_code_tv, sizeof(status->ir_db_code_tv),controller_irdb_status_->get_tv_code_str().c_str());
       ERR_CHK(safec_rc);
-   } else if(controller_irdb_status_.is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_CODE_AVR)) {
+   } else if(controller_irdb_status_->is_flag_set(ctrlm_rf4ce_controller_irdb_status_t::flag::IR_DB_CODE_AVR)) {
       status->ir_db_state = CTRLM_RCU_IR_DB_STATE_AVR_CODE;
-      safec_rc = strcpy_s(status->ir_db_code_avr, sizeof(status->ir_db_code_avr),controller_irdb_status_.get_avr_code_str().c_str());
+      safec_rc = strcpy_s(status->ir_db_code_avr, sizeof(status->ir_db_code_avr),controller_irdb_status_->get_avr_code_str().c_str());
       ERR_CHK(safec_rc);
    } else {
       status->ir_db_state = CTRLM_RCU_IR_DB_STATE_NO_CODES;
    }
 
-   safec_rc = strcpy_s(status->irdb_entry_id_name_tv, sizeof(status->irdb_entry_id_name_tv), irdb_entry_id_name_tv_.to_string().c_str());
+   safec_rc = strcpy_s(status->irdb_entry_id_name_tv, sizeof(status->irdb_entry_id_name_tv), irdb_entry_id_name_tv_->to_string().c_str());
    ERR_CHK(safec_rc);
 
-   safec_rc = strcpy_s(status->irdb_entry_id_name_avr, sizeof(status->irdb_entry_id_name_avr), irdb_entry_id_name_avr_.to_string().c_str());
+   safec_rc = strcpy_s(status->irdb_entry_id_name_avr, sizeof(status->irdb_entry_id_name_avr), irdb_entry_id_name_avr_->to_string().c_str());
    ERR_CHK(safec_rc);
 
    //Check whether the remote checked in in the last x hours
@@ -584,32 +584,32 @@ void ctrlm_obj_controller_rf4ce_t::rf4ce_controller_status(ctrlm_controller_stat
 
    //Battery members
    status->has_battery                            = has_battery_;
-   status->battery_voltage_loaded                 = VOLTAGE_CALC(battery_milestones_.get_loaded_voltage_battery_last_good());
-   status->battery_voltage_unloaded               = VOLTAGE_CALC(battery_milestones_.get_unloaded_voltage_battery_last_good());
-   status->battery_level_percent                  = battery_milestones_.get_actual_battery_percent_last_good();
+   status->battery_voltage_loaded                 = VOLTAGE_CALC(battery_milestones_->get_loaded_voltage_battery_last_good());
+   status->battery_voltage_unloaded               = VOLTAGE_CALC(battery_milestones_->get_unloaded_voltage_battery_last_good());
+   status->battery_level_percent                  = battery_milestones_->get_actual_battery_percent_last_good();
    get_last_battery_event(status->battery_event, status->time_battery_update);
 
-   status->time_battery_changed                   = battery_milestones_.get_timestamp_battery_changed();
-   status->battery_changed_actual_percentage      = battery_milestones_.get_actual_battery_changed();
-   status->battery_changed_unloaded_voltage       = VOLTAGE_CALC(battery_milestones_.get_unloaded_voltage_battery_changed());
-   status->time_battery_75_percent                = battery_milestones_.get_timestamp_battery_percent75();
-   status->battery_75_percent_actual_percentage   = battery_milestones_.get_actual_battery_percent75();
-   status->battery_75_percent_unloaded_voltage    = VOLTAGE_CALC(battery_milestones_.get_unloaded_voltage_battery_percent75());
-   status->time_battery_50_percent                = battery_milestones_.get_timestamp_battery_percent50();
-   status->battery_50_percent_actual_percentage   = battery_milestones_.get_actual_battery_percent50();
-   status->battery_50_percent_unloaded_voltage    = VOLTAGE_CALC(battery_milestones_.get_unloaded_voltage_battery_percent50());
-   status->time_battery_25_percent                = battery_milestones_.get_timestamp_battery_percent25();
-   status->battery_25_percent_actual_percentage   = battery_milestones_.get_actual_battery_percent25();
-   status->battery_25_percent_unloaded_voltage    = VOLTAGE_CALC(battery_milestones_.get_unloaded_voltage_battery_percent25());
-   status->time_battery_5_percent                 = battery_milestones_.get_timestamp_battery_percent5();
-   status->battery_5_percent_actual_percentage    = battery_milestones_.get_actual_battery_percent5();
-   status->battery_5_percent_unloaded_voltage     = VOLTAGE_CALC(battery_milestones_.get_unloaded_voltage_battery_percent5());
-   status->time_battery_0_percent                 = battery_milestones_.get_timestamp_battery_percent0();
-   status->battery_0_percent_actual_percentage    = battery_milestones_.get_actual_battery_percent0();
-   status->battery_0_percent_unloaded_voltage     = VOLTAGE_CALC(battery_milestones_.get_unloaded_voltage_battery_percent0());
+   status->time_battery_changed                   = battery_milestones_->get_timestamp_battery_changed();
+   status->battery_changed_actual_percentage      = battery_milestones_->get_actual_battery_changed();
+   status->battery_changed_unloaded_voltage       = VOLTAGE_CALC(battery_milestones_->get_unloaded_voltage_battery_changed());
+   status->time_battery_75_percent                = battery_milestones_->get_timestamp_battery_percent75();
+   status->battery_75_percent_actual_percentage   = battery_milestones_->get_actual_battery_percent75();
+   status->battery_75_percent_unloaded_voltage    = VOLTAGE_CALC(battery_milestones_->get_unloaded_voltage_battery_percent75());
+   status->time_battery_50_percent                = battery_milestones_->get_timestamp_battery_percent50();
+   status->battery_50_percent_actual_percentage   = battery_milestones_->get_actual_battery_percent50();
+   status->battery_50_percent_unloaded_voltage    = VOLTAGE_CALC(battery_milestones_->get_unloaded_voltage_battery_percent50());
+   status->time_battery_25_percent                = battery_milestones_->get_timestamp_battery_percent25();
+   status->battery_25_percent_actual_percentage   = battery_milestones_->get_actual_battery_percent25();
+   status->battery_25_percent_unloaded_voltage    = VOLTAGE_CALC(battery_milestones_->get_unloaded_voltage_battery_percent25());
+   status->time_battery_5_percent                 = battery_milestones_->get_timestamp_battery_percent5();
+   status->battery_5_percent_actual_percentage    = battery_milestones_->get_actual_battery_percent5();
+   status->battery_5_percent_unloaded_voltage     = VOLTAGE_CALC(battery_milestones_->get_unloaded_voltage_battery_percent5());
+   status->time_battery_0_percent                 = battery_milestones_->get_timestamp_battery_percent0();
+   status->battery_0_percent_actual_percentage    = battery_milestones_->get_actual_battery_percent0();
+   status->battery_0_percent_unloaded_voltage     = VOLTAGE_CALC(battery_milestones_->get_unloaded_voltage_battery_percent0());
 
-   status->battery_voltage_large_jump_counter     = battery_milestones_.get_battery_voltage_large_jump_counter();
-   status->battery_voltage_large_decline_detected = battery_milestones_.get_battery_voltage_large_decline_detected();
+   status->battery_voltage_large_jump_counter     = battery_milestones_->get_battery_voltage_large_jump_counter();
+   status->battery_voltage_large_decline_detected = battery_milestones_->get_battery_voltage_large_decline_detected();
 
    //DSP members
    status->has_dsp                              = has_dsp_;
@@ -703,10 +703,10 @@ void ctrlm_obj_controller_rf4ce_t::db_load() {
    ctrlm_network_id_t    network_id    = network_id_get();
    ctrlm_controller_id_t controller_id = controller_id_get();
    
-   ctrlm_db_attr_read(&ieee_address_);
-   ctrlm_db_attr_read(&time_binding_);
-   ctrlm_db_attr_read(&last_key_time_);
-   ctrlm_db_attr_read(&last_key_code_);
+   ctrlm_db_attr_read(ieee_address_.get());
+   ctrlm_db_attr_read(time_binding_.get());
+   ctrlm_db_attr_read(last_key_time_.get());
+   ctrlm_db_attr_read(last_key_code_.get());
 
    ctrlm_db_rf4ce_read_binding_type(network_id, controller_id, &binding_type_);
    ctrlm_db_rf4ce_read_validation_type(network_id, controller_id, &validation_type_);
@@ -733,28 +733,28 @@ void ctrlm_obj_controller_rf4ce_t::db_load() {
       data = NULL;
    }
 
-   ctrlm_db_attr_read(&product_name_); // This also sets the controller type etc
-   ctrlm_db_attr_read(&version_software_);
-   ctrlm_db_attr_read(&version_dsp_);
-   ctrlm_db_attr_read(&version_keyword_model_);
-   ctrlm_db_attr_read(&version_arm_);
-   ctrlm_db_attr_read(&version_irdb_);
-   ctrlm_db_attr_read(&version_bootloader_);
-   ctrlm_db_attr_read(&version_golden_);
-   ctrlm_db_attr_read(&version_audio_data_);
-   ctrlm_db_attr_read(&version_hardware_);
-   ctrlm_db_attr_read(&version_build_id_);
-   ctrlm_db_attr_read(&version_dsp_build_id_);
-   ctrlm_db_attr_read(&battery_status_);
-   battery_milestones_.update_last_good(battery_status_); // Update Last Good variables with data from battery status
-   ctrlm_db_attr_read(&battery_milestones_);
-   ctrlm_db_attr_read(&audio_profiles_ctrl_);
-   ctrlm_db_attr_read(&voice_statistics_);
-   ctrlm_db_attr_read(&controller_irdb_status_);
-   ctrlm_db_attr_read(&voice_metrics_);
-   ctrlm_db_attr_read(&capabilities_);
-   ctrlm_db_attr_read(&irdb_entry_id_name_tv_);
-   ctrlm_db_attr_read(&irdb_entry_id_name_avr_);
+   ctrlm_db_attr_read(product_name_.get()); // This also sets the controller type etc
+   ctrlm_db_attr_read(version_software_.get());
+   ctrlm_db_attr_read(version_dsp_.get());
+   ctrlm_db_attr_read(version_keyword_model_.get());
+   ctrlm_db_attr_read(version_arm_.get());
+   ctrlm_db_attr_read(version_irdb_.get());
+   ctrlm_db_attr_read(version_bootloader_.get());
+   ctrlm_db_attr_read(version_golden_.get());
+   ctrlm_db_attr_read(version_audio_data_.get());
+   ctrlm_db_attr_read(version_hardware_.get());
+   ctrlm_db_attr_read(version_build_id_.get());
+   ctrlm_db_attr_read(version_dsp_build_id_.get());
+   ctrlm_db_attr_read(battery_status_.get());
+   battery_milestones_->update_last_good(*battery_status_); // Update Last Good variables with data from battery status
+   ctrlm_db_attr_read(battery_milestones_.get());
+   ctrlm_db_attr_read(audio_profiles_ctrl_.get());
+   ctrlm_db_attr_read(voice_statistics_.get());
+   ctrlm_db_attr_read(controller_irdb_status_.get());
+   ctrlm_db_attr_read(voice_metrics_.get());
+   ctrlm_db_attr_read(capabilities_.get());
+   ctrlm_db_attr_read(irdb_entry_id_name_tv_.get());
+   ctrlm_db_attr_read(irdb_entry_id_name_avr_.get());
 
    ctrlm_db_rf4ce_read_firmware_updated(network_id, controller_id, &data, &length);
    if(data == NULL) {
@@ -883,12 +883,12 @@ void ctrlm_obj_controller_rf4ce_t::db_store() {
    ctrlm_network_id_t    network_id    = network_id_get();
    ctrlm_controller_id_t controller_id = controller_id_get();
 
-   LOG_INFO("%s: controller id %u ieee address 0x%016llX\n", __FUNCTION__, controller_id, ieee_address_.get_value());
+   LOG_INFO("%s: controller id %u ieee address 0x%016llX\n", __FUNCTION__, controller_id, ieee_address_->get_value());
 
-   ctrlm_db_attr_write(&ieee_address_);
-   ctrlm_db_attr_write(&time_binding_);
-   ctrlm_db_attr_write(&last_key_time_);
-   ctrlm_db_attr_write(&last_key_code_);
+   ctrlm_db_attr_write(ieee_address_);
+   ctrlm_db_attr_write(time_binding_);
+   ctrlm_db_attr_write(last_key_time_);
+   ctrlm_db_attr_write(last_key_code_);
 
    ctrlm_db_rf4ce_write_binding_type(network_id, controller_id, binding_type_);
    ctrlm_db_rf4ce_write_validation_type(network_id, controller_id, validation_type_);
@@ -907,26 +907,26 @@ void ctrlm_obj_controller_rf4ce_t::db_store() {
    
    rf4ce_rib_export_api_t export_api(std::bind(&ctrlm_obj_network_rf4ce_t::req_process_rib_export, this->obj_network_rf4ce_, this->controller_id_get(), std::placeholders::_1, std::placeholders::_2, std::placeholders::_4, std::placeholders::_3));
 
-   ctrlm_db_attr_write(&version_software_); version_software_.export_rib(export_api);
-   ctrlm_db_attr_write(&version_dsp_);
-   ctrlm_db_attr_write(&version_keyword_model_);
-   ctrlm_db_attr_write(&version_arm_);
-   ctrlm_db_attr_write(&version_irdb_);          version_irdb_.export_rib(export_api);
-   ctrlm_db_attr_write(&version_bootloader_);    version_bootloader_.export_rib(export_api);
-   ctrlm_db_attr_write(&version_golden_);        version_golden_.export_rib(export_api);
-   ctrlm_db_attr_write(&version_audio_data_);    version_audio_data_.export_rib(export_api);
-   ctrlm_db_attr_write(&version_hardware_);      version_hardware_.export_rib(export_api);
-   ctrlm_db_attr_write(&version_build_id_);
-   ctrlm_db_attr_write(&version_dsp_build_id_);
-   ctrlm_db_attr_write(&battery_status_);        battery_status_.export_rib(export_api);
-   ctrlm_db_attr_write(&audio_profiles_ctrl_);   audio_profiles_ctrl_.export_rib(export_api);
-   ctrlm_db_attr_write(&voice_statistics_);      voice_statistics_.export_rib(export_api);
-   ctrlm_db_attr_write(&product_name_);          product_name_.export_rib(export_api);
-   ctrlm_db_attr_write(&controller_irdb_status_);
-   ctrlm_db_attr_write(&voice_metrics_);
-   ctrlm_db_attr_write(&capabilities_);
-   ctrlm_db_attr_write(&irdb_entry_id_name_tv_);
-   ctrlm_db_attr_write(&irdb_entry_id_name_avr_);
+   ctrlm_db_attr_write(version_software_); version_software_->export_rib(export_api);
+   ctrlm_db_attr_write(version_dsp_);
+   ctrlm_db_attr_write(version_keyword_model_);
+   ctrlm_db_attr_write(version_arm_);
+   ctrlm_db_attr_write(version_irdb_);          version_irdb_->export_rib(export_api);
+   ctrlm_db_attr_write(version_bootloader_);    version_bootloader_->export_rib(export_api);
+   ctrlm_db_attr_write(version_golden_);        version_golden_->export_rib(export_api);
+   ctrlm_db_attr_write(version_audio_data_);    version_audio_data_->export_rib(export_api);
+   ctrlm_db_attr_write(version_hardware_);      version_hardware_->export_rib(export_api);
+   ctrlm_db_attr_write(version_build_id_);
+   ctrlm_db_attr_write(version_dsp_build_id_);
+   ctrlm_db_attr_write(battery_status_);        battery_status_->export_rib(export_api);
+   ctrlm_db_attr_write(audio_profiles_ctrl_);   audio_profiles_ctrl_->export_rib(export_api);
+   ctrlm_db_attr_write(voice_statistics_);      voice_statistics_->export_rib(export_api);
+   ctrlm_db_attr_write(product_name_);          product_name_->export_rib(export_api);
+   ctrlm_db_attr_write(controller_irdb_status_);
+   ctrlm_db_attr_write(voice_metrics_);
+   ctrlm_db_attr_write(capabilities_);
+   ctrlm_db_attr_write(irdb_entry_id_name_tv_);
+   ctrlm_db_attr_write(irdb_entry_id_name_avr_);
 
    if(CTRLM_RF4CE_LEN_FIRMWARE_UPDATED                    == property_read_firmware_updated(data, CTRLM_RF4CE_LEN_FIRMWARE_UPDATED)) {
       ctrlm_db_rf4ce_write_firmware_updated(network_id, controller_id, data, CTRLM_RF4CE_LEN_FIRMWARE_UPDATED);
@@ -984,30 +984,30 @@ void ctrlm_obj_controller_rf4ce_t::db_store() {
 
 void ctrlm_obj_controller_rf4ce_t::configure_rib() {
    // Versioning
-   this->rib_.add_attribute(&version_software_);
-   this->rib_.add_attribute(&version_dsp_);
-   this->rib_.add_attribute(&version_keyword_model_);
-   this->rib_.add_attribute(&version_arm_);
-   this->rib_.add_attribute(&version_irdb_);
-   this->rib_.add_attribute(&version_bootloader_);
-   this->rib_.add_attribute(&version_golden_);
-   this->rib_.add_attribute(&version_audio_data_);
-   this->rib_.add_attribute(&version_hardware_);
-   this->rib_.add_attribute(&version_build_id_);
-   this->rib_.add_attribute(&version_dsp_build_id_);
+   this->rib_.add_attribute(version_software_.get());
+   this->rib_.add_attribute(version_dsp_.get());
+   this->rib_.add_attribute(version_keyword_model_.get());
+   this->rib_.add_attribute(version_arm_.get());
+   this->rib_.add_attribute(version_irdb_.get());
+   this->rib_.add_attribute(version_bootloader_.get());
+   this->rib_.add_attribute(version_golden_.get());
+   this->rib_.add_attribute(version_audio_data_.get());
+   this->rib_.add_attribute(version_hardware_.get());
+   this->rib_.add_attribute(version_build_id_.get());
+   this->rib_.add_attribute(version_dsp_build_id_.get());
 
-   this->rib_.add_attribute(&battery_status_);
-   this->rib_.add_attribute(&controller_irdb_status_);
+   this->rib_.add_attribute(battery_status_.get());
+   this->rib_.add_attribute(controller_irdb_status_.get());
    this->rib_.add_attribute(&memory_dump_);
-   this->rib_.add_attribute(&audio_profiles_ctrl_);
-   this->rib_.add_attribute(&voice_statistics_);
+   this->rib_.add_attribute(audio_profiles_ctrl_.get());
+   this->rib_.add_attribute(voice_statistics_.get());
    this->rib_.add_attribute(&voice_session_statistics_);
-   this->rib_.add_attribute(&product_name_);
+   this->rib_.add_attribute(product_name_.get());
    this->rib_.add_attribute(&ir_rf_database_status_);
    this->rib_.add_attribute(&voice_command_status_);
    this->rib_.add_attribute(&voice_command_length_);
    this->rib_.add_attribute(&rib_entries_updated_);
-   this->rib_.add_attribute(&capabilities_);
+   this->rib_.add_attribute(capabilities_.get());
 }
 
 void ctrlm_obj_controller_rf4ce_t::validation_result_set(ctrlm_rcu_binding_type_t binding_type, ctrlm_rcu_validation_type_t validation_type, ctrlm_rf4ce_result_validation_t result, time_t time_binding, time_t time_last_key) {
@@ -1017,14 +1017,14 @@ void ctrlm_obj_controller_rf4ce_t::validation_result_set(ctrlm_rcu_binding_type_
       LOG_INFO("%s: Create and store DB entries\n", __FUNCTION__);
 
       if(time_binding == 0) {
-         time_binding_.set_value((uint64_t)time(NULL));
+         time_binding_->set_value((uint64_t)time(NULL));
       } else {
-         time_binding_.set_value((uint64_t)time_binding);
+         time_binding_->set_value((uint64_t)time_binding);
       }
       if(time_last_key == 0) {
-         last_key_time_.set_value(time_binding_.get_value());
+         last_key_time_->set_value(time_binding_->get_value());
       } else {
-         last_key_time_.set_value((uint64_t)time_last_key);
+         last_key_time_->set_value((uint64_t)time_last_key);
       }
       time_metrics_ = this->time_binding_get();
  
@@ -1695,7 +1695,7 @@ guchar ctrlm_obj_controller_rf4ce_t::property_read_voice_targ_audio_profiles(guc
    }
 
    guint16 audio_profiles_ctrl = VOICE_AUDIO_PROFILE_ADPCM_16BIT_16KHZ;
-   guint16 audio_profiles_ctrl_support = (guint16)audio_profiles_ctrl_.get_profiles();
+   guint16 audio_profiles_ctrl_support = (guint16)audio_profiles_ctrl_->get_profiles();
 
    guint16 audio_profiles_targ = audio_profiles_targ_get(); // RF4CE Network profiles supported
 
@@ -2143,22 +2143,22 @@ guchar ctrlm_obj_controller_rf4ce_t::property_read_validation_configuration(guch
 void ctrlm_obj_controller_rf4ce_t::irdb_entry_id_name_set(ctrlm_irdb_dev_type_t type, ctrlm_irdb_ir_entry_id_t irdb_entry_id_name) {
    switch(type) {
       case CTRLM_IRDB_DEV_TYPE_TV:
-         if (irdb_entry_id_name_tv_.to_string() != irdb_entry_id_name) {
-            irdb_entry_id_name_tv_.set_value(irdb_entry_id_name);
+         if (irdb_entry_id_name_tv_->to_string() != irdb_entry_id_name) {
+            irdb_entry_id_name_tv_->set_value(irdb_entry_id_name);
             if (!loading_db_ && validation_result_ == CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS) { // write this data to the database
-               ctrlm_db_attr_write(&irdb_entry_id_name_tv_);
+               ctrlm_db_attr_write(irdb_entry_id_name_tv_);
             }
          }
-         LOG_INFO("%s: TV IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_tv_.to_string().c_str());
+         LOG_INFO("%s: TV IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_tv_->to_string().c_str());
          break;
       case CTRLM_IRDB_DEV_TYPE_AVR:
-         if (irdb_entry_id_name_avr_.to_string() != irdb_entry_id_name) {
-            irdb_entry_id_name_avr_.set_value(irdb_entry_id_name);
+         if (irdb_entry_id_name_avr_->to_string() != irdb_entry_id_name) {
+            irdb_entry_id_name_avr_->set_value(irdb_entry_id_name);
             if (!loading_db_ && validation_result_ == CTRLM_RF4CE_RESULT_VALIDATION_SUCCESS) { // write this data to the database
-               ctrlm_db_attr_write(&irdb_entry_id_name_avr_);
+               ctrlm_db_attr_write(irdb_entry_id_name_avr_);
             }
          }
-         LOG_INFO("%s: AVR IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_avr_.to_string().c_str());
+         LOG_INFO("%s: AVR IRDB Code <%s>\n", __FUNCTION__, irdb_entry_id_name_avr_->to_string().c_str());
          break;
       default:
          LOG_WARN("%s: Invalid type <%d>\n", __FUNCTION__, type);
@@ -2275,7 +2275,7 @@ guchar ctrlm_obj_controller_rf4ce_t::property_write_reboot_stats(guchar *data, g
       stats_reboot.available          = 1;
       stats_reboot.reset_type         = reboot_reason;
       stats_reboot.voltage            = data[1];
-      stats_reboot.battery_percentage = battery_level_percent(controller_type_, version_hardware_, data[1]);
+      stats_reboot.battery_percentage = battery_level_percent(controller_type_, *version_hardware_, data[1]);
 
       obj->voice_session_stats(stats_reboot);
    }
@@ -2302,9 +2302,9 @@ guchar ctrlm_obj_controller_rf4ce_t::property_write_memory_stats(guchar *data, g
 }
 
 guchar ctrlm_obj_controller_rf4ce_t::property_read_mfg_test(guchar *data, guchar length) {
-   if((!capabilities_.has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) && length != CTRLM_RF4CE_RIB_ATTR_LEN_MFG_TEST) ||
-      ( capabilities_.has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) && length != CTRLM_RF4CE_RIB_ATTR_LEN_MFG_TEST_HAPTICS)) {
-      LOG_ERROR("%s: INVALID Length for controller with HAPTICS <%s>\n", __FUNCTION__, (capabilities_.has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) ? "ENABLED" : "DISABLED"));
+   if((!capabilities_->has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) && length != CTRLM_RF4CE_RIB_ATTR_LEN_MFG_TEST) ||
+      ( capabilities_->has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) && length != CTRLM_RF4CE_RIB_ATTR_LEN_MFG_TEST_HAPTICS)) {
+      LOG_ERROR("%s: INVALID Length for controller with HAPTICS <%s>\n", __FUNCTION__, (capabilities_->has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) ? "ENABLED" : "DISABLED"));
       return(0);
    }
 
@@ -2312,9 +2312,9 @@ guchar ctrlm_obj_controller_rf4ce_t::property_read_mfg_test(guchar *data, guchar
 }
 
 guchar ctrlm_obj_controller_rf4ce_t::property_write_mfg_test(guchar *data, guchar length) {
-   if((!capabilities_.has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) && length != CTRLM_RF4CE_RIB_ATTR_LEN_MFG_TEST) ||
-      ( capabilities_.has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) && length != CTRLM_RF4CE_RIB_ATTR_LEN_MFG_TEST_HAPTICS)) {
-      LOG_ERROR("%s: INVALID Length for controller with HAPTICS <%s>\n", __FUNCTION__, (capabilities_.has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) ? "ENABLED" : "DISABLED"));
+   if((!capabilities_->has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) && length != CTRLM_RF4CE_RIB_ATTR_LEN_MFG_TEST) ||
+      ( capabilities_->has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) && length != CTRLM_RF4CE_RIB_ATTR_LEN_MFG_TEST_HAPTICS)) {
+      LOG_ERROR("%s: INVALID Length for controller with HAPTICS <%s>\n", __FUNCTION__, (capabilities_->has_capability(ctrlm_controller_capabilities_t::capability::HAPTICS) ? "ENABLED" : "DISABLED"));
       return(0);
    }
 
@@ -2711,27 +2711,27 @@ void ctrlm_obj_controller_rf4ce_t::time_last_checkin_for_device_update_get(time_
 }
 
 void ctrlm_obj_controller_rf4ce_t::get_last_battery_event(ctrlm_rcu_battery_event_t &battery_event, unsigned long &battery_event_timestamp) {
-   if (battery_milestones_.get_timestamp_battery_percent0() != 0) {
+   if (battery_milestones_->get_timestamp_battery_percent0() != 0) {
       battery_event           = CTRLM_RCU_BATTERY_EVENT_0_PERCENT;
-      battery_event_timestamp = battery_milestones_.get_timestamp_battery_percent0();
-   } else if (battery_milestones_.get_timestamp_battery_percent5() != 0) {
+      battery_event_timestamp = battery_milestones_->get_timestamp_battery_percent0();
+   } else if (battery_milestones_->get_timestamp_battery_percent5() != 0) {
       battery_event           = CTRLM_RCU_BATTERY_EVENT_PENDING_DOOM;
-      battery_event_timestamp = battery_milestones_.get_timestamp_battery_percent5();
-   } else if (battery_milestones_.get_timestamp_battery_percent25() != 0) {
+      battery_event_timestamp = battery_milestones_->get_timestamp_battery_percent5();
+   } else if (battery_milestones_->get_timestamp_battery_percent25() != 0) {
       battery_event           = CTRLM_RCU_BATTERY_EVENT_25_PERCENT;
-      battery_event_timestamp = battery_milestones_.get_timestamp_battery_percent25();
-   } else if (battery_milestones_.get_timestamp_battery_percent50() != 0) {
+      battery_event_timestamp = battery_milestones_->get_timestamp_battery_percent25();
+   } else if (battery_milestones_->get_timestamp_battery_percent50() != 0) {
       battery_event           = CTRLM_RCU_BATTERY_EVENT_50_PERCENT;
-      battery_event_timestamp = battery_milestones_.get_timestamp_battery_percent50();
-   } else if (battery_milestones_.get_timestamp_battery_percent75() != 0) {
+      battery_event_timestamp = battery_milestones_->get_timestamp_battery_percent50();
+   } else if (battery_milestones_->get_timestamp_battery_percent75() != 0) {
       battery_event           = CTRLM_RCU_BATTERY_EVENT_75_PERCENT;
-      battery_event_timestamp = battery_milestones_.get_timestamp_battery_percent75();
-   } else if (battery_milestones_.get_timestamp_battery_changed() != 0) {
+      battery_event_timestamp = battery_milestones_->get_timestamp_battery_percent75();
+   } else if (battery_milestones_->get_timestamp_battery_changed() != 0) {
       battery_event           = CTRLM_RCU_BATTERY_EVENT_REPLACED;
-      battery_event_timestamp = battery_milestones_.get_timestamp_battery_changed();
+      battery_event_timestamp = battery_milestones_->get_timestamp_battery_changed();
    } else {
       battery_event           = CTRLM_RCU_BATTERY_EVENT_NONE;
-      battery_event_timestamp = battery_milestones_.get_timestamp_battery_last_good();
+      battery_event_timestamp = battery_milestones_->get_timestamp_battery_last_good();
    }
 }
 
@@ -2740,16 +2740,16 @@ bool ctrlm_obj_controller_rf4ce_t::import_check_validation() {
    ctrlm_sw_version_t zeros(0,0,0,0);
    ctrlm_sw_version_t invalid(0xFF, 0xFF, 0xFF, 0xFF);
 
-   if(version_software_   == zeros &&
-      version_irdb_       == zeros &&
-      version_bootloader_ == zeros) {
+   if(*version_software_   == zeros &&
+      *version_irdb_       == zeros &&
+      *version_bootloader_ == zeros) {
          LOG_ERROR("%s: zeros..\n", __FUNCTION__);
          ret = FALSE;
       }
 
-   if(version_software_   == invalid &&
-      version_irdb_       == invalid &&
-      version_bootloader_ == invalid) {
+   if(*version_software_   == invalid &&
+      *version_irdb_       == invalid &&
+      *version_bootloader_ == invalid) {
          LOG_ERROR("%s: invalid..\n", __FUNCTION__);
          ret = FALSE;
       }
@@ -2758,35 +2758,35 @@ bool ctrlm_obj_controller_rf4ce_t::import_check_validation() {
 }
 
 ctrlm_sw_version_t ctrlm_obj_controller_rf4ce_t::version_software_get(){
-   return version_software_;
+   return *version_software_;
 }
 
 ctrlm_sw_version_t ctrlm_obj_controller_rf4ce_t::version_dsp_get(){
-   return version_dsp_;
+   return *version_dsp_;
 }
 
 ctrlm_sw_version_t ctrlm_obj_controller_rf4ce_t::version_keyword_model_get(){
-   return version_keyword_model_;
+   return *version_keyword_model_;
 }
 
 ctrlm_sw_version_t ctrlm_obj_controller_rf4ce_t::version_arm_get(){
-   return version_arm_;
+   return *version_arm_;
 }
 
 ctrlm_sw_version_t ctrlm_obj_controller_rf4ce_t::version_audio_data_get(){
-   return version_audio_data_;
+   return *version_audio_data_;
 }
 
 ctrlm_hw_version_t ctrlm_obj_controller_rf4ce_t::version_hardware_get(){
-   return version_hardware_;
+   return *version_hardware_;
 }
 
 ctrlm_controller_capabilities_t ctrlm_obj_controller_rf4ce_t::get_capabilities() const {
-   return(capabilities_);
+   return(*capabilities_);
 }
 
 ctrlm_rf4ce_controller_irdb_status_t ctrlm_obj_controller_rf4ce_t::controller_irdb_status_get() {
-   return controller_irdb_status_;
+   return *controller_irdb_status_;
 }
 
 void ctrlm_obj_controller_rf4ce_t::controller_product_name_updated(const ctrlm_rf4ce_product_name_t& product_name) {
@@ -2798,7 +2798,7 @@ void ctrlm_obj_controller_rf4ce_t::controller_product_name_updated(const ctrlm_r
 
 void ctrlm_obj_controller_rf4ce_t::controller_irdb_status_updated(const ctrlm_rf4ce_controller_irdb_status_t& status) {
    if(controller_type_ != RF4CE_CONTROLLER_TYPE_XR19) {
-      obj_network_rf4ce_->target_irdb_status_set(controller_irdb_status_);
+      obj_network_rf4ce_->target_irdb_status_set(*controller_irdb_status_);
    }
 }
 
@@ -2822,8 +2822,8 @@ void ctrlm_obj_controller_rf4ce_t::log_binding_for_telemetry() {
       time_t time_binding = this->time_binding_get();
       strftime(time_binding_str, 20, "%F %T", localtime((time_t *)&time_binding));
    }
-   LOG_INFO("%s: Model <%s>, Binding <%s>, Remote Bound (%u,%u), Time <%s>\n", __FUNCTION__, product_name_.to_string().c_str(), ctrlm_rcu_binding_type_str(binding_type_), network_id_get(), controller_id_get(), time_binding_str);
-   ctrlm_update_last_key_info(controller_id, IARM_BUS_IRMGR_KEYSRC_RF, 0, product_name_.to_string().c_str(), false, true);
+   LOG_INFO("%s: Model <%s>, Binding <%s>, Remote Bound (%u,%u), Time <%s>\n", __FUNCTION__, product_name_->to_string().c_str(), ctrlm_rcu_binding_type_str(binding_type_), network_id_get(), controller_id_get(), time_binding_str);
+   ctrlm_update_last_key_info(controller_id, IARM_BUS_IRMGR_KEYSRC_RF, 0, product_name_->to_string().c_str(), false, true);
 }
 
 void ctrlm_obj_controller_rf4ce_t::log_unbinding_for_telemetry() {
@@ -2832,13 +2832,13 @@ void ctrlm_obj_controller_rf4ce_t::log_unbinding_for_telemetry() {
 
    time_unbinding_str[0] = '\0';
    strftime(time_unbinding_str, 20, "%F %T", localtime((time_t *)&time_unbinding));
-   LOG_INFO("%s: Model <%s>, Remote Unbound (%u,%u), Time <%s>\n", __FUNCTION__, product_name_.to_string().c_str(), network_id_get(), controller_id_get(), time_unbinding_str);
+   LOG_INFO("%s: Model <%s>, Remote Unbound (%u,%u), Time <%s>\n", __FUNCTION__, product_name_->to_string().c_str(), network_id_get(), controller_id_get(), time_unbinding_str);
 }
 
 void ctrlm_obj_controller_rf4ce_t::print_remote_firmware_debug_info(ctrlm_rf4ce_controller_firmware_log_t log_type, string message){
    char remote_info[100] = {'\0'};
 
-   errno_t safec_rc = sprintf_s(remote_info, sizeof(remote_info), "%s ID - %u. Current Firmware: <%s>. ", ctrlm_rf4ce_controller_type_str(controller_type_), controller_id_get(), version_software_.to_string().c_str());
+   errno_t safec_rc = sprintf_s(remote_info, sizeof(remote_info), "%s ID - %u. Current Firmware: <%s>. ", ctrlm_rf4ce_controller_type_str(controller_type_), controller_id_get(), version_software_->to_string().c_str());
    if(safec_rc < EOK) {
       ERR_CHK(safec_rc);
    }
@@ -2869,7 +2869,7 @@ void ctrlm_obj_controller_rf4ce_t::print_remote_firmware_debug_info(ctrlm_rf4ce_
          LOG_INFO("%s: %s Remote reboot scheduled. Downloaded: %s\n", __FUNCTION__, remote_info, message.c_str());
          break;
       case RF4CE_PRINT_FIRMWARE_LOG_PAIRED_REMOTE:
-         LOG_INFO("%s: %s Remote Paired. Battery level: %u\n", __FUNCTION__, remote_info, battery_level_percent(controller_type_, version_hardware_, battery_status_.get_voltage_loaded()));
+         LOG_INFO("%s: %s Remote Paired. Battery level: %u\n", __FUNCTION__, remote_info, battery_level_percent(controller_type_, *version_hardware_, battery_status_->get_voltage_loaded()));
          break;
       default:
          LOG_INFO("%s: INVALID MESSAGE TYPE\n", __FUNCTION__);
@@ -2883,7 +2883,7 @@ void ctrlm_obj_controller_rf4ce_t::print_remote_firmware_debug_info(ctrlm_rf4ce_
 void ctrlm_obj_controller_rf4ce_t::set_reset() {
    ctrlm_sw_version_t version_bug(XR15_DEVICE_UPDATE_BUG_FIRMWARE_MAJOR, XR15_DEVICE_UPDATE_BUG_FIRMWARE_MINOR, XR15_DEVICE_UPDATE_BUG_FIRMWARE_REVISION, XR15_DEVICE_UPDATE_BUG_FIRMWARE_PATCH);
 
-   if(RF4CE_CONTROLLER_TYPE_XR15 == controller_type_ && version_software_ < version_bug) {
+   if(RF4CE_CONTROLLER_TYPE_XR15 == controller_type_ && *version_software_ < version_bug) {
       needs_reset_ = true;
    } else {
       needs_reset_ = false;
@@ -3023,7 +3023,7 @@ void ctrlm_obj_controller_rf4ce_t::rf4ce_heartbeat(ctrlm_timestamp_t timestamp, 
    req_data(CTRLM_RF4CE_PROFILE_ID_COMCAST_RCU, timestamp, response_len, response, NULL, NULL);
 #ifdef ASB
    if(link_key_validation) {
-      obj_network_rf4ce_->process_pair_result(controller_id_get(), ieee_address_.get_value(), CTRLM_HAL_RESULT_PAIR_SUCCESS);
+      obj_network_rf4ce_->process_pair_result(controller_id_get(), ieee_address_->get_value(), CTRLM_HAL_RESULT_PAIR_SUCCESS);
    }
 #endif
    if(NULL != action_msg) {
@@ -3242,13 +3242,13 @@ guint8 ctrlm_obj_controller_rf4ce_t::polling_methods_get() const {
 gboolean ctrlm_obj_controller_rf4ce_t::is_batteries_changed(guchar new_voltage) {
    guchar battery_increase = (0.3 * 255 / 4);
    //If the new voltage goes up by 0.3v or more, consider this a batteries changed situation
-   return(new_voltage >= (battery_status_.get_voltage_unloaded() + battery_increase));
+   return(new_voltage >= (battery_status_->get_voltage_unloaded() + battery_increase));
 }
 
 gboolean ctrlm_obj_controller_rf4ce_t::is_batteries_large_voltage_jump(guchar new_voltage) {
    guchar battery_increase = (0.2 * 255 / 4);
    //If the new voltage goes up by 0.2v or more but less than 0.3v, don't set the new voltage but report as a large jump.
-   return(new_voltage >= (battery_status_.get_voltage_unloaded() + battery_increase));
+   return(new_voltage >= (battery_status_->get_voltage_unloaded() + battery_increase));
 }
 
 void ctrlm_obj_controller_rf4ce_t::ota_failure_type_z_cnt_set(uint8_t ota_failures) {

@@ -80,23 +80,23 @@ private:
    ctrlm_obj_network_t       *obj_network_;
 
 protected:
-   ctrlm_ieee_db_addr_t       ieee_address_;
+   std::shared_ptr<ctrlm_ieee_db_addr_t>   ieee_address_;
 
-   ctrlm_uint64_db_attr_t     time_binding_;
+   std::shared_ptr<ctrlm_uint64_db_attr_t> time_binding_;
 
-   ctrlm_uint64_db_attr_t     last_key_time_;
-   ctrlm_uint64_db_attr_t     last_key_code_;
-   time_t                     last_key_time_flush_;
-   ctrlm_key_status_t         last_key_status_;
+   std::shared_ptr<ctrlm_uint64_db_attr_t> last_key_time_;
+   std::shared_ptr<ctrlm_uint64_db_attr_t> last_key_code_;
+   time_t                                  last_key_time_flush_;
+   ctrlm_key_status_t                      last_key_status_;
 
-   ctrlm_string_db_attr_t     irdb_entry_id_name_tv_;
-   ctrlm_string_db_attr_t     irdb_entry_id_name_avr_;
+   std::shared_ptr<ctrlm_string_db_attr_t> irdb_entry_id_name_tv_;
+   std::shared_ptr<ctrlm_string_db_attr_t> irdb_entry_id_name_avr_;
 
-   ctrlm_voice_metrics_t      voice_metrics_;
+   std::shared_ptr<ctrlm_voice_metrics_t>  voice_metrics_;
 
-   uint8_t                    ota_failure_type_z_cnt_;
-   uint8_t                    ota_failure_cnt_session_;
-   ctrlm_uint64_db_attr_t     ota_failure_cnt_from_last_success_;
+   uint8_t                                 ota_failure_type_z_cnt_;
+   uint8_t                                 ota_failure_cnt_session_;
+   std::shared_ptr<ctrlm_uint64_db_attr_t> ota_failure_cnt_from_last_success_;
 };
 
 #endif

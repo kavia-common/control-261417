@@ -370,7 +370,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_product_name_t::write_rib(ctrlm_rf4ce
             LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(this->value != temp) {
                 if(false == importing) {
-                    ctrlm_db_attr_write(this);
+                    ctrlm_db_attr_write(shared_from_this());
                 }
                 if(this->updated_listener) {
                     LOG_INFO("%s: calling updated listener for %s\n", __FUNCTION__, this->get_name().c_str());
@@ -597,7 +597,7 @@ ctrlm_rf4ce_rib_attr_t::status ctrlm_rf4ce_controller_capabilities_t::write_rib(
             ret = ctrlm_rf4ce_rib_attr_t::status::SUCCESS;
             LOG_INFO("%s: %s write to RIB: %s\n", __FUNCTION__, this->get_name().c_str(), this->to_string().c_str());
             if(temp != *this) {
-                ctrlm_db_attr_write(this);
+                ctrlm_db_attr_write(shared_from_this());
             }
         } else {
             LOG_ERROR("%s: data is invalid size <%d>\n", __FUNCTION__, len);

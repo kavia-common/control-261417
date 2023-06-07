@@ -83,49 +83,49 @@ ctrlm_ble_unpair_metrics_t::ctrlm_ble_unpair_metrics_t()
 }
 
 ctrlm_ble_unpair_metrics_t::ctrlm_ble_unpair_metrics_t(ctrlm_obj_network_ble_t &network) :
-   ieee_address_(0, &network, "last_rcu_unpaired_ieee"),
-   unpaired_time_("Time Unpaired", 0, &network, "last_rcu_unpaired_time"),
-   reason_("Unpair Reason", "", &network, "last_rcu_unpaired_reason")
+   ieee_address_(std::make_shared<ctrlm_ieee_db_addr_t>(0, &network, "last_rcu_unpaired_ieee")),
+   unpaired_time_(std::make_shared<ctrlm_uint64_db_attr_t>("Time Unpaired", 0, &network, "last_rcu_unpaired_time")),
+   reason_(std::make_shared<ctrlm_string_db_attr_t>("Unpair Reason", "", &network, "last_rcu_unpaired_reason"))
 {
-   ieee_address_.set_num_bytes(6);
-   ieee_address_.set_name("Unpaired IEEE Address");
+   ieee_address_->set_num_bytes(6);
+   ieee_address_->set_name("Unpaired IEEE Address");
 }
 
 void ctrlm_ble_unpair_metrics_t::db_load() {
-   ctrlm_db_attr_read(&ieee_address_);
-   ctrlm_db_attr_read(&reason_);
-   ctrlm_db_attr_read(&unpaired_time_);
+   ctrlm_db_attr_read(ieee_address_.get());
+   ctrlm_db_attr_read(reason_.get());
+   ctrlm_db_attr_read(unpaired_time_.get());
    
    log_rcu_unpair_event();
 }
 void ctrlm_ble_unpair_metrics_t::write_rcu_unpair_event(uint64_t ieee) {
-   ieee_address_.set_value(ieee);
-   unpaired_time_.set_value((uint64_t)time(NULL));
+   ieee_address_->set_value(ieee);
+   unpaired_time_->set_value((uint64_t)time(NULL));
 
-   ctrlm_db_attr_write(&ieee_address_);
-   ctrlm_db_attr_write(&reason_);
-   ctrlm_db_attr_write(&unpaired_time_);
+   ctrlm_db_attr_write(ieee_address_);
+   ctrlm_db_attr_write(reason_);
+   ctrlm_db_attr_write(unpaired_time_);
 
    log_rcu_unpair_event();
 }
 
 void ctrlm_ble_unpair_metrics_t::write_rcu_unpair_event(uint64_t ieee, std::string reason) {
-   reason_.set_value(reason);
+   reason_->set_value(reason);
    write_rcu_unpair_event(ieee);
 }
 void ctrlm_ble_unpair_metrics_t::log_rcu_unpair_event() {
    char time_str[CTRLM_MAX_TIME_STR_LEN];
    errno_t safec_rc = -1;
    // Format time strings
-   if(unpaired_time_.get_value() == 0) {
+   if(unpaired_time_->get_value() == 0) {
       safec_rc = strcpy_s(time_str, sizeof(time_str), "NEVER");
       ERR_CHK(safec_rc);
    } else {
       time_str[0] = '\0';
-      time_t time = unpaired_time_.get_value();
+      time_t time = unpaired_time_->get_value();
       strftime(time_str, CTRLM_MAX_TIME_STR_LEN, "%F %T", localtime((time_t *)&time));
    }
-   LOG_INFO("%s: Last RCU unpairing event: MAC Address: <%s>, time: <%s>, reason: <%s>\n", __FUNCTION__, ieee_address_.to_string().c_str(), time_str, reason_.to_string().c_str());
+   LOG_INFO("%s: Last RCU unpairing event: MAC Address: <%s>, time: <%s>, reason: <%s>\n", __FUNCTION__, ieee_address_->to_string().c_str(), time_str, reason_->to_string().c_str());
 }
 
 // Network class factory

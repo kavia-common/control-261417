@@ -437,7 +437,7 @@ private:
     uint8_t   battery_0_percent_unloaded_voltage;
     uint8_t   battery_voltage_large_decline_detected;
     bool      battery_first_write;
-    ctrlm_rf4ce_battery_voltage_large_jump_counter_t battery_voltage_large_jump_counter;
+    std::shared_ptr<ctrlm_rf4ce_battery_voltage_large_jump_counter_t> battery_voltage_large_jump_counter;
 };
 
 #endif
