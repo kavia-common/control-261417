@@ -2359,7 +2359,10 @@ void ctrlm_main_update_export_controller_list() {
       }
    }
    // CUSTOM FORMATTING CODE
-   if(json_array_size(controller_list) > 0) {
+   if(json_array_size(controller_list) >= 0) {
+      if(json_array_size(controller_list) == 0) {
+         LOG_INFO("%s: No controller information for XCONF, writing empty file\n", __FUNCTION__);
+      }
       std::string output = "";
 
       // Work with string now
@@ -2378,8 +2381,6 @@ void ctrlm_main_update_export_controller_list() {
       if(false == g_file_set_contents(xconf_path.c_str(), output.c_str(), output.length(), NULL)) {
          LOG_ERROR("%s: Failed to dump xconf controller list\n", __FUNCTION__);
       }
-   } else {
-      LOG_INFO("%s: No controller information for XCONF\n", __FUNCTION__);
    }
 
    // END CUSTOM FORMATTING CODE

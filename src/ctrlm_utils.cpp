@@ -2260,3 +2260,16 @@ const char *ctrlm_irdb_vendor_str(ctrlm_irdb_vendor_t vendor) {
       default:                         return("UNKNOWN");
    }
 }
+
+std::string ctrlm_utils_time_as_string(time_t time) {
+   char time_str[CTRLM_MAX_TIME_STR_LEN];
+   errno_t safec_rc = -1;
+   if(time == 0) {
+      safec_rc = strcpy_s(time_str, sizeof(time_str), "NEVER");
+      ERR_CHK(safec_rc);
+   } else {
+      time_str[0] = '\0';
+      strftime(time_str, CTRLM_MAX_TIME_STR_LEN, "%F %T", localtime((time_t *)&time));
+   }
+   return string(time_str);
+}

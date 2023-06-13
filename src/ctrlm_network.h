@@ -199,6 +199,7 @@ public:
    bool                 is_failed_state() const;
 
    virtual void         power_state_change(ctrlm_main_queue_power_state_change_t *dqm);
+   time_t               stale_remote_time_threshold_get();
 
    // Internal methods
 

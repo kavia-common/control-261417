@@ -56,7 +56,6 @@ using namespace std;
 #define CTRLM_BLE_UPGRADE_PAUSE_TIMEOUT       (MINUTE_IN_MILLISECONDS * 2)    // 2 minutes
 
 typedef struct {
-   guint stale_remote_timer_tag;
    guint upgrade_controllers_timer_tag;
    guint upgrade_pause_timer_tag;
 } ctrlm_ble_network_t;
@@ -75,8 +74,6 @@ static const vector<ctrlm_key_code_t> ctrlm_ble_ir_key_names {
 static gboolean ctrlm_ble_upgrade_controllers(gpointer user_data);
 static gboolean ctrlm_ble_upgrade_resume(gpointer user_data);
 static bool ctrlm_ble_parse_upgrade_image_info(string filename, ctrlm_ble_upgrade_image_info_t &image_info);
-static gboolean ctrlm_ble_check_for_stale_remote(gpointer user_data);
-
 
 ctrlm_ble_unpair_metrics_t::ctrlm_ble_unpair_metrics_t()
 {
@@ -114,18 +111,7 @@ void ctrlm_ble_unpair_metrics_t::write_rcu_unpair_event(uint64_t ieee, std::stri
    write_rcu_unpair_event(ieee);
 }
 void ctrlm_ble_unpair_metrics_t::log_rcu_unpair_event() {
-   char time_str[CTRLM_MAX_TIME_STR_LEN];
-   errno_t safec_rc = -1;
-   // Format time strings
-   if(unpaired_time_->get_value() == 0) {
-      safec_rc = strcpy_s(time_str, sizeof(time_str), "NEVER");
-      ERR_CHK(safec_rc);
-   } else {
-      time_str[0] = '\0';
-      time_t time = unpaired_time_->get_value();
-      strftime(time_str, CTRLM_MAX_TIME_STR_LEN, "%F %T", localtime((time_t *)&time));
-   }
-   LOG_INFO("%s: Last RCU unpairing event: MAC Address: <%s>, time: <%s>, reason: <%s>\n", __FUNCTION__, ieee_address_->to_string().c_str(), time_str, reason_->to_string().c_str());
+   LOG_INFO("%s: Last RCU unpairing event: MAC Address: <%s>, time: <%s>, reason: <%s>\n", __FUNCTION__, ieee_address_->to_string().c_str(), ctrlm_utils_time_as_string(unpaired_time_->get_value()).c_str(), reason_->to_string().c_str());
 }
 
 // Network class factory
@@ -177,7 +163,6 @@ ctrlm_obj_network_ble_t::ctrlm_obj_network_ble_t(ctrlm_network_type_t type, ctrl
    hal_api_main_                = NULL;
    hal_api_term_                = NULL;
 
-   g_ctrlm_ble_network.stale_remote_timer_tag = 0;
    g_ctrlm_ble_network.upgrade_controllers_timer_tag = 0;
    g_ctrlm_ble_network.upgrade_pause_timer_tag = 0;
 
@@ -196,7 +181,6 @@ ctrlm_obj_network_ble_t::ctrlm_obj_network_ble_t() {
 ctrlm_obj_network_ble_t::~ctrlm_obj_network_ble_t() {
    LOG_INFO("ctrlm_obj_network_ble_t destructor - Type (%u) Id (%u) Name (%s)\n", type_, id_, name_.c_str());
 
-   ctrlm_timeout_destroy(&g_ctrlm_ble_network.stale_remote_timer_tag);
    ctrlm_timeout_destroy(&g_ctrlm_ble_network.upgrade_controllers_timer_tag);
    ctrlm_timeout_destroy(&g_ctrlm_ble_network.upgrade_pause_timer_tag);
 
@@ -374,11 +358,12 @@ void ctrlm_obj_network_ble_t::hal_init_complete()
    LOG_INFO("%s: ====================================================================\n", __FUNCTION__);
    LOG_INFO("%s:                         %u Bound Controllers\n",    __FUNCTION__, controllers_.size());
    LOG_INFO("%s: ====================================================================\n", __FUNCTION__);
-   for(auto it = controllers_.begin(); it != controllers_.end(); it++) {
-      it->second->print_status();
+   for(auto controller : controllers_) {
+      if (controller.second->is_stale(this->stale_remote_time_threshold_get())) {
+         XLOGD_TELEMETRY("%s: Stale remote suspected: <%s>\n", __FUNCTION__, controller.second->ieee_address_get().to_string().c_str());
+      }
+      controller.second->print_status();
    }
-
-   g_ctrlm_ble_network.stale_remote_timer_tag = ctrlm_timeout_create(CTRLM_BLE_STALE_REMOTE_TIMEOUT, ctrlm_ble_check_for_stale_remote, &id_);
 
    if (hal_api_start_threads_) {
       hal_api_start_threads_();
@@ -1208,43 +1193,6 @@ void ctrlm_obj_network_ble_t::req_process_get_last_keypress(void *data, int size
    if(dqm->semaphore) {
       sem_post(dqm->semaphore);
    }
-}
-
-void ctrlm_obj_network_ble_t::req_process_check_for_stale_remote(void *data, int size) {
-   LOG_DEBUG("%s: Enter...\n", __FUNCTION__);
-   THREAD_ID_VALIDATE();
-
-   ctrlm_main_iarm_call_last_key_info_t params;
-   ctrlm_main_queue_msg_get_last_keypress_t msg;
-   errno_t safec_rc = memset_s(&msg, sizeof(msg), 0, sizeof(msg));
-   ERR_CHK(safec_rc);
-   msg.params            = &params;
-   msg.params->result    = CTRLM_IARM_CALL_RESULT_ERROR;
-   // we are already in ctrlm-main context, so call directly
-   req_process_get_last_keypress(&msg, sizeof(msg));
-
-   if (msg.params->result == CTRLM_IARM_CALL_RESULT_SUCCESS) {
-      if (msg.params->source_type == IARM_BUS_IRMGR_KEYSRC_IR) {
-         for (auto &controller : controllers_) {
-            if (!controller.second->getConnected()) {
-               // The idea here is to print something for telemetry to keep track of remotes that are paired but in a disconnected
-               // state, while the user is attempting to actually use the remote.  This results in the remote sending IR.  Without
-               // checking for the last keypress being IR, there would be many false positives reported such as when the batteries die, 
-               // remote taken out of BLE range, or the user simply not using the remote for a while.
-               XLOGD_TELEMETRY("%s: Last keypress is from an IR remote, while a BLE remote is paired but NOT connected.  Stale remote suspected: <%s>\n", __FUNCTION__, controller.second->ieee_address_get().to_string().c_str());
-            }
-         }
-      }
-   }
-}
-
-static gboolean ctrlm_ble_check_for_stale_remote(gpointer user_data) {
-   ctrlm_network_id_t* net_id =  (ctrlm_network_id_t*) user_data;
-   if (net_id != NULL) {
-      ctrlm_main_queue_handler_push(CTRLM_HANDLER_NETWORK, (ctrlm_msg_handler_network_t)&ctrlm_obj_network_ble_t::req_process_check_for_stale_remote, NULL, 0, NULL, *net_id);
-   }
-   //This is a recurring timer, so just restart it by returning true
-   return true;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2300,6 +2248,10 @@ json_t *ctrlm_obj_network_ble_t::xconf_export_controllers() {
 
    for(auto const &ctr_it : controllers_) {
       ctrlm_obj_controller_ble_t *controller = ctr_it.second;
+      if (controller->is_stale(this->stale_remote_time_threshold_get())) {
+         LOG_WARN("%s: Controller <%s> is suspected to be stale, omitting from xconf...\n", __FUNCTION__, controller->ieee_address_get().to_string().c_str());
+         continue;
+      }
 
       string xconf_name;
       ctrlm_sw_version_t revController = controller->getSwRevision();

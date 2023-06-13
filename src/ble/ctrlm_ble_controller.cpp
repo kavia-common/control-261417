@@ -65,6 +65,7 @@ ctrlm_obj_controller_ble_t::ctrlm_obj_controller_ble_t(ctrlm_controller_id_t con
    ctrlm_obj_controller_t(controller_id, network, ieee_address),
    obj_network_ble_(&network),
    controller_type_(BLE_CONTROLLER_TYPE_UNKNOWN),
+   connected_(false),
    product_name_(std::make_shared<ctrlm_string_db_attr_t>("Product Name", "UNKNOWN", &network, controller_id, "controller_name")),
    serial_number_(std::make_shared<ctrlm_string_db_attr_t>("Serial Number", "UNKNOWN", &network, controller_id, "serial_number")),
    manufacturer_(std::make_shared<ctrlm_string_db_attr_t>("Manufacturer", "UNKNOWN", &network, controller_id, "controller_manufacturer")),
@@ -79,7 +80,6 @@ ctrlm_obj_controller_ble_t::ctrlm_obj_controller_ble_t(ctrlm_controller_id_t con
    upgrade_paused_(false),
    upgrade_stuck_(false),
    stored_in_db_(false),
-   connected_(false),
    validation_result_(validation_result),
    last_wakeup_key_code_(CTRLM_KEY_CODE_INVALID),
    wakeup_config_(CTRLM_RCU_WAKEUP_CONFIG_INVALID),
@@ -88,10 +88,9 @@ ctrlm_obj_controller_ble_t::ctrlm_obj_controller_ble_t(ctrlm_controller_id_t con
 {
    LOG_INFO("%s: constructor - controller id <%u>\n", __FUNCTION__, controller_id);
 
-   // Read from config file
    voice_metrics_->read_config();
    ieee_address_->set_num_bytes(6);
-   last_key_time_->set_key("last_key_time");
+   last_key_time_->set_key("last_key_time");    //DB key needs to be updated for backwards compatibility
 }
 
 ctrlm_obj_controller_ble_t::ctrlm_obj_controller_ble_t() {
@@ -111,8 +110,8 @@ void ctrlm_obj_controller_ble_t::db_destroy() {
 }
 
 void ctrlm_obj_controller_ble_t::db_load() {
-   ctrlm_db_attr_read(ieee_address_.get());
-   ctrlm_db_attr_read(voice_metrics_.get());
+   ctrlm_obj_controller_t::db_load();
+
    ctrlm_db_attr_read(product_name_.get());
    setTypeFromProductName();
    ctrlm_db_attr_read(manufacturer_.get());
@@ -122,23 +121,13 @@ void ctrlm_obj_controller_ble_t::db_load() {
    ctrlm_db_attr_read(sw_revision_.get());
    ctrlm_db_attr_read(hw_revision_.get());
    ctrlm_db_attr_read(battery_percent_.get());
-   ctrlm_db_attr_read(time_binding_.get());
-   ctrlm_db_attr_read(last_key_time_.get());
-   ctrlm_db_attr_read(last_key_code_.get());
-   ctrlm_db_attr_read(irdb_entry_id_name_tv_.get());
-   ctrlm_db_attr_read(irdb_entry_id_name_avr_.get());
-   ctrlm_db_attr_read(ota_failure_cnt_from_last_success_.get());
-   ctrlm_db_ble_read_ota_failure_type_z_count(network_id_get(), controller_id_get(), ota_failure_type_z_cnt_);
-
-   LOG_INFO("%s: Controller %s <%s> OTA total failures since last successful upgrade = %d\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str(), ota_failure_cnt_from_last_success_->get_value());
-   LOG_INFO("%s: Controller %s <%s> OTA type Z failure count = %d.... is %s\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str(), ota_failure_type_z_cnt_get(), is_controller_type_z() ? "TYPE Z" : "NOT TYPE Z");
 
    stored_in_db_ = true;
 }
 
 void ctrlm_obj_controller_ble_t::db_store() {
-   ctrlm_db_attr_write(ieee_address_);
-   ctrlm_db_attr_write(voice_metrics_);
+   ctrlm_obj_controller_t::db_store();
+
    ctrlm_db_attr_write(product_name_);
    ctrlm_db_attr_write(manufacturer_);
    ctrlm_db_attr_write(model_);
@@ -147,11 +136,6 @@ void ctrlm_obj_controller_ble_t::db_store() {
    ctrlm_db_attr_write(sw_revision_);
    ctrlm_db_attr_write(hw_revision_);
    ctrlm_db_attr_write(battery_percent_);
-   ctrlm_db_attr_write(time_binding_);
-   ctrlm_db_attr_write(last_key_time_);
-   ctrlm_db_attr_write(last_key_code_);
-   ctrlm_db_attr_write(irdb_entry_id_name_tv_);
-   ctrlm_db_attr_write(irdb_entry_id_name_avr_);
 }
 
 void ctrlm_obj_controller_ble_t::validation_result_set(ctrlm_ble_result_validation_t validation_result) {
@@ -241,6 +225,11 @@ int ctrlm_obj_controller_ble_t::getDeviceMinorID() {
 void ctrlm_obj_controller_ble_t::setConnected(bool connected) {
    LOG_DEBUG("%s: Controller %u set connected to <%d>\n", __FUNCTION__, controller_id_get(), connected);
    connected_ = connected;
+
+   if (connected_ == true) {
+      last_activity_time_->set_value((uint64_t)time(NULL));
+      ctrlm_db_attr_write(last_activity_time_);
+   }
 }
 bool ctrlm_obj_controller_ble_t::getConnected() {
    return connected_;
@@ -544,6 +533,15 @@ std::string ctrlm_obj_controller_ble_t::wakeupCustomListToString() {
   return oss.str();
 }
 
+bool ctrlm_obj_controller_ble_t::is_stale(time_t stale_time_threshold) const {
+   time_t last_activity_time = this->last_activity_time_get();
+   if(last_activity_time > 0 && last_activity_time < stale_time_threshold) {
+      LOG_DEBUG("%s: Controller <%s> has not had activity since %s, which is earlier than the stale threshold %s\n", __FUNCTION__, ieee_address_get().to_string().c_str(), ctrlm_utils_time_as_string(last_activity_time).c_str(), ctrlm_utils_time_as_string(stale_time_threshold).c_str());
+      return true;
+   }
+   return false;
+}
+
 void ctrlm_obj_controller_ble_t::setSupportedIrdbs(ctrlm_irdb_vendor_t* vendors, int num_supported) {
    if (vendors == NULL) {
       LOG_ERROR("%s: vendors is NULL\n", __FUNCTION__);
@@ -622,28 +620,6 @@ void ctrlm_obj_controller_ble_t::getStatus(ctrlm_controller_status_t *status) {
 }
 
 void ctrlm_obj_controller_ble_t::print_status() {
-   char time_binding_str[CTRLM_MAX_TIME_STR_LEN];
-   char time_last_key_str[CTRLM_MAX_TIME_STR_LEN];
-   errno_t safec_rc = -1;
-
-   // Format time strings
-   if(time_binding_->get_value() == 0) {
-      safec_rc = strcpy_s(time_binding_str, sizeof(time_binding_str), "NEVER");
-      ERR_CHK(safec_rc);
-   } else {
-      time_binding_str[0] = '\0';
-      time_t time_binding = this->time_binding_get();
-      strftime(time_binding_str, CTRLM_MAX_TIME_STR_LEN, "%F %T", localtime((time_t *)&time_binding));
-   }
-   if(this->last_key_time_get() == 0) {
-      safec_rc = strcpy_s(time_last_key_str, sizeof(time_last_key_str), "NEVER");
-      ERR_CHK(safec_rc);
-   } else {
-      time_last_key_str[0] = '\0';
-      time_t last_key_time = this->last_key_time_get();
-      strftime(time_last_key_str, CTRLM_MAX_TIME_STR_LEN, "%F %T", localtime((time_t *)&last_key_time));
-   }
-
    string ota_product_name;
    getOTAProductName(ota_product_name);
 
@@ -655,17 +631,18 @@ void ctrlm_obj_controller_ble_t::print_status() {
    LOG_INFO("%s: Model                        : %s\n", __FUNCTION__, model_->to_string().c_str());
    LOG_INFO("%s: MAC Address                  : %s\n", __FUNCTION__, ieee_address_->to_string().c_str());
    LOG_INFO("%s: Device Minor ID              : %d\n", __FUNCTION__, device_minor_id_);
-   LOG_INFO("%s: Connected                    : %s\n", __FUNCTION__, (connected_==true) ? "true" : "false");
    LOG_INFO("%s: Battery Level                : %u%%\n", __FUNCTION__, getBatteryPercent());
    LOG_INFO("%s: HW Revision                  : %s\n", __FUNCTION__, hw_revision_->to_string().c_str());
    LOG_INFO("%s: FW Revision                  : %s\n", __FUNCTION__, fw_revision_->to_string().c_str());
    LOG_INFO("%s: SW Revision                  : %s\n", __FUNCTION__, sw_revision_->to_string().c_str());
    LOG_INFO("%s: Serial Number                : %s\n", __FUNCTION__, serial_number_->to_string().c_str());
    LOG_INFO("%s:\n", __FUNCTION__);
-   LOG_INFO("%s: Bound Time                   : %s\n", __FUNCTION__, time_binding_str);
+   LOG_INFO("%s: Connected                    : %s\n", __FUNCTION__, (connected_==true) ? "true" : "false");
+   LOG_INFO("%s: Last Activity Time           : %s\n", __FUNCTION__, ctrlm_utils_time_as_string(this->last_activity_time_get()).c_str());
+   LOG_INFO("%s: Bound Time                   : %s\n", __FUNCTION__, ctrlm_utils_time_as_string(this->time_binding_get()).c_str());
    LOG_INFO("%s:\n", __FUNCTION__);
    LOG_INFO("%s: Last Key Code                : %u (%s key)\n", __FUNCTION__, this->last_key_code_get(), ctrlm_ble_key_code_str(this->last_key_code_get(), false));
-   LOG_INFO("%s: Last Key Time                : %s\n", __FUNCTION__, time_last_key_str);
+   LOG_INFO("%s: Last Key Time                : %s\n", __FUNCTION__, ctrlm_utils_time_as_string(this->last_key_time_get()).c_str());
    LOG_INFO("%s:\n", __FUNCTION__);
    LOG_INFO("%s: Last Wakeup Key              : %u (%s key)\n", __FUNCTION__, last_wakeup_key_code_, ctrlm_ble_key_code_str(last_wakeup_key_code_, false));
    LOG_INFO("%s: Wakeup Config                : %s\n", __FUNCTION__, ctrlm_rcu_wakeup_config_str(wakeup_config_));

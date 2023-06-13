@@ -148,9 +148,14 @@ public:
 
    void                             print_status();
 
+   virtual bool                     is_stale(time_t stale_time_threshold) const;
+
 private:
    ctrlm_obj_network_ble_t                *obj_network_ble_;
    ctrlm_ble_controller_type_t             controller_type_;
+
+   bool                                    connected_;
+   
    std::shared_ptr<ctrlm_string_db_attr_t> product_name_;
    std::shared_ptr<ctrlm_string_db_attr_t> serial_number_;
    std::shared_ptr<ctrlm_string_db_attr_t> manufacturer_;
@@ -176,7 +181,6 @@ private:
    bool                                    touch_mode_settable_;
 
    bool                                    stored_in_db_;
-   bool                                    connected_;
    ctrlm_ble_result_validation_t           validation_result_;
 
    uint16_t                                last_wakeup_key_code_;

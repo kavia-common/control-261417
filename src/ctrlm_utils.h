@@ -204,6 +204,7 @@ bool ctrlm_utils_thread_join(ctrlm_thread_t *thread, uint32_t timeout_secs);
 bool ctrlm_utils_message_queue_open(int *msgq, uint8_t max_msg, size_t msgsize);
 void ctrlm_utils_message_queue_close(int *msgq);
 bool ctrlm_utils_queue_msg_push(int msgq, const char *msg, size_t msg_len);
+std::string ctrlm_utils_time_as_string(time_t time);
 
 #ifdef __cplusplus
 }

@@ -224,24 +224,11 @@ void ctrlm_ir_controller_t::db_store() {
 }
 
 void ctrlm_ir_controller_t::print_status() {
-   char time_last_key_str[CTRLM_MAX_TIME_STR_LEN];
-   errno_t safec_rc = -1;
-
-   // Format time strings
-   if(this->last_key_time_get() == 0) {
-      safec_rc = strcpy_s(time_last_key_str, sizeof(time_last_key_str), "NEVER");
-      ERR_CHK(safec_rc);
-   } else {
-      time_last_key_str[0] = '\0';
-      time_t last_key_time = this->last_key_time_get();
-      strftime(time_last_key_str, CTRLM_MAX_TIME_STR_LEN, "%F %T", localtime((time_t *)&last_key_time));
-   }
-
    LOG_WARN("------------------------------------------------------------\n");
    LOG_INFO("%s: Controller                   : %s\n", __FUNCTION__, name_get().c_str());
    LOG_INFO("%s:\n", __FUNCTION__);
    LOG_INFO("%s: Last Key Code                : %u (%s key)\n", __FUNCTION__, this->last_key_code_get(), ctrlm_ble_key_code_str(this->last_key_code_get(), false));
-   LOG_INFO("%s: Last Key Time                : %s\n", __FUNCTION__, time_last_key_str);
+   LOG_INFO("%s: Last Key Time                : %s\n", __FUNCTION__, ctrlm_utils_time_as_string(this->last_key_time_get()).c_str());
    LOG_WARN("------------------------------------------------------------\n");
 }
 

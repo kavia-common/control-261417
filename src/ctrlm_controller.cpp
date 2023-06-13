@@ -34,6 +34,7 @@ ctrlm_obj_controller_t::ctrlm_obj_controller_t(ctrlm_controller_id_t controller_
    obj_network_(&network),
    ieee_address_(std::make_shared<ctrlm_ieee_db_addr_t>(ieee_address, &network, controller_id)),
    time_binding_(std::make_shared<ctrlm_uint64_db_attr_t>("Binding Time", 0, &network, controller_id, "time_binding")),
+   last_activity_time_(std::make_shared<ctrlm_uint64_db_attr_t>("Last Activity Time", 0, &network, controller_id, "last_activity_time")),
    last_key_time_(std::make_shared<ctrlm_uint64_db_attr_t>("Last Keypress Time", 0, &network, controller_id, "time_last_key")),
    last_key_code_(std::make_shared<ctrlm_uint64_db_attr_t>("Last Keypress Code", CTRLM_KEY_CODE_INVALID, &network, controller_id, "last_key_code")),
    last_key_time_flush_(0),
@@ -59,9 +60,49 @@ ctrlm_obj_controller_t::~ctrlm_obj_controller_t() {
    
 }
 
+
+void ctrlm_obj_controller_t::db_load() {
+   ctrlm_db_attr_read(ieee_address_.get());
+   ctrlm_db_attr_read(time_binding_.get());
+
+   ctrlm_db_attr_read(last_activity_time_.get());
+   if (last_activity_time_->get_value() == 0) {
+      LOG_INFO("%s: Controller %s <%s> last activity time is empty, initializing with the current time.\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str());
+      last_activity_time_->set_value((uint64_t)time(NULL));
+      ctrlm_db_attr_write(last_activity_time_);
+   }
+   
+   ctrlm_db_attr_read(last_key_time_.get());
+   ctrlm_db_attr_read(last_key_code_.get());
+   ctrlm_db_attr_read(irdb_entry_id_name_tv_.get());
+   ctrlm_db_attr_read(irdb_entry_id_name_avr_.get());
+   ctrlm_db_attr_read(voice_metrics_.get());
+
+   ctrlm_db_attr_read(ota_failure_cnt_from_last_success_.get());
+   ctrlm_db_ble_read_ota_failure_type_z_count(network_id_get(), controller_id_get(), ota_failure_type_z_cnt_);
+   LOG_INFO("%s: Controller %s <%s> OTA total failures since last successful upgrade = %d\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str(), ota_failure_cnt_from_last_success_->get_value());
+   LOG_INFO("%s: Controller %s <%s> OTA type Z failure count = %d.... is %s\n", __FUNCTION__, controller_type_str_get().c_str(), ieee_address_->to_string().c_str(), ota_failure_type_z_cnt_get(), is_controller_type_z() ? "TYPE Z" : "NOT TYPE Z");
+}
+
+
+void ctrlm_obj_controller_t::db_store() {
+   ctrlm_db_attr_write(ieee_address_);
+   ctrlm_db_attr_write(time_binding_);
+   ctrlm_db_attr_write(last_key_time_);
+   ctrlm_db_attr_write(last_key_code_);
+   ctrlm_db_attr_write(irdb_entry_id_name_tv_);
+   ctrlm_db_attr_write(irdb_entry_id_name_avr_);
+   ctrlm_db_attr_write(voice_metrics_);
+}
+
 std::string ctrlm_obj_controller_t::controller_type_str_get(void) {
    LOG_WARN("%s: not implemented.\n", __PRETTY_FUNCTION__);
    return "";
+}
+
+bool ctrlm_obj_controller_t::is_stale(time_t stale_time_threshold) const {
+   LOG_WARN("%s: not implemented.\n", __PRETTY_FUNCTION__);
+   return false;
 }
 
 ctrlm_controller_id_t ctrlm_obj_controller_t::controller_id_get() const {
@@ -96,15 +137,19 @@ string ctrlm_obj_controller_t::stb_name_get() const {
    return(obj_network_->stb_name_get());
 }
 
-ctrlm_ieee_db_addr_t ctrlm_obj_controller_t::ieee_address_get(void) {
+ctrlm_ieee_db_addr_t ctrlm_obj_controller_t::ieee_address_get(void) const {
    return(*ieee_address_);
 }
 
-time_t ctrlm_obj_controller_t::time_binding_get() {
+time_t ctrlm_obj_controller_t::time_binding_get() const {
    return (time_t)(time_binding_->get_value());
 }
 
-time_t ctrlm_obj_controller_t::last_key_time_get() {
+time_t ctrlm_obj_controller_t::last_activity_time_get() const {
+   return (time_t)(last_activity_time_->get_value());
+}
+
+time_t ctrlm_obj_controller_t::last_key_time_get() const {
    return (time_t)(last_key_time_->get_value());
 }
 
@@ -112,7 +157,7 @@ void ctrlm_obj_controller_t::last_key_time_set(time_t val) {
    last_key_time_->set_value(val);
 }
 
-uint16_t ctrlm_obj_controller_t::last_key_code_get() {
+uint16_t ctrlm_obj_controller_t::last_key_code_get() const {
    return (uint16_t)(last_key_code_->get_value());
 }
 
@@ -121,12 +166,15 @@ void ctrlm_obj_controller_t::last_key_code_set(uint16_t val) {
 }
 
 void ctrlm_obj_controller_t::last_key_time_update() {
-   last_key_time_->set_value((uint64_t)time(NULL));
+   uint64_t current_time = (uint64_t)time(NULL);
+   last_key_time_->set_value(current_time);
+   last_activity_time_->set_value(current_time);
 
    if(this->last_key_time_get() > last_key_time_flush_) {
       last_key_time_flush_ = this->last_key_time_get() + LAST_KEY_DATABASE_FLUSH_INTERVAL;
       ctrlm_db_attr_write(last_key_time_);
       ctrlm_db_attr_write(last_key_code_);
+      ctrlm_db_attr_write(last_activity_time_);
    }
 }
 

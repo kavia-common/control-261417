@@ -837,3 +837,16 @@ bool ctrlm_obj_network_t::analyze_assert_reason(const char *assert_info ) {
 void ctrlm_obj_network_t::power_state_change(ctrlm_main_queue_power_state_change_t *dqm) {
    LOG_WARN("%s: not implemented for %s network\n", __FUNCTION__, name_get());
 }
+
+time_t ctrlm_obj_network_t::stale_remote_time_threshold_get() {
+   time_t stale_entry_time = time(NULL);
+   time_t shutdown_time    = ctrlm_shutdown_time_get();
+   
+   //If today's time is before that last shutdown time, then this time is wrong, so use the shutdown time
+   if(stale_entry_time < shutdown_time) {
+      LOG_WARN("%s: Current Time <%ld> is incorrect because its less than the last shutdown time <%ld>, so using shutdown time.\n", __FUNCTION__, stale_entry_time, shutdown_time);
+      stale_entry_time = shutdown_time;
+   }
+   // The time elapsed for a remote to be denoted as stale is 1 week
+   return (stale_entry_time - 604800);
+}

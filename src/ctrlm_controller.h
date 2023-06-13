@@ -37,13 +37,17 @@ public:
    ctrlm_obj_controller_t();
    virtual ~ctrlm_obj_controller_t();
 
+   virtual void            db_load();
+   virtual void            db_store();
+
    virtual std::string     controller_type_str_get(void);
 
-   ctrlm_ieee_db_addr_t    ieee_address_get(void);
-   time_t                  time_binding_get();
-   time_t                  last_key_time_get();
+   ctrlm_ieee_db_addr_t    ieee_address_get(void) const;
+   time_t                  time_binding_get() const;
+   time_t                  last_activity_time_get() const;
+   time_t                  last_key_time_get() const;
    void                    last_key_time_set(time_t val);
-   uint16_t                last_key_code_get();
+   uint16_t                last_key_code_get() const;
    void                    last_key_code_set(uint16_t val);
    virtual void            last_key_time_update();
    void                    process_event_key(ctrlm_key_status_t key_status, uint16_t key_code);
@@ -73,6 +77,8 @@ public:
    virtual uint8_t         ota_failure_type_z_cnt_get(void) const;
    virtual bool            is_controller_type_z(void) const;
 
+   virtual bool            is_stale(time_t stale_time_threshold) const;
+
    void                    update_voice_metrics(bool is_short_utterance, uint32_t voice_packets_sent, uint32_t voice_packets_lost);
 
 private:
@@ -83,6 +89,7 @@ protected:
    std::shared_ptr<ctrlm_ieee_db_addr_t>   ieee_address_;
 
    std::shared_ptr<ctrlm_uint64_db_attr_t> time_binding_;
+   std::shared_ptr<ctrlm_uint64_db_attr_t> last_activity_time_;
 
    std::shared_ptr<ctrlm_uint64_db_attr_t> last_key_time_;
    std::shared_ptr<ctrlm_uint64_db_attr_t> last_key_code_;
