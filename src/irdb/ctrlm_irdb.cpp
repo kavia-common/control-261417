@@ -132,8 +132,8 @@ bool comp_autolookup_ranked_list (ctrlm_irdb_autolookup_entry_ranked_t i,ctrlm_i
     return (i.rank > j.rank);
 }
 
-ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolookup() {
-    ctrlm_irdb_autolookup_ranked_list_by_type_t ret;
+bool ctrlm_irdb_t::get_ir_codes_by_autolookup(ctrlm_irdb_autolookup_ranked_list_by_type_t &codes) {
+    bool ret = false;
     LOG_INFO("%s: \n", __FUNCTION__);
 
 #if defined(PLATFORM_STB) && defined(CTRLM_THUNDER)
@@ -143,15 +143,20 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
     g_irdb.display_settings.get_edid(edid);
     if(edid.size() > 0) {
         ctrlm_irdb_dev_type_t type = CTRLM_IRDB_DEV_TYPE_INVALID;
-        auto ir_codes = this->get_ir_codes_by_edid(type, edid.data(), edid.size());
-        if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
-            if(ir_codes.size() > 0) {
-                ret[type].insert(ret[type].end(), ir_codes.begin(), ir_codes.end());
+        ctrlm_irdb_autolookup_ranked_list_t ir_codes;
+        if(this->get_ir_codes_by_edid(ir_codes, type, edid.data(), edid.size()) == true) {
+            if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
+                if(ir_codes.size() > 0) {
+                    codes[type].insert(codes[type].end(), ir_codes.begin(), ir_codes.end());
+                } else {
+                    LOG_WARN("%s: no codes for edid data\n", __FUNCTION__);
+                }
+                ret = true;
             } else {
-                LOG_WARN("%s: no codes for edid data\n", __FUNCTION__);
+                LOG_ERROR("%s: edid dev type invalid\n", __FUNCTION__);
             }
         } else {
-            LOG_ERROR("%s: edid dev type invalid\n", __FUNCTION__);
+            LOG_ERROR("%s: Failed getting codes by edid\n", __FUNCTION__);
         }
     } else {
         LOG_INFO("%s: No EDID data\n", __FUNCTION__);
@@ -164,15 +169,20 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
     if(cec_devices.size() > 0) {
         for(auto &itr : cec_devices) {
             ctrlm_irdb_dev_type_t type = CTRLM_IRDB_DEV_TYPE_INVALID;
-            auto ir_codes = this->get_ir_codes_by_cec(type, itr.osd, (unsigned int)itr.vendor_id, itr.logical_address);
-            if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
-                if(ir_codes.size() > 0) {
-                    ret[type].insert(ret[type].end(), ir_codes.begin(), ir_codes.end());
+            ctrlm_irdb_autolookup_ranked_list_t ir_codes;
+            if(this->get_ir_codes_by_cec(ir_codes, type, itr.osd, (unsigned int)itr.vendor_id, itr.logical_address) == true) {
+                if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
+                    if(ir_codes.size() > 0) {
+                        codes[type].insert(codes[type].end(), ir_codes.begin(), ir_codes.end());
+                    } else {
+                        LOG_WARN("%s: no code for cec device <%s>\n", __FUNCTION__, itr.osd.c_str());
+                    }
+                    ret = true;
                 } else {
-                    LOG_WARN("%s: no code for cec device <%s>\n", __FUNCTION__, itr.osd.c_str());
+                    LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
                 }
             } else {
-                LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
+                LOG_WARN("%s: Failed to get codes for cec device <%s>\n", __FUNCTION__, itr.osd.c_str());
             }
         }
     } else {
@@ -187,15 +197,20 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
     for(auto &itr : infoframes) {
         if(itr.second.size() > 0) {
             ctrlm_irdb_dev_type_t type = CTRLM_IRDB_DEV_TYPE_INVALID;
-            auto ir_codes = this->get_ir_codes_by_infoframe(type, itr.second.data(), itr.second.size());
-            if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
-                if(ir_codes.size() > 0) {
-                    ret[type].insert(ret[type].end(), ir_codes.begin(), ir_codes.end());
+            ctrlm_irdb_autolookup_ranked_list_t ir_codes;
+            if(this->get_ir_codes_by_infoframe(ir_codes, type, itr.second.data(), itr.second.size()) == true) {
+                if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
+                    if(ir_codes.size() > 0) {
+                        codes[type].insert(codes[type].end(), ir_codes.begin(), ir_codes.end());
+                    } else {
+                        LOG_WARN("%s: no code for port %d infoframe\n", __FUNCTION__, itr.first);
+                    }
+                    ret = true;
                 } else {
-                    LOG_WARN("%s: no code for port %d infoframe\n", __FUNCTION__, itr.first);
+                    LOG_WARN("%s: port %d infoframe dev type invalid\n", __FUNCTION__, itr.first);
                 }
             } else {
-                LOG_WARN("%s: port %d infoframe dev type invalid\n", __FUNCTION__, itr.first);
+                LOG_WARN("%s: Failed to get codes for port %d infoframe\n", __FUNCTION__, itr.first);
             }
         } else {
             LOG_INFO("%s: no infoframe for port %d\n", __FUNCTION__, itr.first);
@@ -209,15 +224,19 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
     if(cec_devices.size() > 0) {
         for(auto &itr : cec_devices) {
             ctrlm_irdb_dev_type_t type = CTRLM_IRDB_DEV_TYPE_INVALID;
-            auto ir_codes = this->get_ir_codes_by_cec(type, itr.osd, (unsigned int)itr.vendor_id, itr.logical_address);
-            if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
-                if(ir_codes.size() > 0) {
-                    ret[type].insert(ret[type].end(), ir_codes.begin(), ir_codes.end());
+            ctrlm_irdb_autolookup_ranked_list_t ir_codes;
+            if(this->get_ir_codes_by_cec(ir_codes, type, itr.osd, (unsigned int)itr.vendor_id, itr.logical_address) == true) {
+                if(type != CTRLM_IRDB_DEV_TYPE_INVALID) {
+                    if(ir_codes.size() > 0) {
+                        codes[type].insert(codes[type].end(), ir_codes.begin(), ir_codes.end());
+                    } else {
+                        LOG_WARN("%s: no code for cec device <%s>\n", __FUNCTION__, itr.osd.c_str());
+                    }
                 } else {
-                    LOG_WARN("%s: no code for cec device <%s>\n", __FUNCTION__, itr.osd.c_str());
+                    LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
                 }
             } else {
-                LOG_WARN("%s: cec dev type invalid\n", __FUNCTION__);
+                LOG_WARN("%s: Failed to get codes for cec device <%s>\n", __FUNCTION__, itr.osd.c_str());
             }
         }
     } else {
@@ -227,17 +246,17 @@ ctrlm_irdb_autolookup_ranked_list_by_type_t ctrlm_irdb_t::get_ir_codes_by_autolo
 #endif
 
     // Sort the code lists by the rank value in descending order so that the best codes are listed first in the lists.
-    if(ret.count(CTRLM_IRDB_DEV_TYPE_TV) > 0) {
+    if(codes.count(CTRLM_IRDB_DEV_TYPE_TV) > 0) {
         // sort, but keep the original order of items that have the same rank
-        std::stable_sort(ret[CTRLM_IRDB_DEV_TYPE_TV].begin(), ret[CTRLM_IRDB_DEV_TYPE_TV].end(), comp_autolookup_ranked_list);
+        std::stable_sort(codes[CTRLM_IRDB_DEV_TYPE_TV].begin(), codes[CTRLM_IRDB_DEV_TYPE_TV].end(), comp_autolookup_ranked_list);
         // delete duplicate entries
-        ret[CTRLM_IRDB_DEV_TYPE_TV].erase( unique( ret[CTRLM_IRDB_DEV_TYPE_TV].begin(), ret[CTRLM_IRDB_DEV_TYPE_TV].end() ), ret[CTRLM_IRDB_DEV_TYPE_TV].end() );
+        codes[CTRLM_IRDB_DEV_TYPE_TV].erase( unique( codes[CTRLM_IRDB_DEV_TYPE_TV].begin(), codes[CTRLM_IRDB_DEV_TYPE_TV].end() ), codes[CTRLM_IRDB_DEV_TYPE_TV].end() );
     }
-    if(ret.count(CTRLM_IRDB_DEV_TYPE_AVR) > 0) {
+    if(codes.count(CTRLM_IRDB_DEV_TYPE_AVR) > 0) {
         // sort, but keep the original order of items that have the same rank
-        std::stable_sort(ret[CTRLM_IRDB_DEV_TYPE_AVR].begin(), ret[CTRLM_IRDB_DEV_TYPE_AVR].end(), comp_autolookup_ranked_list);
+        std::stable_sort(codes[CTRLM_IRDB_DEV_TYPE_AVR].begin(), codes[CTRLM_IRDB_DEV_TYPE_AVR].end(), comp_autolookup_ranked_list);
         // delete duplicate entries
-        ret[CTRLM_IRDB_DEV_TYPE_AVR].erase( unique( ret[CTRLM_IRDB_DEV_TYPE_AVR].begin(), ret[CTRLM_IRDB_DEV_TYPE_AVR].end() ), ret[CTRLM_IRDB_DEV_TYPE_AVR].end() );
+        codes[CTRLM_IRDB_DEV_TYPE_AVR].erase( unique( codes[CTRLM_IRDB_DEV_TYPE_AVR].begin(), codes[CTRLM_IRDB_DEV_TYPE_AVR].end() ), codes[CTRLM_IRDB_DEV_TYPE_AVR].end() );
     }
 
     return(ret);
