@@ -585,17 +585,17 @@ static void ctrlm_hal_ble_DBusOnSignalReceivedCB (  GDBusProxy *proxy,
         g_free(macAddr);
 
         if (0 == g_strcmp0(signal_name, "DeviceAdded")) {
-            ctrlm_hal_ble_RcuStatusData_t rcu_status;
-            errno_t safec_rc = memset_s(&rcu_status, sizeof(rcu_status), 0, sizeof(rcu_status));
-            ERR_CHK(safec_rc);
-            rcu_status.rcu_data.ieee_address = ieee_address;
-            ctrlm_hal_ble_GetAllRcuProperties(rcu_status);
-
             //Setup GDBus proxy object and register Property-Changed callback for the device that was added
             if (true == ctrlm_hal_ble_HandleAddedDevice(ieee_address)) {
                 if (NULL == g_ctrlm_hal_ble->main_init.ind_paired) {
                     LOG_ERROR("%s: ind_paired is NULL!!\n", __FUNCTION__);
                 } else {
+                    ctrlm_hal_ble_RcuStatusData_t rcu_status;
+                    errno_t safec_rc = memset_s(&rcu_status, sizeof(rcu_status), 0, sizeof(rcu_status));
+                    ERR_CHK(safec_rc);
+                    rcu_status.rcu_data.ieee_address = ieee_address;
+                    ctrlm_hal_ble_GetAllRcuProperties(rcu_status);
+
                     ctrlm_hal_ble_IndPaired_params_t params;
                     params.rcu_data = rcu_status.rcu_data;
 
@@ -1564,7 +1564,7 @@ static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *
     if (0 == prop.compare("Address")) {
         g_variant_get (value, "s", &str_variant);
         // IEEE address should not be changing, plus we get the IEEE address from the proxy object.  So ignore.
-        LOG_WARN("%s: Item '%s' = <%s>, IGNORED...\n", __FUNCTION__, prop.c_str(), str_variant);
+        LOG_DEBUG("%s: Item '%s' = <%s>, IGNORED...\n", __FUNCTION__, prop.c_str(), str_variant);
     } else if (0 == prop.compare("Manufacturer")) {
         g_variant_get (value, "s", &str_variant);
         LOG_DEBUG("%s: Item '%s' = <%s>\n", __FUNCTION__, prop.c_str(), str_variant);
@@ -1620,12 +1620,12 @@ static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *
     } else if (0 == prop.compare("AudioGainLevel")) {
         g_variant_get (value, "y", &char_variant);
         rcu_status.rcu_data.audio_gain_level = (uint8_t) (char_variant);
-        LOG_INFO("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), rcu_status.rcu_data.audio_gain_level);
+        LOG_DEBUG("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), rcu_status.rcu_data.audio_gain_level);
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_AUDIO_GAIN_LEVEL;
     } else if (0 == prop.compare("AudioCodecs")) {
         g_variant_get (value, "u", &uint_variant);
         rcu_status.rcu_data.audio_codecs = (uint32_t) uint_variant;
-        LOG_INFO("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), rcu_status.rcu_data.audio_codecs);
+        LOG_DEBUG("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), rcu_status.rcu_data.audio_codecs);
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_AUDIO_CODECS;
     } else if (0 == prop.compare("AudioStreaming")) {
         g_variant_get (value, "b", &bool_variant);
@@ -1635,20 +1635,20 @@ static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *
     } else if (0 == prop.compare("Controller")) {
         g_variant_get (value, "o", &str_variant);
         // Ignore this, we don't care about the dbus path to controller interface
-        LOG_WARN("%s: Item '%s' = <%s>, IGNORED...\n", __FUNCTION__, prop.c_str(), str_variant);
+        LOG_DEBUG("%s: Item '%s' = <%s>, IGNORED...\n", __FUNCTION__, prop.c_str(), str_variant);
     } else if (0 == prop.compare("IrCode")) {
         g_variant_get (value, "i", &int_variant);
-        LOG_INFO("%s: Item '%s' = <%d>\n", __FUNCTION__, prop.c_str(), int_variant);
+        LOG_DEBUG("%s: Item '%s' = <%d>\n", __FUNCTION__, prop.c_str(), int_variant);
         rcu_status.rcu_data.ir_code = int_variant;
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_IR_CODE;
     } else if (0 == prop.compare("TouchMode")) {
         g_variant_get (value, "u", &uint_variant);
-        LOG_INFO("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), uint_variant);
+        LOG_DEBUG("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), uint_variant);
         rcu_status.rcu_data.touch_mode = uint_variant;
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_TOUCH_MODE;
     } else if (0 == prop.compare("TouchModeSettable")) {
         g_variant_get (value, "b", &bool_variant);
-        LOG_INFO("%s: Item '%s' = <%s>\n", __FUNCTION__, prop.c_str(), bool_variant ? "TRUE":"FALSE");
+        LOG_DEBUG("%s: Item '%s' = <%s>\n", __FUNCTION__, prop.c_str(), bool_variant ? "TRUE":"FALSE");
         rcu_status.rcu_data.touch_mode_settable = bool_variant;
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_TOUCH_MODE_SETTABLE;
     } else if (0 == prop.compare("Pairing")) {
@@ -1678,18 +1678,18 @@ static void ctrlm_hal_ble_ParseVariantToRcuProperty(std::string prop, GVariant *
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_UPGRADE_PROGRESS;
     } else if (0 == prop.compare("UnpairReason")) {
         g_variant_get (value, "y", &char_variant);
-        LOG_DEBUG("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), char_variant);
+        LOG_INFO("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), char_variant);
         rcu_status.rcu_data.unpair_reason = ((uint8_t)char_variant >= CTRLM_BLE_RCU_UNPAIR_REASON_INVALID) ? CTRLM_BLE_RCU_UNPAIR_REASON_INVALID : (ctrlm_ble_RcuUnpairReason_t)char_variant;
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_UNPAIR_REASON;
     } else if (0 == prop.compare("RebootReason")) {
         g_variant_get (value, "y", &char_variant);
-        LOG_DEBUG("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), char_variant);
+        LOG_INFO("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), char_variant);
         rcu_status.rcu_data.reboot_reason = ((uint8_t)char_variant >= CTRLM_BLE_RCU_REBOOT_REASON_INVALID) ? CTRLM_BLE_RCU_REBOOT_REASON_INVALID : (ctrlm_ble_RcuRebootReason_t)char_variant;
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_REBOOT_REASON;
     } else if (0 == prop.compare("LastKeypress")) {
         g_variant_get (value, "y", &char_variant);
-        LOG_DEBUG("%s: Item '%s' = <%u>\n", __FUNCTION__, prop.c_str(), char_variant);
         rcu_status.rcu_data.last_wakeup_key = ctrlm_hal_ble_ConvertUsbKbdCodeToLinux(char_variant);
+        LOG_INFO("%s: Item '%s' = <%u>, converted to linux code = <%u>\n", __FUNCTION__, prop.c_str(), char_variant, rcu_status.rcu_data.last_wakeup_key);
         rcu_status.property_updated = CTRLM_HAL_BLE_PROPERTY_LAST_WAKEUP_KEY;
     } else if (0 == prop.compare("AdvertisingConfig")) {
         g_variant_get (value, "y", &char_variant);
@@ -1833,7 +1833,7 @@ static ctrlm_hal_result_t ctrlm_hal_ble_SetDbusProperty(GDBusProxy   *gdbus_prox
 
 static ctrlm_hal_result_t ctrlm_hal_ble_GetAllRcuProperties(ctrlm_hal_ble_RcuStatusData_t &rcu_status)
 {
-    LOG_DEBUG("%s: Enter\n", __FUNCTION__);
+    LOG_INFO("%s: Enter\n", __FUNCTION__);
     ctrlm_hal_result_t ret = CTRLM_HAL_RESULT_SUCCESS;
     unsigned long long ieee_address = rcu_status.rcu_data.ieee_address;
 
@@ -1920,7 +1920,7 @@ static ctrlm_hal_result_t ctrlm_hal_ble_req_GetDevices(std::vector<unsigned long
 static bool ctrlm_hal_ble_HandleAddedDevice(unsigned long long ieee_address) {
     bool result = false;
 
-    LOG_DEBUG ("%s: device 0x%llX\n", __FUNCTION__, ieee_address);
+    LOG_INFO ("%s: device <%s>\n", __FUNCTION__, ctrlm_convert_mac_long_to_string(ieee_address).c_str());
     if (g_ctrlm_hal_ble->rcu_metadata.end() != g_ctrlm_hal_ble->rcu_metadata.find(ieee_address)) {
         LOG_WARN ("%s: already have metadata for device 0x%llX, delete it and re-initialize.\n", __FUNCTION__, ieee_address);
         ctrlm_hal_ble_HandleRemovedDevice(ieee_address);
