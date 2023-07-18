@@ -42,7 +42,9 @@ class ctrlm_voice_generic_t : public ctrlm_voice_t {
     void                  url_hostname_verify(std::string *url);
 
     private:
+    #ifdef SUPPORT_VOICE_DEST_HTTP
     ctrlm_voice_endpoint_t * obj_http;
+    #endif
     ctrlm_voice_endpoint_t * obj_ws;
     ctrlm_voice_endpoint_t * obj_ws_nextgen;
     ctrlm_voice_endpoint_t * obj_ws_nsp;

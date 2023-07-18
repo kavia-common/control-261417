@@ -57,6 +57,15 @@ AC_ARG_ENABLE([cpc],
 esac],[cpc=false])
 AM_CONDITIONAL([CPC_ENABLED], [test x$cpc = xtrue])
 
+AC_ARG_ENABLE([xrsr_http],
+[  --enable-xrsr_http    Turn on Support Voice Destination HTTP],
+[case "${enableval}" in
+  yes) xrsr_http=true ;;
+  no)  xrsr_http=false ;;
+  *) AC_MSG_ERROR([bad value ${enableval} for --enable-xrsr_http]) ;;
+esac],[xrsr_http=false])
+AM_CONDITIONAL([SUPPORT_VOICE_DEST_HTTP], [test x$xrsr_http = xtrue])
+
 AC_ARG_ENABLE([xrsr_sdt],
 [  --enable-xrsr_sdt    Turn on Support Voice Destination ALSA],
 [case "${enableval}" in

@@ -103,9 +103,12 @@ controlMgr_SOURCES  += voice/ctrlm_voice_obj.cpp                           \
                        voice/ipc/ctrlm_voice_ipc_iarm_all.cpp              \
                        voice/ipc/ctrlm_voice_ipc_request_type.c            \
                        voice/endpoints/ctrlm_voice_endpoint.cpp            \
-                       voice/endpoints/ctrlm_voice_endpoint_http.cpp       \
                        voice/endpoints/ctrlm_voice_endpoint_ws_nextgen.cpp \
                        voice/endpoints/ctrlm_voice_endpoint_ws_nsp.cpp
+
+if SUPPORT_VOICE_DEST_HTTP
+controlMgr_SOURCES  += voice/endpoints/ctrlm_voice_endpoint_http.cpp
+endif
 
 if SUPPORT_VOICE_DEST_ALSA
 controlMgr_SOURCES  += voice/endpoints/ctrlm_voice_endpoint_sdt.cpp
@@ -236,6 +239,10 @@ if BREAKPAD_ENABLED
 AM_CPPFLAGS += -DBREAKPAD_SUPPORT
 
 AM_LDFLAGS += -lbreakpad_client
+endif
+
+if SUPPORT_VOICE_DEST_HTTP
+AM_CPPFLAGS += -DSUPPORT_VOICE_DEST_HTTP
 endif
 
 if SUPPORT_VOICE_DEST_ALSA
