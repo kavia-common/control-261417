@@ -2989,14 +2989,13 @@ void ctrlm_voice_t::voice_server_return_code_callback(const uuid_t uuid, const c
     }
     session->server_ret_code = ret_code;
 
-    if(ret_code != 0) {
-        LOG_INFO("%s: src <%s>, server error code <%d>, reason <%s>, power state <%s>\n",  \
-            __FUNCTION__, \
-            ctrlm_voice_device_str(session->voice_device), \
-            ret_code, \
-            ((reason == NULL) ? "NULL" : reason), \
-            ((ctrlm_main_get_power_state() == CTRLM_POWER_STATE_STANDBY_VOICE_SESSION) ? "NSM" : "FPM"));
-    }
+    XLOGD_TELEMETRY("%s: src <%s>, <%s> code <%d>, reason <%s>, power state <%s>\n",  \
+        __FUNCTION__, \
+        ctrlm_voice_device_str(session->voice_device), \
+        (ret_code == 0) ? "success" : "error", \
+        ret_code, \
+        ((reason == NULL) ? "NULL" : reason), \
+        ((ctrlm_main_get_power_state() == CTRLM_POWER_STATE_STANDBY_VOICE_SESSION) ? "NSM" : "FPM"));
 
 }
 // Callback Interface Implementation End
